@@ -204,7 +204,7 @@ public interface Recorder {
         write(0x0a, e.getEntityId(), start, offHand);
     }
 
-    default void damageAnimation(Player p) {
+    default void damageAnimation(LivingEntity p) {
         write(0x0b, p.getEntityId());
     }
 

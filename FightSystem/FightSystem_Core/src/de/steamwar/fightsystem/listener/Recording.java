@@ -43,6 +43,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -70,7 +71,7 @@ public class Recording implements Listener {
         return stack;
     }
 
-    public static boolean isNotSent(Player p){
+    public static boolean isNotSent(LivingEntity p){
         FightPlayer fp = Fight.getFightPlayer(p);
         return fp == null || !fp.isLiving() || FightState.getFightState() == FightState.SPECTATE;
     }
@@ -193,10 +194,10 @@ public class Recording implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent e) {
-        if(e.getEntityType() != EntityType.PLAYER)
+        if(!e.getEntityType().isAlive())
             return;
 
-        Player p = (Player) e.getEntity();
+        LivingEntity p = (LivingEntity) e.getEntity();
         if(isNotSent(p))
             return;
 
@@ -208,10 +209,10 @@ public class Recording implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityCombust(EntityCombustEvent e) {
-        if(e.getEntityType() != EntityType.PLAYER)
+        if(!e.getEntityType().isAlive())
             return;
 
-        Player p = (Player) e.getEntity();
+        LivingEntity p = (LivingEntity) e.getEntity();
         if(isNotSent(p))
             return;
 
