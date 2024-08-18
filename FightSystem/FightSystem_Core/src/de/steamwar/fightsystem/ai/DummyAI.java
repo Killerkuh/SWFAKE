@@ -32,6 +32,8 @@ import java.util.Random;
 
 public class DummyAI extends AI {
 
+    private static final Random random = new Random();
+
     public DummyAI(FightTeam team) {
         super(team, SteamwarUser.get("public"));
 
@@ -42,7 +44,7 @@ public class DummyAI extends AI {
     @Override
     public SchematicNode chooseSchematic() {
         List<SchematicNode> publics = SchematicNode.getAllSchematicsOfType(0, Config.SchematicType.toDB());
-        return publics.get(new Random().nextInt(publics.size()));
+        return publics.get(random.nextInt(publics.size()));
     }
 
     @Override

@@ -79,8 +79,8 @@ public abstract class AI {
     public static AI getAI(UUID uuid) {
         return ais.get(uuid);
     }
-    @Getter
 
+    @Getter
     protected final FightTeam team;
     @Getter
     private final LivingEntity entity;
