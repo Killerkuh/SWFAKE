@@ -18,15 +18,7 @@
  */
 
 plugins {
-    id("java")
-    id("base")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
+    steamwar.java
 }
 
 java {
@@ -34,33 +26,12 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
     compileOnly(project(":BauSystem:BauSystem_Main"))
     compileOnly(project(":SpigotCore"))
 
-    compileOnly("de.steamwar:spigot:1.19")
-    compileOnly("de.steamwar:worldedit:1.15")
+    compileOnly(libs.spigotapi)
+    compileOnly(libs.paperapi)
 
-    compileOnly("org.spigotmc:spigot-api:1.19-R0.1-SNAPSHOT")
-    compileOnly("io.papermc.paper:paper-api:1.19.2-R0.1-SNAPSHOT")
-    compileOnly("it.unimi.dsi:fastutil:8.5.6")
-    compileOnly("com.mojang:datafixerupper:4.0.26")
-    compileOnly("io.netty:netty-all:4.1.68.Final")
-    compileOnly("com.mojang:authlib:1.5.25")
-    compileOnly("com.mojang:brigadier:1.0.18")
+    compileOnly(libs.nms19)
 }

@@ -20,6 +20,7 @@
 package de.steamwar.velocitycore.commands;
 
 import de.steamwar.command.SWCommand;
+import de.steamwar.command.TypeMapper;
 import de.steamwar.messages.Chatter;
 import de.steamwar.sql.Event;
 import de.steamwar.sql.EventFight;
@@ -38,7 +39,7 @@ public class EventRescheduleCommand extends SWCommand {
     }
 
     @Register
-    public void reschedule(Chatter sender, Team teamBlue, Team teamRed) {
+    public void reschedule(Chatter sender, @Mapper("BLUE_TEAM") Team teamBlue, @Mapper("RED_TEAM") Team teamRed) {
         Event event = Event.get();
         if(event == null){
             sender.system("EVENTRESCHEDULE_UNKNOWN_TEAM");
@@ -62,5 +63,15 @@ public class EventRescheduleCommand extends SWCommand {
         }
 
         sender.system("EVENTRESCHEDULE_NO_FIGHT");
+    }
+
+    @Mapper(value = "BLUE_TEAM", local = true)
+    public TypeMapper<Team> eventBlueTeams() {
+        return EventCommand.eventTeam(eventFight -> List.of(eventFight.getTeamBlue()));
+    }
+
+    @Mapper(value = "RED_TEAM", local = true)
+    public TypeMapper<Team> eventRedTeams() {
+        return EventCommand.eventTeam(eventFight -> List.of(eventFight.getTeamRed()));
     }
 }

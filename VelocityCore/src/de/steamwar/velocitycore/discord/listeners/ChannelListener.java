@@ -85,7 +85,7 @@ public class ChannelListener extends ListenerAdapter {
             if(permission != null && !sender.user().perms().contains(permission))
                 return;
 
-            command.execute(sender, args.split(" "));
+            command.execute(sender, args.isEmpty() ? new String[0] : args.split(" "));
         });
     }
 }

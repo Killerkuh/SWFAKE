@@ -18,17 +18,8 @@
  */
 
 plugins {
-    id("java")
-    kotlin("jvm") version "2.0.0"
-
-    id("com.github.johnrengelman.shadow")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
+    steamwar.kotlin
+    alias(libs.plugins.shadow)
 }
 
 tasks.build {
@@ -39,29 +30,6 @@ tasks.shadowJar {
     exclude("org/**")
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-}
-
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
-}
-
 dependencies {
-    implementation(kotlin("reflect"))
-
-    compileOnly("io.papermc.paper:paper-api:1.21-R0.1-SNAPSHOT")
-}
-
-kotlin {
-    jvmToolchain(21)
+    compileOnly(libs.paperapi21)
 }

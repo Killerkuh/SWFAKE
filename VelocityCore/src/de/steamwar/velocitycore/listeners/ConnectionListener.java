@@ -49,7 +49,7 @@ public class ConnectionListener extends BasicListener {
         newPlayers.add(player);
     }
 
-    private static final Set<String> TEAM_PERMISSIONS = Set.of("velocity.command.send", "velocity.command.glist");
+    private static final Set<String> TEAM_PERMISSIONS = Set.of("velocity.command.glist");
 
     @Subscribe
     public void onPermissionSetup(PermissionsSetupEvent event) {

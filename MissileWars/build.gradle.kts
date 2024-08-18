@@ -18,21 +18,7 @@
  */
 
 plugins {
-    id("java")
-    id("base")
-
-    id("com.github.johnrengelman.shadow")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
-}
-
-tasks.build {
-    finalizedBy(tasks.shadowJar)
+    steamwar.java
 }
 
 java {
@@ -40,26 +26,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_11
 }
 
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
     compileOnly(project(":SpigotCore"))
 
-    compileOnly("de.steamwar:spigot:1.20")
-    compileOnly("de.steamwar:fastasyncworldedit:1.18")
+    compileOnly(libs.spigotapi)
 
-    compileOnly("org.spigotmc:spigot-api:1.20-R0.1-SNAPSHOT")
+    compileOnly(libs.nms20)
+    compileOnly(libs.fawe18)
 }

@@ -18,32 +18,15 @@
  */
 
 plugins {
-    id("base")
-    id("java")
-
-    id("com.github.johnrengelman.shadow")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
+    `java-library`
+    alias(libs.plugins.shadow)
 }
 
 tasks.build {
     finalizedBy(tasks.shadowJar)
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
     implementation(project(":FightSystem:FightSystem_Core"))
     implementation(project(":FightSystem:FightSystem_8"))
     implementation(project(":FightSystem:FightSystem_9"))

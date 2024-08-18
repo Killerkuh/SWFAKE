@@ -24,7 +24,6 @@ import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockTypes;
-import de.steamwar.bausystem.linkage.LinkageUtils;
 import de.steamwar.bausystem.utils.WorldEditUtils;
 import lombok.Getter;
 import lombok.SneakyThrows;
@@ -41,9 +40,6 @@ import java.util.*;
 public class Panzern {
 
     private static List<PanzernAlgorithm> panzernAlgorithmList = new ArrayList<>();
-    static {
-        LinkageUtils.linkPanzern();
-    }
     public static void add(PanzernAlgorithm panzernAlgorithm) {
         panzernAlgorithmList.add(panzernAlgorithm);
     }

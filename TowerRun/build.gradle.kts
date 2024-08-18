@@ -18,21 +18,7 @@
  */
 
 plugins {
-    id("java")
-    id("base")
-
-    id("com.github.johnrengelman.shadow")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
-}
-
-tasks.build {
-    finalizedBy(tasks.shadowJar)
+    steamwar.java
 }
 
 java {
@@ -40,28 +26,14 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-    compileOnly("org.spigotmc:plugin-annotations:1.2.3-SNAPSHOT")
-    annotationProcessor("org.spigotmc:plugin-annotations:1.2.3-SNAPSHOT")
+    annotationProcessor(libs.spigotannotations)
+    compileOnly(libs.spigotannotations)
 
     compileOnly(project(":SpigotCore"))
 
-    compileOnly("de.steamwar:spigot:1.19")
-    compileOnly("de.steamwar:worldedit:1.15")
+    compileOnly(libs.nms19)
+    compileOnly(libs.worldedit15)
 
-    compileOnly("org.spigotmc:spigot-api:1.19-R0.1-SNAPSHOT")
+    compileOnly(libs.spigotapi)
 }

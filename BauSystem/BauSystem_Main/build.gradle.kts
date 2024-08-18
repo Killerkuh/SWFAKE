@@ -18,17 +18,11 @@
  */
 
 plugins {
-    id("java")
-    id("base")
+    steamwar.java
 }
 
-group = "de.steamwar"
-version = ""
-
 tasks.compileJava {
-    options.encoding = "UTF-8"
     options.isWarnings = false
-    options.compilerArgs.add("-AprojectDir=$projectDir")
 }
 
 java {
@@ -36,34 +30,19 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-sourceSets {
-    main {
-        java {
-            srcDirs("src/", "build/generated/sources/annotationProcessor/java/main/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
-    implementation(project(":BauSystem:BauSystem_Linkage"))
-    annotationProcessor(project(":BauSystem:BauSystem_Linkage"))
+    compileOnly(libs.classindex)
+    annotationProcessor(libs.classindex)
     compileOnly(project(":SpigotCore"))
-    annotationProcessor(project(":SpigotCore"))
 
-    compileOnly("de.steamwar:spigot:1.20")
-    compileOnly("de.steamwar:fastasyncworldedit:1.18")
-    compileOnly("de.steamwar:axiompaper:RELEASE")
+    compileOnly(libs.spigotapi)
+    compileOnly(libs.axiom)
+    compileOnly(libs.authlib)
+    compileOnly(libs.viaapi)
 
-    implementation("org.luaj:luaj-jse:3.0.1")
+    compileOnly(libs.nms20)
+    compileOnly(libs.fawe18)
+
+    implementation(libs.luaj)
     implementation(files("$projectDir/../libs/YAPION-SNAPSHOT.jar"))
-    compileOnly("org.spigotmc:spigot-api:1.20-R0.1-SNAPSHOT")
-    compileOnly("com.mojang:authlib:1.5.25")
-    compileOnly("io.netty:netty-all:4.1.68.Final")
 }

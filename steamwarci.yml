@@ -1,7 +1,5 @@
-setup: []
-
 build:
-  - "JAVA_HOME=/usr/lib/jvm/java-17-openj9-amd64 ./gradlew build --no-daemon"
+  - "./gradlew build --no-daemon"
 
 artifacts:
   "/binarys/bausystem2.0.jar": "BauSystem/build/libs/BauSystem-all.jar"
@@ -11,21 +9,21 @@ artifacts:
 
   # KotlinCore !!
 
-  "/binarys/lobbysystem2.0.jar": "LobbySystem/build/libs/LobbySystem-all.jar"
+  "/binarys/lobbysystem2.0.jar": "LobbySystem/build/libs/LobbySystem.jar"
 
-  "/binarys/missilewars.jar": "MissileWars/build/libs/MissileWars-all.jar"
+  "/binarys/missilewars.jar": "MissileWars/build/libs/MissileWars.jar"
 
-  "/binarys/realtime.jar": "Realtime/build/libs/Realtime-all.jar"
+  "/binarys/realtime.jar": "Realtime/build/libs/Realtime.jar"
 
   "/binarys/schematicsystem.jar": "SchematicSystem/build/libs/SchematicSystem-all.jar"
 
   "/binarys/spigotcore.jar": "SpigotCore/build/libs/SpigotCore-all.jar"
 
-  "/binarys/Builder.jar": "Teamserver/build/libs/Teamserver-all.jar"
+  "/binarys/Builder.jar": "Teamserver/build/libs/Teamserver.jar"
 
-  "/binarys/towerrun.jar": "TowerRun/build/libs/TowerRun-all.jar"
+  "/binarys/towerrun.jar": "TowerRun/build/libs/TowerRun.jar"
 
-  "/binarys/tutorialsystem.jar": "TutorialSystem/build/libs/TutorialSystem-all.jar"
+  "/binarys/tutorialsystem.jar": "TutorialSystem/build/libs/TutorialSystem.jar"
 
   "/binarys/PersistentVelocityCore.jar": "VelocityCore/Persistent/build/libs/Persistent.jar"
   "/binarys/VelocityCore.jar": "VelocityCore/build/libs/VelocityCore-all.jar"

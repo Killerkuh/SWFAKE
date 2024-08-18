@@ -170,6 +170,7 @@ public class VelocityCore implements ReloadablePlugin {
         teamCommand = new TeamCommand();
         new ServerTeamchatCommand();
         new DevCommand();
+        new SendCommand();
         new EventCommand();
         new EventreloadCommand();
         new EventRescheduleCommand();

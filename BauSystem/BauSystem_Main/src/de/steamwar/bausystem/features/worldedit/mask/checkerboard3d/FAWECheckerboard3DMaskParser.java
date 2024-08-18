@@ -31,6 +31,7 @@ import javax.annotation.Nonnull;
 import java.util.stream.Stream;
 
 @Linked
+@PluginCheck("FastAsyncWorldEdit")
 public class FAWECheckerboard3DMaskParser extends FAWEMaskParser {
 
     public FAWECheckerboard3DMaskParser() {

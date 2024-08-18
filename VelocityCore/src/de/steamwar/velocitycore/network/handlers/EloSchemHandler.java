@@ -19,18 +19,21 @@
 
 package de.steamwar.velocitycore.network.handlers;
 
-import de.steamwar.velocitycore.ArenaMode;
 import de.steamwar.network.packets.PacketHandler;
 import de.steamwar.network.packets.common.FightEndsPacket;
 import de.steamwar.sql.SchemElo;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SchematicType;
+import de.steamwar.velocitycore.ArenaMode;
 
 public class EloSchemHandler extends PacketHandler {
 
     private static final int K = 20;
 
     public static boolean publicVsPrivate(FightEndsPacket packet) {
+        if (packet.getRedSchem() == -1 && packet.getBlueSchem() == -1) {
+            return false;
+        }
         SchematicNode blueSchem = SchematicNode.getSchematicNode(packet.getBlueSchem());
         SchematicNode redSchem = SchematicNode.getSchematicNode(packet.getRedSchem());
         return (blueSchem.getOwner() == 0) != (redSchem.getOwner() == 0);
@@ -38,9 +41,10 @@ public class EloSchemHandler extends PacketHandler {
 
     @Handler
     public void handle(FightEndsPacket fightEndsPacket) {
-        if (!ArenaMode.getBySchemType(SchematicType.fromDB(fightEndsPacket.getGameMode())).isRanked()) {
-            return;
-        }
+        SchematicType type = SchematicType.fromDB(fightEndsPacket.getGameMode());
+        if (type == null) return;
+        ArenaMode arenaMode = ArenaMode.getBySchemType(type);
+        if (!arenaMode.isRanked()) return;
 
         if (publicVsPrivate(fightEndsPacket))
             return;

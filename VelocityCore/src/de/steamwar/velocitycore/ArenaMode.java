@@ -118,4 +118,11 @@ public class ArenaMode extends GameModeConfig {
         return getServer().getChatNames().isEmpty();
     }
 
+    public String getSchemTypeOrInternalName() {
+        Schematic schematic = getSchematic();
+        if (schematic == null) {
+            return internalName;
+        }
+        return schematic.getType();
+    }
 }

@@ -27,7 +27,6 @@ import de.steamwar.bausystem.configplayer.Config;
 import de.steamwar.core.Core;
 import de.steamwar.inventory.SWItem;
 import de.steamwar.linkage.Linked;
-import de.steamwar.linkage.api.Plain;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -50,7 +49,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Linked
-public class SmartPlaceListener implements Plain, Listener {
+public class SmartPlaceListener implements Listener {
 
     private static final Set<Material> CONTAINERS = new HashSet<>();
     private static final Set<Material> IGNORED = new HashSet<>();

@@ -18,48 +18,14 @@
  */
 
 plugins {
-    id("java")
-    id("base")
-
-    id("com.github.johnrengelman.shadow")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
-}
-
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
+    steamwar.java
 }
 
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
     compileOnly(project(":SpigotCore"))
 
-    compileOnly("de.steamwar:worldedit:1.15")
-    compileOnly("de.steamwar:axiompaper:RELEASE")
+    compileOnly(libs.spigotapi)
 
-    compileOnly("org.spigotmc:spigot-api:1.19-R0.1-SNAPSHOT")
+    compileOnly(libs.worldedit15)
+    compileOnly(libs.axiom)
 }

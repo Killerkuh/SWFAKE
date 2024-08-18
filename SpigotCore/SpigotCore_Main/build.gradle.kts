@@ -18,55 +18,25 @@
  */
 
 plugins {
-    id("java")
-    id("base")
+    steamwar.java
 }
 
-group = "de.steamwar"
-version = ""
-
 tasks.compileJava {
-    options.encoding = "UTF-8"
     options.isWarnings = false
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
     compileOnly(project(":CommonCore"))
     compileOnly(project(":CommandFramework"))
+    compileOnly(project(":SpigotCore:CRIUDummy"))
 
-    compileOnly("de.steamwar:worldedit:1.12")
+    compileOnly(libs.worldedit12)
 
-    compileOnly("org.spigotmc:spigot-api:1.19-R0.1-SNAPSHOT")
-    compileOnly("io.netty:netty-all:4.1.68.Final")
-    compileOnly("com.mojang:authlib:1.5.25")
-    compileOnly("mysql:mysql-connector-java:5.1.49")
-    compileOnly("com.viaversion:viaversion-api:4.3.1")
-    compileOnly("it.unimi.dsi:fastutil:8.5.6")
-    implementation("net.wesjd:anvilgui:1.7.0-SNAPSHOT")
+    compileOnly(libs.spigotapi)
+    compileOnly(libs.netty)
+    compileOnly(libs.authlib)
+    compileOnly(libs.viaapi)
+    compileOnly(libs.fastutil)
 
-    try {
-        Class.forName("org.eclipse.openj9.criu.CRIUSupport")
-    } catch (e: ClassNotFoundException) {
-        compileOnly(project(":SpigotCore:CRIUDummy"))
-    }
+    implementation(libs.anvilgui)
 }

@@ -18,46 +18,26 @@
  */
 
 plugins {
-    id("base")
-    id("java-library")
-
-    id("com.github.johnrengelman.shadow")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
+    `java-library`
+    alias(libs.plugins.shadow)
 }
 
 tasks.build {
     finalizedBy(tasks.shadowJar)
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
-sourceSets {
-}
-
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
-    api(project(":SpigotCore:SpigotCore_Main"))
-    api(project(":SpigotCore:SpigotCore_8"))
-    api(project(":SpigotCore:SpigotCore_9"))
-    api(project(":SpigotCore:SpigotCore_10"))
-    api(project(":SpigotCore:SpigotCore_12"))
-    api(project(":SpigotCore:SpigotCore_14"))
-    api(project(":SpigotCore:SpigotCore_15"))
-    api(project(":SpigotCore:SpigotCore_18"))
-    api(project(":SpigotCore:SpigotCore_19"))
-    api(project(":SpigotCore:SpigotCore_20"))
-
     api(project(":CommonCore"))
     api(project(":CommandFramework"))
+    api(project(":SpigotCore:SpigotCore_Main"))
+
+    implementation(project(":SpigotCore:SpigotCore_8"))
+    implementation(project(":SpigotCore:SpigotCore_9"))
+    implementation(project(":SpigotCore:SpigotCore_10"))
+    implementation(project(":SpigotCore:SpigotCore_12"))
+    implementation(project(":SpigotCore:SpigotCore_14"))
+    implementation(project(":SpigotCore:SpigotCore_15"))
+    implementation(project(":SpigotCore:SpigotCore_18"))
+    implementation(project(":SpigotCore:SpigotCore_19"))
+    implementation(project(":SpigotCore:SpigotCore_20"))
 }

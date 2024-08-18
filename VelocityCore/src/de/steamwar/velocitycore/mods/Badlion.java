@@ -22,6 +22,7 @@ package de.steamwar.velocitycore.mods;
 import com.google.gson.JsonObject;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
+import de.steamwar.messages.Chatter;
 
 public class Badlion {
     // https://github.com/BadlionClient/BadlionClientModAPI
@@ -50,6 +51,10 @@ public class Badlion {
     }
 
     public void sendRestrictions(Player player) {
+        // TODO: Remove when Badlion is fixed, or we fixed the Badlion packet
+        Chatter sender = Chatter.of(player);
+        player.disconnect(sender.parse("CLIENT_DISALLOWED", "Badlion"));
+
         player.sendPluginMessage(MinecraftChannelIdentifier.from("badlion:mods"), packet);
     }
 }

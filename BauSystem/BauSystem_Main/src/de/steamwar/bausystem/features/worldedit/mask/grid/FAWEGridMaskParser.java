@@ -31,6 +31,7 @@ import javax.annotation.Nonnull;
 import java.util.stream.Stream;
 
 @Linked
+@PluginCheck("FastAsyncWorldEdit")
 public class FAWEGridMaskParser extends FAWEMaskParser {
 
     public FAWEGridMaskParser() {

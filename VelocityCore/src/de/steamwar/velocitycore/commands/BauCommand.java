@@ -126,8 +126,8 @@ public class BauCommand extends SWCommand {
         });
     }
 
-    @Register("setbuild")
-    public void setBuild(Chatter sender, @Mapper("addedUsers") @AllowNull @OptionalValue("") SteamwarUser user) {
+    @Register("setbuilder")
+    public void setBuilder(Chatter sender, @Mapper("addedUsers") @AllowNull @OptionalValue("") SteamwarUser user) {
         setPerms(sender, user, "setbuild", "BAU_MEMBER_SET_BUILDER", member -> {
             member.setBuild(true);
             member.setSupervisor(false);
@@ -165,14 +165,17 @@ public class BauCommand extends SWCommand {
         withMember(owner, user, target -> {
             target.remove();
 
+            Bauserver bauserver = Bauserver.get(owner.user().getUUID());
             Chatter member = Chatter.of(user.getUUID());
-            member.system("BAU_DELMEMBER_DELETED_TARGET", owner);
             member.withPlayer(player -> {
-                Bauserver bauserver = Bauserver.get(owner.user().getUUID());
                 if (bauserver != null && bauserver.getRegisteredServer().getPlayersConnected().contains(player))
                     player.createConnectionRequest(VelocityCore.get().getConfig().lobbyserver()).fireAndForget();
             });
 
+            if(bauserver != null)
+                bauserver.getRegisteredServer().getPlayersConnected().stream().findAny().ifPresent(player -> NetworkSender.send(player, new BaumemberUpdatePacket()));
+
+            member.system("BAU_DELMEMBER_DELETED_TARGET", owner);
             owner.system("BAU_DELMEMBER_DELETED");
         });
     }

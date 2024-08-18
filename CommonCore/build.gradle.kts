@@ -18,34 +18,10 @@
  */
 
 plugins {
-    id("base")
-    id("java-library")
-}
-
-group = "de.steamwar"
-version = ""
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
-}
-
-sourceSets {
+    steamwar.java
 }
 
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-    testCompileOnly("org.projectlombok:lombok:1.18.32")
-    testAnnotationProcessor("org.projectlombok:lombok:1.18.32")
-
-    compileOnly("org.xerial:sqlite-jdbc:3.46.0.0")
-
     api(project(":CommonCore:SQL"))
-    api(project(":CommonCore:Linkage"))
     api(project(":CommonCore:Network"))
 }

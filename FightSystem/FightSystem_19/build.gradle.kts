@@ -18,47 +18,14 @@
  */
 
 plugins {
-    id("java")
-    id("base")
-}
-
-group = "de.steamwar"
-version = ""
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
+    steamwar.java
 }
 
 dependencies {
-    compileOnly("org.projectlombok:lombok:1.18.32")
-    annotationProcessor("org.projectlombok:lombok:1.18.32")
-
     compileOnly(project(":FightSystem:FightSystem_Core"))
     compileOnly(project(":FightSystem:FightSystem_18"))
-    compileOnly(project(":SpigotCore"))
 
-    compileOnly("de.steamwar:worldedit:1.15")
-    compileOnly("de.steamwar:spigot:1.19")
+    compileOnly(libs.spigotapi)
 
-    compileOnly("org.spigotmc:spigot-api:1.19-R0.1-SNAPSHOT")
-    compileOnly("com.mojang:brigadier:1.0.18")
-    compileOnly("com.mojang:datafixerupper:4.0.26")
-    compileOnly("com.mojang:authlib:1.5.25")
+    compileOnly(libs.nms19)
 }

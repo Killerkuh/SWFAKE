@@ -25,11 +25,13 @@ import com.sk89q.worldedit.extension.input.ParserContext;
 import com.sk89q.worldedit.function.mask.Mask;
 import de.steamwar.bausystem.features.worldedit.utils.FAWEMaskParser;
 import de.steamwar.linkage.Linked;
+import de.steamwar.linkage.PluginCheck;
 
 import javax.annotation.Nonnull;
 import java.util.stream.Stream;
 
 @Linked
+@PluginCheck("FastAsyncWorldEdit")
 public class FAWECheckerboardMaskParser extends FAWEMaskParser {
 
     public FAWECheckerboardMaskParser() {

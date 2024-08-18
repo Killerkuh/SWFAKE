@@ -18,28 +18,5 @@
  */
 
 plugins {
-    id("java")
-}
-
-group = "de.steamwar"
-
-tasks.compileJava {
-    options.encoding = "UTF-8"
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
-sourceSets {
-    main {
-        java {
-            srcDirs("src/")
-        }
-        resources {
-            srcDirs("src/")
-            exclude("**/*.java", "**/*.kt")
-        }
-    }
+    steamwar.java
 }

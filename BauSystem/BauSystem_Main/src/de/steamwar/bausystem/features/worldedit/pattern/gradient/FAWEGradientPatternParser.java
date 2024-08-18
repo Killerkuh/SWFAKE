@@ -27,12 +27,14 @@ import com.sk89q.worldedit.regions.Region;
 import de.steamwar.bausystem.features.worldedit.utils.FAWEPatternParser;
 import de.steamwar.bausystem.utils.WorldEditUtils;
 import de.steamwar.linkage.Linked;
+import de.steamwar.linkage.PluginCheck;
 import org.bukkit.Axis;
 
 import javax.annotation.Nonnull;
 import java.util.stream.Stream;
 
 @Linked
+@PluginCheck("FastAsyncWorldEdit")
 public class FAWEGradientPatternParser extends FAWEPatternParser {
 
     public FAWEGradientPatternParser() {
