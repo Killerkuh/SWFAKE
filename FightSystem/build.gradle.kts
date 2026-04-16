@@ -92,3 +92,13 @@ tasks.register<FightServer>("QuickGear20") {
     worldName = "arenas/WarGearPark"
     config = "QuickGear20.yml"
 }
+
+tasks.register<FightServer>("MiniWarGear20") {
+    group = "run"
+    description = "Run a MiniWarGear 1.20 Fight Server"
+    dependsOn(":SpigotCore:shadowJar")
+    dependsOn(":FightSystem:shadowJar")
+    template = "MiniWarGear20"
+    worldName = "arenas/NightTown"
+    config = "MiniWarGear20.yml"
+}

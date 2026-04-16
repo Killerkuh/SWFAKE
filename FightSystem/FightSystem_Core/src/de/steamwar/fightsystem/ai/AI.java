@@ -136,18 +136,22 @@ public abstract class AI {
 
     public Vector getPosition() {
         Location location = entity.getLocation();
+        return untranslate(location.toVector());
+    }
+
+    public Vector untranslate(Vector vector) {
         Region extend = team.getExtendRegion();
         if(Fight.getUnrotated() == team)
             return new Vector(
-                    location.getX() - extend.getMinX(),
-                    location.getY() - team.getSchemRegion().getMinY(),
-                    location.getZ() - extend.getMinZ()
+                    vector.getX() - extend.getMinX(),
+                    vector.getY() - team.getSchemRegion().getMinY(),
+                    vector.getZ() - extend.getMinZ()
             );
         else
             return new Vector(
-                    extend.getMaxX() - location.getX(),
-                    location.getY() - team.getSchemRegion().getMinY(),
-                    extend.getMaxZ() - location.getZ()
+                    extend.getMaxX() - vector.getX(),
+                    vector.getY() - team.getSchemRegion().getMinY(),
+                    extend.getMaxZ() - vector.getZ()
             );
     }
 
@@ -228,7 +232,7 @@ public abstract class AI {
                 }
 
                 Location target = translate(pos);
-                if(Math.abs(location.getX() - target.getX()) > 1.0 || Math.abs(location.getY() - target.getY()) > 1.5 || Math.abs(location.getZ() - target.getZ()) > 1.0) {
+                if(Math.abs(location.getX() - target.getX()) > 1.5 || Math.abs(location.getY() - target.getY()) > 1.5 || Math.abs(location.getZ() - target.getZ()) > 1.5) {
                     FightSystem.getPlugin().getLogger().log(Level.INFO, () -> entity.getName() + ": Overdistance movement " + location.toVector() + " " + target.toVector());
                     return;
                 }
