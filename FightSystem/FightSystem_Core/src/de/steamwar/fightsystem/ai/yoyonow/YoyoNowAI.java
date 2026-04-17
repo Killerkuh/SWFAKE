@@ -81,7 +81,6 @@ public class YoyoNowAI extends AI {
         WorldCoordinate destination = walkable.get(random.nextInt(walkable.size()));
         Action action = new Action.MoveAction(this, destination);
         if (!action.isCompletable()) return;
-        chat("Now moving to: " + destination);
         actions.add(action);
     }
 }

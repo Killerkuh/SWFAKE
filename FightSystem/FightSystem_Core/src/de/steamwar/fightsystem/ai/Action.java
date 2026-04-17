@@ -64,9 +64,17 @@ public interface Action {
             }
 
             AI.MoveResult moveResult = ai.checkMove(coordinate);
-            if (moveResult == AI.MoveResult.OVERDISTANCE && overDistanceCounter++ > 5) {
-                return Result.FAILED;
+            if (moveResult == AI.MoveResult.OVERDISTANCE) {
+                if (overDistanceCounter == 5) {
+                    path = ai.navMesh.pathToNearest(ai.getPosition().toWorld(ai.team), destination);
+                    return path.isEmpty() ? Result.FAILED : Result.ONGOING;
+                }
+                if (overDistanceCounter++ > 5) {
+                    return Result.FAILED;
+                }
+                return Result.ONGOING;
             }
+            overDistanceCounter = 0;
 
             if (moveResult == AI.MoveResult.FALLING) {
                 return Result.ONGOING;
