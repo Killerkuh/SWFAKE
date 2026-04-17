@@ -23,14 +23,12 @@ import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import de.steamwar.fightsystem.ArenaMode;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.FightSystem;
-import de.steamwar.fightsystem.fight.Fight;
 import de.steamwar.fightsystem.fight.FightTeam;
 import de.steamwar.fightsystem.fight.JoinRequest;
 import de.steamwar.fightsystem.listener.Chat;
 import de.steamwar.fightsystem.record.GlobalRecorder;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.OneShotStateDependent;
-import de.steamwar.fightsystem.utils.Region;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
 import lombok.Getter;
@@ -54,7 +52,6 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Vector;
 
 import java.util.*;
 import java.util.logging.Level;
@@ -87,6 +84,8 @@ public abstract class AI {
     private final BukkitTask task;
     private final Queue<Action> queue = new ArrayDeque<>();
 
+    protected final NavMesh navMesh;
+
     protected AI(FightTeam team, SteamwarUser user) {
         this.team = team;
 
@@ -97,6 +96,8 @@ public abstract class AI {
         task = Bukkit.getScheduler().runTaskTimer(FightSystem.getPlugin(), this::run, 1, 1);
         ais.put(entity.getUniqueId(), this);
         team.addMember(entity, user);
+
+        navMesh = new NavMesh(team);
 
         if(FightState.Schem.contains(FightState.getFightState()))
             Bukkit.getScheduler().runTask(FightSystem.getPlugin(), () -> schematic(team.getClipboard()));
@@ -134,45 +135,40 @@ public abstract class AI {
         Chat.broadcastChat("PARTICIPANT_CHAT", team.getColoredName(), entity.getName(), message);
     }
 
-    public Vector getPosition() {
-        Location location = entity.getLocation();
-        return untranslate(location.toVector());
+    public LocalCoordinate getPosition() {
+        return WorldCoordinate.from(entity.getLocation()).toLocal(team);
     }
 
-    public Vector untranslate(Vector vector) {
-        Region extend = team.getExtendRegion();
-        if(Fight.getUnrotated() == team)
-            return new Vector(
-                    vector.getX() - extend.getMinX(),
-                    vector.getY() - team.getSchemRegion().getMinY(),
-                    vector.getZ() - extend.getMinZ()
-            );
-        else
-            return new Vector(
-                    extend.getMaxX() - vector.getX(),
-                    vector.getY() - team.getSchemRegion().getMinY(),
-                    extend.getMaxZ() - vector.getZ()
-            );
+    public Material getBlock(WorldCoordinate pos) {
+        return getBlock(pos.toLocal(team));
     }
 
-    public Material getBlock(Vector pos) {
+    public Material getBlock(LocalCoordinate pos) {
         queue.add(new Action(1));
-        return translate(pos).getBlock().getType();
+        return pos.toWorld(team).toLocation(Config.world).getBlock().getType();
     }
 
-    public BlockData getBlockData(Vector pos) {
+    public BlockData getBlockData(WorldCoordinate pos) {
+        return getBlockData(pos.toLocal(team));
+    }
+
+    public BlockData getBlockData(LocalCoordinate pos) {
         queue.add(new Action(1));
-        return translate(pos).getBlock().getBlockData();
+        return pos.toWorld(team).toLocation(Config.world).getBlock().getBlockData();
     }
 
-    public void setTNT(Vector pos) {
+    public void setTNT(WorldCoordinate pos) {
+        setTNT(pos.toLocal(team));
+    }
+
+    public void setTNT(LocalCoordinate pos) {
         queue.add(new Action(1) {
             @Override
             public void run() {
                 if(FightState.getFightState() != FightState.RUNNING)
                     return;
 
-                Location location = translate(pos);
+                Location location = pos.toWorld(team).toLocation(Config.world);
                 if(interactionDistanceViolation(location)) {
                     chat("InteractionDistanceViolation: setTNT");
                     return;
@@ -185,11 +181,15 @@ public abstract class AI {
         });
     }
 
-    public void interact(Vector pos) {
+    public void interact(WorldCoordinate pos) {
+        interact(pos.toLocal(team));
+    }
+
+    public void interact(LocalCoordinate pos) {
         queue.add(new Action(1) {
             @Override
             public void run() {
-                Location location = translate(pos);
+                Location location = pos.toWorld(team).toLocation(Config.world);
                 if(interactionDistanceViolation(location)) {
                     chat("InteractionDistanceViolation: interact");
                     return;
@@ -200,11 +200,15 @@ public abstract class AI {
         });
     }
 
-    public void interact(Vector pos, int n) {
+    public void interact(WorldCoordinate pos, int n) {
+        interact(pos.toLocal(team), n);
+    }
+
+    public void interact(LocalCoordinate pos, int n) {
         queue.add(new Action(1) {
            @Override
            public void run() {
-               Location location = translate(pos);
+               Location location = pos.toWorld(team).toLocation(Config.world);
                if (interactionDistanceViolation(location))
                    return;
                Block block = location.getBlock();
@@ -221,24 +225,54 @@ public abstract class AI {
         });
     }
 
-    public void move(Vector pos) {
+    public MoveResult checkMove(WorldCoordinate target) {
+        Location location = entity.getLocation();
+        if(!entity.isOnGround() && location.getBlock().getType() != Material.LADDER) {
+            return MoveResult.FALLING;
+        }
+
+        if(Math.abs(location.getX() - target.getX()) > 1.5 || Math.abs(location.getY() - target.getY()) > 1.5 || Math.abs(location.getZ() - target.getZ()) > 1.5) {
+            return MoveResult.OVERDISTANCE;
+        }
+
+        if(!team.getFightPlayer(entity).canEntern() && !team.getExtendRegion().inRegion(target.toLocation(null)))
+            return MoveResult.OUT_OF_BORDER;
+        return MoveResult.OK;
+    }
+
+    public enum MoveResult {
+        FALLING,
+        OVERDISTANCE,
+        OUT_OF_BORDER,
+        OK,
+    }
+
+    public void move(WorldCoordinate pos) {
         queue.add(new Action(MOVEMENT_DELAY) {
             @Override
             public void run() {
-                Location location = entity.getLocation();
-                if(!entity.isOnGround() && location.getBlock().getType() != Material.LADDER) {
-                    FightSystem.getPlugin().getLogger().log(Level.INFO, "Entity falling");
-                    return;
+                MoveResult moveResult = checkMove(pos);
+                switch (moveResult) {
+                    case FALLING:
+                        FightSystem.getPlugin().getLogger().log(Level.INFO, "Entity falling");
+                        return;
+                    case OVERDISTANCE:
+                        FightSystem.getPlugin().getLogger().log(Level.INFO, () -> entity.getName() + ": Overdistance movement " + entity.getLocation().toVector() + " " + pos);
+                        return;
+                    case OUT_OF_BORDER:
+                        return;
+                    default:
+                        break;
                 }
 
-                Location target = translate(pos);
-                if(Math.abs(location.getX() - target.getX()) > 1.5 || Math.abs(location.getY() - target.getY()) > 1.5 || Math.abs(location.getZ() - target.getZ()) > 1.5) {
-                    FightSystem.getPlugin().getLogger().log(Level.INFO, () -> entity.getName() + ": Overdistance movement " + location.toVector() + " " + target.toVector());
-                    return;
+                Location currentLocation = entity.getLocation();
+                Location target = pos.toLocation(Config.world);
+                if (currentLocation.getBlockX() != target.getBlockX() || currentLocation.getBlockY() != target.getBlockY() || currentLocation.getBlockZ() != target.getBlockZ()) {
+                    target.setDirection(target.toVector().subtract(currentLocation.toVector()));
                 }
-
-                if(!team.getFightPlayer(entity).canEntern() && !team.getExtendRegion().inRegion(target))
-                    return;
+                if (currentLocation.getBlockX() == target.getBlockX() && currentLocation.getBlockZ() == target.getBlockZ()) {
+                    target.setYaw(currentLocation.getYaw());
+                }
 
                 if(!entity.teleport(target, PlayerTeleportEvent.TeleportCause.PLUGIN))
                     FightSystem.getPlugin().getLogger().log(Level.INFO, "Entity not teleported: " + entity.isValid());
@@ -246,6 +280,10 @@ public abstract class AI {
                 GlobalRecorder.getInstance().entityMoves(entity);
             }
         });
+    }
+
+    public void move(LocalCoordinate pos) {
+        move(pos.toWorld(team));
     }
 
     private boolean interactionDistanceViolation(Location location) {
@@ -312,6 +350,7 @@ public abstract class AI {
     private void run() {
         if(queue.isEmpty()) {
             try {
+                navMesh.update(getPosition().toWorld(team));
                 plan();
             } catch (Throwable t) {
                 stop();
@@ -321,24 +360,6 @@ public abstract class AI {
 
         if(!queue.isEmpty() && --queue.peek().delay == 0)
             queue.poll().run();
-    }
-
-    public Location translate(Vector pos) {
-        Region extend = team.getExtendRegion();
-        if(Fight.getUnrotated() == team)
-            return new Location(
-                    Config.world,
-                    pos.getX() + extend.getMinX(),
-                    pos.getY() + team.getSchemRegion().getMinY(),
-                    pos.getZ() + extend.getMinZ()
-            );
-        else
-            return new Location(
-                    Config.world,
-                    extend.getMaxX() - pos.getX(),
-                    pos.getY() + team.getSchemRegion().getMinY(),
-                    extend.getMaxZ() - pos.getZ()
-            );
     }
 
     private static class Action {

@@ -34,6 +34,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -54,8 +55,7 @@ public class NavMesh {
     private static final Cuboid PLAYER_SHADOW = new Cuboid(0.2, 0, 0.2, 0.6, 1, 0.6);
 
     private static final Set<Pos> RELATIVE_BLOCKS = new HashSet<>();
-    protected static final org.bukkit.block.data.BlockData PATH_BLOCK = Material.LIME_STAINED_GLASS.createBlockData();
-    protected static final Vector MIDDLE_VECTOR = new Vector(0.5, 0, 0.5);
+    protected static final BlockData PATH_BLOCK = Material.LIME_STAINED_GLASS.createBlockData();
 
     static {
         for (int y = (int) -Math.ceil(PLAYER_FALL_DISTANCE); y <= Math.ceil(PLAYER_JUMP_HEIGHT); y++) {
@@ -92,8 +92,6 @@ public class NavMesh {
                 });
 
                 walkable.values().forEach(this::checkNeighbouring);
-
-                System.out.println("NavMesh2: " + walkable.size() + " " + connections.size());
 
                 System.out.println("NavMesh initialized in " + (System.currentTimeMillis() - time) + " ms");
                 ready = true;
@@ -165,8 +163,8 @@ public class NavMesh {
             return new Pos(x + pos.x, y + pos.y, z + pos.z);
         }
 
-        public Vector toVector() {
-            return new Vector(x, y + floor, z);
+        public WorldCoordinate toWorld() {
+            return new WorldCoordinate(x, y + floor, z);
         }
 
         public double floorPosition() {
@@ -245,8 +243,8 @@ public class NavMesh {
         }
     }
 
-    public void update(Vector posVector) {
-        Pos pos = toPos(posVector);
+    public void update(WorldCoordinate coordinate) {
+        Pos pos = toPos(coordinate);
         if (pos == null) return;
 
         for (int x = -2; x <= 2; x++) {
@@ -274,47 +272,57 @@ public class NavMesh {
             Block thisBlock = WORLD.getBlockAt(pos.x, pos.y, pos.z);
             Block otherBlock = WORLD.getBlockAt(other.x, other.y, other.z);
 
-            // TODO: Ladder connections!
-            if (thisBlock.getType() != Material.LADDER && otherBlock.getType() == Material.LADDER && pos.y > other.y) continue;
-
-            // Check if jumpable vertical distance
-            if (otherBlock.getType() != Material.LADDER && other.floorPosition() - pos.floorPosition() > PLAYER_JUMP_HEIGHT) continue;
-            // Check if Ceiling is high enough for player walking down!
-            if (other.ceilingPosition() < pos.floorPosition() + PLAYER_HEIGHT) continue;
+            if (thisBlock.getType() != Material.LADDER && otherBlock.getType() == Material.LADDER) {
+                if ((relative.x != 0 || relative.z != 0) && pos.y != other.y) continue;
+            } else {
+                // Check if jumpable vertical distance
+                if (other.floorPosition() - pos.floorPosition() > PLAYER_JUMP_HEIGHT) continue;
+                // Check if Ceiling is high enough for player walking down!
+                if (other.ceilingPosition() < pos.floorPosition() + PLAYER_HEIGHT) continue;
+            }
 
             connections.computeIfAbsent(other, __ -> new LinkedHashSet<>()).add(pos);
         }
     }
 
-    private Pos toPos(Vector vector) {
-        Pos pos = new Pos(vector.getBlockX(), vector.getBlockY(), vector.getBlockZ());
+    private Pos toPos(WorldCoordinate coordinate) {
+        Pos pos = new Pos(coordinate.getBlockX(), coordinate.getBlockY(), coordinate.getBlockZ());
         if (walkable.containsKey(pos)) return walkable.get(pos);
         pos = new Pos(pos.x, pos.y - 1, pos.z);
         if (walkable.containsKey(pos)) return walkable.get(pos);
         return null;
     }
 
-    public List<Vector> walkable() {
-        return walkable.values().stream().map(Pos::toVector).collect(Collectors.toList());
+    public boolean isWalkable(WorldCoordinate coordinate) {
+        Pos pos = new Pos(coordinate.getBlockX(), coordinate.getBlockY(), coordinate.getBlockZ());
+        return walkable.containsKey(pos);
     }
 
-    public List<Vector> pathToNearest(Vector fromVector, Vector toVector) {
-        Pos to = toPos(toVector);
-        if (walkable.containsKey(to)) return path(fromVector, toVector);
+    public List<WorldCoordinate> walkable() {
+        return walkable.values().stream().map(Pos::toWorld).collect(Collectors.toList());
+    }
+
+    public List<WorldCoordinate> pathToNearest(WorldCoordinate fromCoordinate, WorldCoordinate toCoordinate) {
+        Pos to = toPos(toCoordinate);
+        if (walkable.containsKey(to)) return path(toPos(fromCoordinate), to);
 
         Pos nearestPos = walkable.values()
                 .stream()
-                .min(Comparator.comparingDouble(pos -> pos.toVector().distanceSquared(toVector)))
+                .min(Comparator.comparingDouble(pos -> pos.toWorld().distanceSquared(toCoordinate)))
                 .orElse(null);
         if (nearestPos == null) return Collections.emptyList();
-        return path(fromVector, nearestPos.toVector());
+        return path(toPos(fromCoordinate), nearestPos);
     }
 
-    public List<Vector> path(Vector fromVector, Vector toVector) {
+    public List<WorldCoordinate> path(WorldCoordinate fromCoordinate, WorldCoordinate toCoordinate) {
+        Pos from = toPos(fromCoordinate);
+        Pos to = toPos(toCoordinate);
+        return path(from, to);
+    }
+
+    private List<WorldCoordinate> path(Pos from, Pos to) {
         server.getEntities().forEach(REntity::die);
 
-        Pos from = toPos(fromVector);
-        Pos to = toPos(toVector);
         if (from == null || to == null) {
             return Collections.emptyList();
         }
@@ -366,15 +374,15 @@ public class NavMesh {
                         i++;
                     }
 
-                    List<Vector> vectors = path.stream().skip(1).map(Pos::toVector).collect(Collectors.toList());
-                    vectors.forEach(vector -> {
-                        RBlockDisplay block = new RBlockDisplay(server, vector.toLocation(WORLD));
+                    List<WorldCoordinate> coordinates = path.stream().skip(1).map(Pos::toWorld).collect(Collectors.toList());
+                    coordinates.forEach(coordinate -> {
+                        RBlockDisplay block = new RBlockDisplay(server, coordinate.toLocation(WORLD));
                         block.setBlock(PATH_BLOCK);
                         block.setTransform(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 0), new Vector3f(1, 0.001F, 1), new AxisAngle4f(0, 0, 0, 0)));
                     });
 
-                    vectors.forEach(vector -> vector.add(MIDDLE_VECTOR));
-                    return vectors;
+                    coordinates.forEach(vector -> vector.add(0.5, 0, 0.5));
+                    return coordinates;
                 }
             }
 

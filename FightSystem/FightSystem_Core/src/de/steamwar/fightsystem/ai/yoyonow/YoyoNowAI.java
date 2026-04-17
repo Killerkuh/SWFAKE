@@ -20,22 +20,18 @@
 package de.steamwar.fightsystem.ai.yoyonow;
 
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
-import de.steamwar.entity.REntityServer;
-import de.steamwar.fightsystem.ArenaMode;
 import de.steamwar.fightsystem.ai.AI;
-import de.steamwar.fightsystem.ai.NavMesh;
+import de.steamwar.fightsystem.ai.Action;
+import de.steamwar.fightsystem.ai.WorldCoordinate;
 import de.steamwar.fightsystem.ai.schematic.WarMachine;
 import de.steamwar.fightsystem.ai.schematic.impl.MiniWarGear20;
 import de.steamwar.fightsystem.fight.FightTeam;
-import de.steamwar.fightsystem.states.FightState;
-import de.steamwar.fightsystem.states.OneShotStateDependent;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -45,17 +41,9 @@ public class YoyoNowAI extends AI {
 
     private WarMachine selectedSchematic;
 
-    private final REntityServer entityServer = new REntityServer();
-    private final NavMesh navMesh;
-
     protected YoyoNowAI(FightTeam team) {
         super(team, SteamwarUser.get("YoyoNow.AI"));
         getEntity().setGlowing(true);
-        navMesh = new NavMesh(team);
-
-        new OneShotStateDependent(ArenaMode.All, FightState.PostSchemSetup, () -> {
-            Bukkit.getOnlinePlayers().forEach(entityServer::addPlayer);
-        });
     }
 
     @Override
@@ -70,33 +58,30 @@ public class YoyoNowAI extends AI {
     }
 
     private Random random = new Random();
-    private Vector destination = null;
+    private List<Action> actions = new ArrayList<>();
 
     @Override
     protected void plan() {
         if (!navMesh.isReady()) return;
 
-        navMesh.update(getEntity().getLocation().toVector());
-
-        if (this.destination == null) {
-            List<Vector> walkable = navMesh.walkable();
-            Vector destination = walkable.get(random.nextInt(walkable.size()));
-            List<Vector> path = navMesh.pathToNearest(getEntity().getLocation().toVector(), destination);
-            if (path.isEmpty()) return;
-            this.destination = untranslate(path.getLast());
+        if (!actions.isEmpty()) {
+            Action.Result result = actions.get(0).step(this);
+            if (result == Action.Result.FAILED) {
+                actions.clear();
+                return;
+            }
+            if (result == Action.Result.FINISHED) {
+                actions.remove(0);
+                return;
+            }
             return;
         }
 
-        Location location = translate(destination);
-        List<Vector> path = navMesh.pathToNearest(getEntity().getLocation().toVector(), location.toVector());
-
-        if (path.isEmpty()) {
-            destination = null;
-            return;
-        }
-        move(untranslate(path.get(0)));
-        if (path.get(0).equals(destination)) {
-            destination = null;
-        }
+        List<WorldCoordinate> walkable = navMesh.walkable();
+        WorldCoordinate destination = walkable.get(random.nextInt(walkable.size()));
+        Action action = new Action.MoveAction(this, destination);
+        if (!action.isCompletable()) return;
+        chat("Now moving to: " + destination);
+        actions.add(action);
     }
 }
