@@ -19,6 +19,7 @@
 
 package de.steamwar.fightsystem.ai.schematic.impl;
 
+import de.steamwar.fightsystem.ai.LocalCoordinate;
 import de.steamwar.fightsystem.ai.schematic.WarMachine;
 import org.bukkit.util.Vector;
 
@@ -38,27 +39,27 @@ public class MiniWarGear20 {
     public static final WarMachine DPR_PV1_Reaper = new WarMachine()
             .setSchematicId(135745)
             .editBridge(bridge -> {
-                bridge.addShieldActivator(new Vector(23, 16, 19));
-                bridge.addShieldActivator(new Vector(32, 4, 13));
-                bridge.addShieldActivator(new Vector(20, 4, 13));
+                bridge.addShieldActivator(new LocalCoordinate(22, 15, 18));
+                bridge.addShieldActivator(new LocalCoordinate(31, 3, 12));
+                bridge.addShieldActivator(new LocalCoordinate(19, 3, 12));
             })
             .addCannon(cannon -> {
-                cannon.addTnt(new Vector(30, 2, 22));
-                cannon.addTnt(new Vector(30, 2, 23));
-                cannon.addTnt(new Vector(30, 2, 24));
-                cannon.addTnt(new Vector(31, 2, 23));
-                cannon.addTnt(new Vector(31, 2, 24));
-                cannon.addTnt(new Vector(30, 3, 25));
-                cannon.addTnt(new Vector(31, 3, 25));
-                cannon.addTnt(new Vector(30, 3, 26));
-                cannon.addTnt(new Vector(31, 3, 26));
-                cannon.addTnt(new Vector(30, 4, 25));
-                cannon.addTnt(new Vector(31, 4, 25));
-                cannon.addTnt(new Vector(30, 4, 26));
-                cannon.addTnt(new Vector(31, 4, 26));
-                cannon.addTrigger(new Vector(31, 4, 20));
-                cannon.addTrigger(new Vector(32, 4, 19));
-                cannon.addTrigger(new Vector(32, 4, 21));
+                cannon.addTnt(new LocalCoordinate(29, 1, 21));
+                cannon.addTnt(new LocalCoordinate(29, 1, 22));
+                cannon.addTnt(new LocalCoordinate(29, 1, 23));
+                cannon.addTnt(new LocalCoordinate(30, 1, 22));
+                cannon.addTnt(new LocalCoordinate(30, 1, 23));
+                cannon.addTnt(new LocalCoordinate(29, 2, 24));
+                cannon.addTnt(new LocalCoordinate(30, 2, 24));
+                cannon.addTnt(new LocalCoordinate(29, 2, 25));
+                cannon.addTnt(new LocalCoordinate(30, 2, 25));
+                cannon.addTnt(new LocalCoordinate(29, 3, 24));
+                cannon.addTnt(new LocalCoordinate(30, 3, 24));
+                cannon.addTnt(new LocalCoordinate(29, 3, 25));
+                cannon.addTnt(new LocalCoordinate(30, 3, 25));
+                cannon.addTrigger(new LocalCoordinate(30, 3, 19));
+                cannon.addTrigger(new LocalCoordinate(31, 3, 18));
+                cannon.addTrigger(new LocalCoordinate(31, 3, 20));
             })
             .finish(MiniWarGear20);
 }

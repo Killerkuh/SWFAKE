@@ -306,12 +306,19 @@ public class NavMesh {
         Pos to = toPos(toCoordinate);
         if (walkable.containsKey(to)) return path(toPos(fromCoordinate), to);
 
-        Pos nearestPos = walkable.values()
+        Pos closestTo = walkable.values()
                 .stream()
-                .min(Comparator.comparingDouble(pos -> pos.toWorld().distanceSquared(toCoordinate)))
+                .filter(pos -> {
+                    double distance = pos.toWorld().distanceSquared(toCoordinate);
+                    return distance < AI.INTERACTION_RANGE * AI.INTERACTION_RANGE && distance > 1.5 * 1.5;
+                })
+                .min(Comparator.comparing(pos -> pos.toWorld().distanceSquared(toCoordinate)))
                 .orElse(null);
-        if (nearestPos == null) return Collections.emptyList();
-        return path(toPos(fromCoordinate), nearestPos);
+
+        if (closestTo == null) {
+            return Collections.emptyList();
+        }
+        return path(toPos(fromCoordinate), closestTo);
     }
 
     public List<WorldCoordinate> path(WorldCoordinate fromCoordinate, WorldCoordinate toCoordinate) {

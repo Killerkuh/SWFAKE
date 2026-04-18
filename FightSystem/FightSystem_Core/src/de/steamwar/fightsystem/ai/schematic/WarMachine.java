@@ -19,9 +19,9 @@
 
 package de.steamwar.fightsystem.ai.schematic;
 
+import de.steamwar.fightsystem.ai.LocalCoordinate;
 import lombok.Getter;
 import org.bukkit.util.Consumer;
-import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +32,7 @@ public class WarMachine {
     private int schematicId = 0;
     private Bridge bridge = new Bridge();
     private List<Cannon> cannons = new ArrayList<>();
-    private List<Vector> tntChests = new ArrayList<>();
+    private List<LocalCoordinate> tntChests = new ArrayList<>();
 
     public WarMachine setSchematicId(int schematicId) {
         this.schematicId = schematicId;
@@ -51,7 +51,7 @@ public class WarMachine {
         return this;
     }
 
-    public WarMachine addTnTChest(Vector chest) {
+    public WarMachine addTnTChest(LocalCoordinate chest) {
         tntChests.add(chest);
         return this;
     }

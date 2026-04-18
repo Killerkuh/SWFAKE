@@ -19,10 +19,13 @@
 
 package de.steamwar.fightsystem.ai;
 
+import de.steamwar.fightsystem.ai.schematic.Cannon;
+
+import java.util.ArrayList;
 import java.util.List;
 
 public interface Action {
-    boolean isCompletable();
+
     Result step(AI ai);
 
     enum Result {
@@ -30,6 +33,46 @@ public interface Action {
         FINISHED,
         FAILED,
         ;
+    }
+
+    class MultiAction implements Action {
+
+        protected final List<Action> actions = new ArrayList<>();
+
+        @Override
+        public Result step(AI ai) {
+            if (!actions.isEmpty()) {
+                Action.Result result = actions.get(0).step(ai);
+                if (result == Action.Result.FAILED) {
+                    ai.chat(this + " + " + actions.get(0) + " failed");
+                    actions.clear();
+                    return Result.FAILED;
+                }
+                if (result == Action.Result.FINISHED) {
+                    ai.chat(this + " + " + actions.get(0) + " finished");
+                    actions.remove(0);
+                }
+            }
+            return actions.isEmpty() ? Result.FINISHED : Result.ONGOING;
+        }
+    }
+
+    class WaitAction implements Action {
+
+        private int delay;
+
+        public WaitAction(int delay) {
+            this.delay = delay;
+        }
+
+        @Override
+        public Result step(AI ai) {
+            if (--delay > 0) {
+                return Result.ONGOING;
+            } else {
+                return Result.FINISHED;
+            }
+        }
     }
 
     class MoveAction implements Action {
@@ -45,11 +88,6 @@ public interface Action {
         public MoveAction(AI ai, WorldCoordinate destination) {
             this.destination = destination;
             this.path = ai.navMesh.pathToNearest(ai.getPosition().toWorld(ai.team), destination);
-        }
-
-        @Override
-        public boolean isCompletable() {
-            return !path.isEmpty();
         }
 
         @Override
@@ -96,14 +134,47 @@ public interface Action {
         }
 
         @Override
-        public boolean isCompletable() {
-            return true;
+        public Result step(AI ai) {
+            ai.interact(destination);
+            return Result.FINISHED;
+        }
+    }
+
+    class ReadyAction implements Action {
+
+        @Override
+        public Result step(AI ai) {
+            ai.setReady();
+            return Result.FINISHED;
+        }
+    }
+
+    class PlaceTNTAction implements Action {
+
+        private final LocalCoordinate destination;
+
+        public PlaceTNTAction(LocalCoordinate destination) {
+            this.destination = destination;
         }
 
         @Override
         public Result step(AI ai) {
-            ai.interact(destination);
+            ai.setTNT(destination);
             return Result.FINISHED;
+        }
+    }
+
+    class LoadCannon extends MultiAction {
+
+        public LoadCannon(AI ai, Cannon cannon) {
+            for (LocalCoordinate tntPosition : cannon.getTntPositions()) {
+                actions.add(new MoveAction(ai, tntPosition.toWorld(ai.team)));
+                actions.add(new PlaceTNTAction(tntPosition));
+            }
+
+            LocalCoordinate trigger = cannon.getTriggerPositions().iterator().next();
+            actions.add(new MoveAction(ai, trigger.toWorld(ai.team)));
+            actions.add(new InteractAction(trigger));
         }
     }
 }

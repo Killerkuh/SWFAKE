@@ -175,7 +175,7 @@ public abstract class AI {
                 }
 
                 Block block = location.getBlock();
-                if(block.getType() == Material.AIR)
+                if(block.getType() == Material.AIR || block.getType() == Material.WATER || block.getType() == Material.LAVA || block.getType() == Material.TNT)
                     block.setType(Material.TNT);
             }
         });
@@ -278,6 +278,7 @@ public abstract class AI {
                     FightSystem.getPlugin().getLogger().log(Level.INFO, "Entity not teleported: " + entity.isValid());
 
                 GlobalRecorder.getInstance().entityMoves(entity);
+                navMesh.update(getPosition().toWorld(team));
             }
         });
     }
@@ -292,6 +293,7 @@ public abstract class AI {
 
     private void interact(Block block) {
         BlockData data = block.getBlockData(); //TODO only 1.14+ compatible at the moment
+        System.out.println(block + " " + data);
         if (data instanceof NoteBlock) {
             NoteBlock noteBlock = (NoteBlock) data;
             Note note = noteBlock.getNote();
@@ -322,6 +324,7 @@ public abstract class AI {
             }
 
             powerable.setPowered(!isPowered);
+            System.out.println(powerable);
         }
         block.setBlockData(data);
         if(data instanceof Switch) {
@@ -350,7 +353,6 @@ public abstract class AI {
     private void run() {
         if(queue.isEmpty()) {
             try {
-                navMesh.update(getPosition().toWorld(team));
                 plan();
             } catch (Throwable t) {
                 stop();

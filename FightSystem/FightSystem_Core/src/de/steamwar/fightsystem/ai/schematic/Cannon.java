@@ -19,8 +19,8 @@
 
 package de.steamwar.fightsystem.ai.schematic;
 
+import de.steamwar.fightsystem.ai.LocalCoordinate;
 import lombok.Getter;
-import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -30,15 +30,15 @@ import java.util.Set;
 @Getter
 public class Cannon {
 
-    private final List<Vector> tntPositions = new ArrayList<>();
-    private final Set<Vector> triggerPositions = new HashSet<>();
+    private final List<LocalCoordinate> tntPositions = new ArrayList<>();
+    private final Set<LocalCoordinate> triggerPositions = new HashSet<>();
 
-    public Cannon addTnt(Vector tnt) {
+    public Cannon addTnt(LocalCoordinate tnt) {
         tntPositions.add(tnt);
         return this;
     }
 
-    public Cannon addTrigger(Vector trigger) {
+    public Cannon addTrigger(LocalCoordinate trigger) {
         triggerPositions.add(trigger);
         return this;
     }

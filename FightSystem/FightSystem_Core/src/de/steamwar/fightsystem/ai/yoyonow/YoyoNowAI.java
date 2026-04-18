@@ -22,22 +22,19 @@ package de.steamwar.fightsystem.ai.yoyonow;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import de.steamwar.fightsystem.ai.AI;
 import de.steamwar.fightsystem.ai.Action;
-import de.steamwar.fightsystem.ai.WorldCoordinate;
+import de.steamwar.fightsystem.ai.schematic.Cannon;
 import de.steamwar.fightsystem.ai.schematic.WarMachine;
 import de.steamwar.fightsystem.ai.schematic.impl.MiniWarGear20;
 import de.steamwar.fightsystem.fight.FightTeam;
+import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 public class YoyoNowAI extends AI {
-
-    private static final World WORLD = Bukkit.getWorlds().get(0);
 
     private WarMachine selectedSchematic;
 
@@ -54,11 +51,13 @@ public class YoyoNowAI extends AI {
 
     @Override
     public void schematic(Clipboard clipboard) {
-        setReady();
     }
 
-    private Random random = new Random();
+    private final Random random = new Random();
+
     private List<Action> actions = new ArrayList<>();
+
+    private boolean setupDone = false;
 
     @Override
     protected void plan() {
@@ -67,20 +66,31 @@ public class YoyoNowAI extends AI {
         if (!actions.isEmpty()) {
             Action.Result result = actions.get(0).step(this);
             if (result == Action.Result.FAILED) {
+                chat(actions.get(0) + " failed");
                 actions.clear();
                 return;
             }
             if (result == Action.Result.FINISHED) {
+                chat(actions.get(0) + " finished");
                 actions.remove(0);
-                return;
             }
             return;
         }
 
-        List<WorldCoordinate> walkable = navMesh.walkable();
-        WorldCoordinate destination = walkable.get(random.nextInt(walkable.size()));
-        Action action = new Action.MoveAction(this, destination);
-        if (!action.isCompletable()) return;
-        actions.add(action);
+        if (!setupDone && FightState.getFightState() == FightState.POST_SCHEM_SETUP) {
+            chat("Setup actions to perform!");
+            selectedSchematic.getBridge().getShieldActivators().forEach(localCoordinate -> {
+                actions.add(new Action.MoveAction(this, localCoordinate.toWorld(getTeam())));
+                actions.add(new Action.InteractAction(localCoordinate));
+            });
+            actions.add(new Action.ReadyAction());
+            chat("Actions: " + actions.size());
+            setupDone = true;
+        }
+
+        if (FightState.getFightState() == FightState.RUNNING) {
+            Cannon cannon = selectedSchematic.getCannons().get(random.nextInt(selectedSchematic.getCannons().size()));
+            actions.add(new Action.LoadCannon(this, cannon));
+        }
     }
 }

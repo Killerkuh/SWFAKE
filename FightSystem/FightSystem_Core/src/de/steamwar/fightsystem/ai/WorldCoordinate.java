@@ -61,6 +61,7 @@ public class WorldCoordinate {
     }
 
     public LocalCoordinate toLocal(FightTeam team) {
+        // TODO: Fix the of by one blue/red
         Region extend = team.getExtendRegion();
         if (Fight.getUnrotated() == team) {
             return new LocalCoordinate(
@@ -70,9 +71,9 @@ public class WorldCoordinate {
             );
         } else {
             return new LocalCoordinate(
-                    extend.getMaxX() - x,
+                    extend.getMaxX() - x + 1,
                     y - team.getSchemRegion().getMinY(),
-                    extend.getMaxZ() - z
+                    extend.getMaxZ() - z + 1
             );
         }
     }

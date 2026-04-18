@@ -50,6 +50,9 @@ public class LocalCoordinate {
     }
 
     public WorldCoordinate toWorld(FightTeam team) {
+        // TODO: Fix the of by one blue/red
+        // Team Red is not correct!
+        // NightTown is team blue unrotated!
         Region extend = team.getExtendRegion();
         if(Fight.getUnrotated() == team) {
             return new WorldCoordinate(
@@ -59,9 +62,9 @@ public class LocalCoordinate {
             );
         } else {
             return new WorldCoordinate(
-                    extend.getMaxX() - x,
+                    extend.getMaxX() - x - 1,
                     y + team.getSchemRegion().getMinY(),
-                    extend.getMaxZ() - z
+                    extend.getMaxZ() - z - 1
             );
         }
     }

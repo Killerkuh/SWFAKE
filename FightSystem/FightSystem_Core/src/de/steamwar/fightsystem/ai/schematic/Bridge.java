@@ -19,8 +19,8 @@
 
 package de.steamwar.fightsystem.ai.schematic;
 
+import de.steamwar.fightsystem.ai.LocalCoordinate;
 import lombok.Getter;
-import org.bukkit.util.Vector;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -28,16 +28,16 @@ import java.util.Set;
 @Getter
 public class Bridge {
 
-    private final Set<Vector> shieldActivators = new HashSet<>();
-    private Vector automaticActivator = null;
+    private final Set<LocalCoordinate> shieldActivators = new HashSet<>();
+    private LocalCoordinate automaticActivator = null;
     private int automaticActivatorTime = 0;
 
-    public Bridge addShieldActivator(Vector shieldActivator) {
+    public Bridge addShieldActivator(LocalCoordinate shieldActivator) {
         this.shieldActivators.add(shieldActivator);
         return this;
     }
 
-    public Bridge addAutomaticActivator(Vector automaticActivator, int automaticActivatorTime) {
+    public Bridge addAutomaticActivator(LocalCoordinate automaticActivator, int automaticActivatorTime) {
         this.automaticActivator = automaticActivator;
         this.automaticActivatorTime = automaticActivatorTime;
         return this;
