@@ -21,7 +21,6 @@ package de.steamwar.fightsystem.ai.schematic.impl;
 
 import de.steamwar.fightsystem.ai.LocalCoordinate;
 import de.steamwar.fightsystem.ai.schematic.WarMachine;
-import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +33,13 @@ public class MiniWarGear20 {
 
     public static WarMachine select() {
         return MiniWarGear20.get(RANDOM.nextInt(MiniWarGear20.size()));
+    }
+
+    public static WarMachine select(int schematicId) {
+        return MiniWarGear20.stream()
+                .filter(warMachine -> warMachine.getSchematicId() == schematicId)
+                .findFirst()
+                .orElse(null);
     }
 
     public static final WarMachine DPR_PV1_Reaper = new WarMachine()
