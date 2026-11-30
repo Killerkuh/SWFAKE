@@ -47,8 +47,16 @@ class Team(id: EntityID<Int>) : IntEntity(id) {
             synchronized(teamCache) { teamCache.computeIfAbsent(id) { useDb { Team[id] } } }
 
         @JvmStatic
-        fun get(name: String) =
-            useDb { find { (TeamTable.name.lowerCase() eq name.lowercase() or (TeamTable.kuerzel.lowerCase() eq name.lowercase())) and not(TeamTable.deleted) }.firstOrNull() }
+        fun get(name: String): Team? {
+            if (name.startsWith("#")) {
+                name.substring(1).toIntOrNull()?.takeIf { it > 0 }?.let { id ->
+                    synchronized(teamCache) { teamCache[id] ?: useDb { findById(id) }?.also { teamCache[id] = it } }
+                        ?.takeUnless { it.deleted }
+                        ?.let { return it }
+                }
+            }
+            return useDb { find { (TeamTable.name.lowerCase() eq name.lowercase() or (TeamTable.kuerzel.lowerCase() eq name.lowercase())) and not(TeamTable.deleted) }.firstOrNull() }
+        }
 
         @JvmStatic
         fun getAll() =
