@@ -45,13 +45,19 @@ public class ChatListener extends BasicListener {
 
     private static final Logger cmdLogger = Logger.getLogger("Command logger");
 
-    private static final List<String> rankedModes = ArenaMode.getAllModes().stream().filter(gameModeConfig -> gameModeConfig.Server.Ranked).map(GameModeConfig::getSchemTypeOrInternalName).toList();
-
     private static final Set<String> noLogCommands = Set.of("webpw", "webpassword", "web");
 
     @Subscribe(order = PostOrder.FIRST)
     public void fixCommands(CommandExecuteEvent e) {
         String command = e.getCommand();
+
+        int space = command.indexOf(' ');
+        String cmd = space != -1 ? command.substring(0, space) : command;
+        if (cmd.contains(":")) {
+            e.setResult(CommandExecuteEvent.CommandResult.denied());
+            return;
+        }
+
         if (command.startsWith("7")) {
             command = "/" + command.substring(1);
 
