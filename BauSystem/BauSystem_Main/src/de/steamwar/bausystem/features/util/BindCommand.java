@@ -48,10 +48,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
@@ -59,6 +56,8 @@ import java.util.stream.Collectors;
 public class BindCommand extends SWCommand implements Listener {
 
     private static final boolean hasFAWE = Bukkit.getPluginManager().getPlugin("FastAsyncWorldEdit") != null;
+
+    private static final Set<String> NON_FAWE_COMMAND = new HashSet<>(Arrays.asList("select", "/history"));
 
     @Linked
     public static class UnBindCommand extends SWCommand {
@@ -132,7 +131,7 @@ public class BindCommand extends SWCommand implements Listener {
             String processedCommand = preprocessEvent.getMessage().substring(1);
             Bukkit.getLogger().log(Level.INFO, event.getPlayer().getName() + " dispatched command: " + processedCommand);
             String[] commandSplit = processedCommand.split(" ");
-            if (!commandSplit[0].equals("select") && hasFAWE && WorldEditListener.isWorldEditCommand("/" + commandSplit[0])) {
+            if (NON_FAWE_COMMAND.contains(commandSplit[0].toLowerCase(Locale.ROOT)) && hasFAWE && WorldEditListener.isWorldEditCommand("/" + commandSplit[0])) {
                 EditSession editSession = WorldEditUtils.getEditSession(event.getPlayer());
                 Actor actor = BukkitAdapter.adapt(event.getPlayer());
                 WorldEdit.getInstance().getPlatformManager().getPlatformCommandManager().handleCommandOnCurrentThread(new CommandEvent(actor, processedCommand, editSession));

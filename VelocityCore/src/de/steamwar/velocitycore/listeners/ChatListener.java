@@ -36,6 +36,7 @@ import de.steamwar.velocitycore.chat.ChatManager;
 import de.steamwar.velocitycore.commands.PunishmentCommand;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -89,11 +90,11 @@ public class ChatListener extends BasicListener {
                 name = source.toString();
             }
 
-            if (noLogCommands.contains(cmd)) {
+            if (noLogCommands.contains(cmd.toLowerCase(Locale.ROOT))) {
                 return;
             }
 
-            switch (cmd) {
+            switch (cmd.toLowerCase(Locale.ROOT)) {
                 case "msg":
                 case "r":
                 case "tc":
