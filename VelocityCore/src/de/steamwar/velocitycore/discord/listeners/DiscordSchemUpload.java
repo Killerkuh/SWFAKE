@@ -19,10 +19,7 @@
 
 package de.steamwar.velocitycore.discord.listeners;
 
-import de.steamwar.sql.NodeData;
-import de.steamwar.sql.Punishment;
-import de.steamwar.sql.SchematicNode;
-import de.steamwar.sql.SteamwarUser;
+import de.steamwar.sql.*;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.discord.channels.DiscordChannel;
 import dev.dewy.nbt.Nbt;
@@ -84,6 +81,7 @@ public class DiscordSchemUpload extends ListenerAdapter {
             if (node == null) {
                 node = SchematicNode.createSchematic(user.getId(), name, null);
             }
+            node.setSchemtype(SchematicType.Normal);
 
             try (InputStream in = attachment.getProxy().download().get()) {
                 byte[] bytes = in.readAllBytes();
@@ -101,7 +99,7 @@ public class DiscordSchemUpload extends ListenerAdapter {
                 sender.system("DC_SCHEMUPLOAD_SUCCESS", name);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-            } catch (ExecutionException | IOException e) {
+            } catch (ExecutionException | IOException | OutOfMemoryError e) {
                 VelocityCore.getLogger().log(Level.SEVERE, "Could not upload schem \"%s\" for user \"%s\"".formatted(name, user.getUserName()), e);
                 sender.system("DC_SCHEMUPLOAD_ERROR", name);
             }

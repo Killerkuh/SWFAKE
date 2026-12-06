@@ -27,6 +27,7 @@ import de.steamwar.sql.NodeData.SchematicFormat
 import de.steamwar.sql.NodeDownload
 import de.steamwar.sql.SWException
 import de.steamwar.sql.SchematicNode
+import de.steamwar.sql.SchematicType
 import dev.dewy.nbt.Nbt
 import dev.dewy.nbt.tags.collection.CompoundTag
 import io.ktor.http.*
@@ -35,6 +36,8 @@ import io.ktor.server.auth.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import java.io.BufferedInputStream
 import java.io.DataInputStream
@@ -131,6 +134,7 @@ fun Route.configureSchematic() {
             if (node == null) {
                 node = SchematicNode.createSchematic(user.getId(), schemName, null)
             }
+            node.schemtype = SchematicType.Normal
 
             try {
                 val content = Base64.getDecoder().decode(file.content)
@@ -173,6 +177,16 @@ fun Route.configureSchematic() {
 
                 call.respond(ResponseSchematic(node))
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
+                call.respond(
+                    HttpStatusCode.BadRequest, ResponseError(
+                        error = e.message
+                            ?: "GENERIC", code = "UPLOAD_ERROR"
+                    )
+                )
+            } catch (e: OutOfMemoryError) {
                 call.respond(
                     HttpStatusCode.BadRequest, ResponseError(
                         error = e.message
