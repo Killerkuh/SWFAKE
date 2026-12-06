@@ -50,14 +50,6 @@ public class ChatListener extends BasicListener {
     @Subscribe(order = PostOrder.FIRST)
     public void fixCommands(CommandExecuteEvent e) {
         String command = e.getCommand();
-
-        int space = command.indexOf(' ');
-        String cmd = space != -1 ? command.substring(0, space) : command;
-        if (cmd.contains(":")) {
-            e.setResult(CommandExecuteEvent.CommandResult.denied());
-            return;
-        }
-
         if (command.startsWith("7")) {
             command = "/" + command.substring(1);
 
@@ -77,6 +69,12 @@ public class ChatListener extends BasicListener {
         String command = e.getCommand();
         int space = command.indexOf(' ');
         String cmd = space != -1 ? command.substring(0, space) : command;
+
+        if (cmd.contains(":")) {
+            e.setResult(CommandExecuteEvent.CommandResult.denied());
+            return;
+        }
+
         if (VelocityCore.getProxy().getCommandManager().hasCommand(cmd)) {
             CommandSource source = e.getCommandSource();
             String name;
