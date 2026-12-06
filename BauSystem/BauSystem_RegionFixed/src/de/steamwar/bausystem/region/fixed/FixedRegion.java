@@ -294,20 +294,7 @@ public class FixedRegion implements Region {
                         SchematicType schematicType = pasteBuilder.getClipboardProvider().as(PasteBuilder.SchematicProvider.class).getSchematic().getSchemtype();
                         pasteBuilder.rotate(schematicType.fightType() || schematicType.check());
                     }
-                    Point pastePoint = minPointTestblock.add(prototype.getTestblock().getSizeX() / 2, 0, prototype.getTestblock().getSizeZ() / 2);
-                    if (pasteBuilder.getClipboardProvider().is(PasteBuilder.SchematicProvider.class)) {
-                        SchematicType schematicType = pasteBuilder.getClipboardProvider().as(PasteBuilder.SchematicProvider.class).getSchematic().getSchemtype();
-                        if (schematicType.getKuerzel().equalsIgnoreCase("wg")) {
-                            pastePoint = pastePoint.add(0, 0, 1);
-                        }
-                        if (schematicType.getKuerzel().equalsIgnoreCase("ws")) {
-                            pastePoint = pastePoint.add(-1, 0, 1);
-                        }
-                        if (schematicType.getKuerzel().equalsIgnoreCase("as")) {
-                            pastePoint = pastePoint.add(-1, 0, 1);
-                        }
-                    }
-                    pasteBuilder.pastePoint(pastePoint);
+                    pasteBuilder.pastePoint(minPointTestblock.add(prototype.getTestblock().getSizeX() / 2, 0, prototype.getTestblock().getSizeZ() / 2));
                     regionHistory.remember(pasteBuilder.run());
                 }
             };

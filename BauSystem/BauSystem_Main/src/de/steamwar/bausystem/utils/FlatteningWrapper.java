@@ -165,7 +165,8 @@ public class FlatteningWrapper {
             BlockVector3 offset = clipboard.getRegion().getMinimumPoint().subtract(clipboard.getOrigin());
             if (pasteBuilder.isRotate()) {
                 ch.setTransform(new AffineTransform().rotateY(180));
-                v = v.add(dimensions.getX() / 2, 0, dimensions.getZ() / 2).subtract(offset.multiply(-1, 1, -1)).subtract(0, 0, 1);
+                // Mirror of the unrotated case: the clipboard maximum lands on the minimum corner, hence (size - size / 2 - 1)
+                v = v.add(dimensions.getX() - dimensions.getX() / 2 - 1, 0, dimensions.getZ() - dimensions.getZ() / 2 - 1).subtract(offset.multiply(-1, 1, -1));
             } else {
                 v = v.subtract(dimensions.getX() / 2, 0, dimensions.getZ() / 2).subtract(offset);
             }
