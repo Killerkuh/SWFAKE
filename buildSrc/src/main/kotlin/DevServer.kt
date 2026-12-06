@@ -261,7 +261,7 @@ open class DevServer : DefaultTask() {
             devPy.append(" -D$key=$value")
         }
         devPy.append(" -Dpaper.disablePluginRemapping=true")
-        if (debug) devPy.append(" -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:$debugPort")
+        if (debug) devPy.append(" -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:$debugPort")
         devPy.append(" -javaagent:/jars/Mixins.jar=start")
         if (mixinExport) {
             // $HOME is expanded by the remote shell, ~ would not be inside -D
