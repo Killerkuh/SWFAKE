@@ -94,7 +94,7 @@ public class BackupCommand extends SWCommand {
     }
 
     @Register(value = "gui", description = "BACKUP_HELP_GUI")
-    public void backupGui(Player p) {
+    public void backupGui(@Validator("owner") Player p) {
         Region region = Region.getRegion(p.getLocation());
         if (checkGlobalRegion(region, p)) {
             return;
