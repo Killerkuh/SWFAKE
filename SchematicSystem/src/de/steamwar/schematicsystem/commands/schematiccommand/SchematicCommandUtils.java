@@ -463,19 +463,7 @@ public class SchematicCommandUtils {
                 return;
             }
 
-            AutoCheckerResult result = null;
-            try {
-                result = AutoChecker.impl.check(new SchematicData(node).load(), checkSchemType);
-            } catch (IOException e) {
-                SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
-                SchematicSystem.getInstance().getLogger().throwing(SchematicCommandUtils.class.getName(), "changeType", e);
-                return;
-            }
-            if (!result.isOk()) {
-                SchematicSystem.MESSAGE.send("UTIL_TYPE_ERROR", player);
-                result.sendErrorMessage(player, node.getName());
-                return;
-            }
+            if (!autoCheckSchem(player, node, checkSchemType)) return;
 
             if (extend == null) {
                 submitSchemGUI(player, node, type);
@@ -489,6 +477,23 @@ public class SchematicCommandUtils {
         }
     }
 
+    private static boolean autoCheckSchem(Player player, SchematicNode node, GameModeConfig<Material, String> checkSchemType) {
+        AutoCheckerResult result;
+        try {
+            result = AutoChecker.impl.check(new SchematicData(node).load(), checkSchemType);
+        } catch (IOException e) {
+            SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
+            SchematicSystem.getInstance().getLogger().throwing(SchematicCommandUtils.class.getName(), "changeType", e);
+            return false;
+        }
+        if (!result.isOk()) {
+            SchematicSystem.MESSAGE.send("UTIL_TYPE_ERROR", player);
+            result.sendErrorMessage(player, node.getName());
+            return false;
+        }
+        return true;
+    }
+
     private static void submitSchemGUI(Player player, SchematicNode node, SchematicType type) {
         SWInventory inv = new SWInventory(player, 9, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_TITLE", player));
         inv.setItem(0, Material.OAK_SIGN, SchematicSystem.MESSAGE.parse(node.allowReplay() ? "UTIL_SUBMIT_REPLAY_ON" : "UTIL_SUBMIT_REPLAY_OFF", player), click -> {
@@ -500,11 +505,17 @@ public class SchematicCommandUtils {
             submitSchemGUI(player, node, type);
         });
         inv.setItem(7, Material.LIGHT_GRAY_DYE, (byte) 7, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_DIRECT", player), click -> {
+            GameModeConfig<Material, String> checkSchemType = SchematicSystem.getGameModeConfig(type);
+            if (!autoCheckSchem(player, node, checkSchemType)) return;
+
             node.setSchemtype(type.checkType());
             SchematicSystem.MESSAGE.send(type.getManualCheck() ? "UTIL_SUBMIT_DIRECT_DONE" : "UTIL_SUBMIT_DIRECT_PLAYABLE", player);
             player.closeInventory();
         });
         inv.setItem(8, Material.LIME_DYE, (byte) 10, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_EXTEND", player), click -> {
+            GameModeConfig<Material, String> checkSchemType = SchematicSystem.getGameModeConfig(type);
+            if (!autoCheckSchem(player, node, checkSchemType)) return;
+
             NetworkSender.send(new PrepareSchemPacket(SteamwarUser.get(player.getUniqueId()).getId(), node.getId(), type.toDB()));
             SchematicSystem.MESSAGE.send("UTIL_SUBMIT_EXTEND_DONE", player);
             player.closeInventory();
