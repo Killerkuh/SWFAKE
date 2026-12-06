@@ -42,6 +42,9 @@ import kotlinx.serialization.json.jsonPrimitive
 @Serializable
 data class UsernamePassword(val name: String, val password: String, val keepLoggedIn: Boolean = false)
 
+// Discord application of the website login (public, also in the website's OAuth link)
+private const val DISCORD_CLIENT_ID = "869606970099904562"
+
 fun Route.configureAuth() {
     route("/auth") {
         val client = HttpClient(Java) {
@@ -81,10 +84,18 @@ fun Route.configureAuth() {
                         append("Authorization", "Bearer $token")
                     }
                 }
-                val resJson = Json.parseToJsonElement(res.bodyAsText()).jsonObject
-                val discordId = resJson["user"]?.jsonObject["id"]?.jsonPrimitive?.content
+                if (!res.status.isSuccess()) {
+                    call.respond(HttpStatusCode.Forbidden, ResponseError("Invalid Discord token", "invalid"))
+                    return@post
+                }
 
-                if (discordId == null) {
+                val resJson = Json.parseToJsonElement(res.bodyAsText()).jsonObject
+                val discordId = resJson["user"]?.jsonObject?.get("id")?.jsonPrimitive?.content
+                // Only accept tokens issued to our own application. Otherwise any Discord app the user ever authorized
+                // (or any site that logs in with Discord) could replay its token here and log in as them.
+                val applicationId = resJson["application"]?.jsonObject?.get("id")?.jsonPrimitive?.content
+
+                if (discordId == null || applicationId != DISCORD_CLIENT_ID) {
                     call.respond(HttpStatusCode.Forbidden, ResponseError("Invalid Discord token", "invalid"))
                     return@post
                 }
