@@ -131,7 +131,7 @@ public class BindCommand extends SWCommand implements Listener {
             String processedCommand = preprocessEvent.getMessage().substring(1);
             Bukkit.getLogger().log(Level.INFO, event.getPlayer().getName() + " dispatched command: " + processedCommand);
             String[] commandSplit = processedCommand.split(" ");
-            if (NON_FAWE_COMMAND.contains(commandSplit[0].toLowerCase(Locale.ROOT)) && hasFAWE && WorldEditListener.isWorldEditCommand("/" + commandSplit[0])) {
+            if (!NON_FAWE_COMMAND.contains(commandSplit[0].toLowerCase(Locale.ROOT)) && hasFAWE && WorldEditListener.isWorldEditCommand("/" + commandSplit[0])) {
                 EditSession editSession = WorldEditUtils.getEditSession(event.getPlayer());
                 Actor actor = BukkitAdapter.adapt(event.getPlayer());
                 WorldEdit.getInstance().getPlatformManager().getPlatformCommandManager().handleCommandOnCurrentThread(new CommandEvent(actor, processedCommand, editSession));
