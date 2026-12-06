@@ -500,7 +500,8 @@ public class PluginMessage extends BasicListener {
         Player player = event.getPlayer();
 
         for (ChannelIdentifier channel : event.getChannels()) {
-            channelRegisterHandlers.getOrDefault(channel.getId(), p -> VelocityCore.getLogger().log(Level.WARNING, () -> p.getUsername() + " registered unknown channel " + channel)).accept(player);
+            // channelRegisterHandlers.getOrDefault(channel.getId(), p -> VelocityCore.getLogger().log(Level.WARNING, () -> p.getUsername() + " registered unknown channel " + channel)).accept(player);
+            channelRegisterHandlers.getOrDefault(channel.getId(), p -> {}).accept(player);
         }
     }
 

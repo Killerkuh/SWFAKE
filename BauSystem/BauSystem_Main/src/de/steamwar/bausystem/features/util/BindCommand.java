@@ -145,9 +145,14 @@ public class BindCommand extends SWCommand implements Listener {
 
     @Mapper(value = "command", local = true)
     public TypeMapper<String> getCommandMapper() {
-        return new TypeMapper<String>() {
+        return new TypeMapper<>() {
             @Override
             public String map(CommandSender sender, PreviousArguments previousArguments, String s) {
+                if (previousArguments.mappedArgs.length == 0) return null;
+                Object[] args = (Object[]) previousArguments.mappedArgs[previousArguments.mappedArgs.length - 1];
+                if (args.length == 0 && s.contains(":")) {
+                    return null;
+                }
                 return s;
             }
 
