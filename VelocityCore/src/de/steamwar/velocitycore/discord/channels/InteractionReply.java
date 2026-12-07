@@ -61,7 +61,13 @@ public class InteractionReply extends DiscordChannel {
     }
 
     public void submit() {
-        interaction.getHook().sendMessage(String.join("\n", messages)).queue();
         replied = true;
+        if (messages.isEmpty()) {
+            // Discord rejects empty messages, remove the "thinking" placeholder of the deferred reply instead
+            interaction.getHook().deleteOriginal().queue();
+            return;
+        }
+
+        interaction.getHook().sendMessage(String.join("\n", messages)).queue();
     }
 }
