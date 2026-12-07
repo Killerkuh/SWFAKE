@@ -59,6 +59,8 @@ import java.util.Set;
  * frozen in between. If a region needs a tick rate above the server's, the server runs at that rate and all other
  * regions are slowed down to the server's tick rate the same way. The area outside of regions is not slowed down.
  * <p>
+ * Warping a region sprints the server while all other regions are halted.
+ * <p>
  * Scheduled ticks of a frozen region are taken out of the world with the time left until they trigger and scheduled
  * again when the region runs, so the region keeps its timing. Frozen entities keep their position; their velocity and
  * gravity are stored and replaced by none, so clients don't move them either.
@@ -72,6 +74,8 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
     private final Map<Region, FrozenRegion> regions = new HashMap<>();
     private final Map<Entity, FrozenEntity> frozenEntities = new HashMap<>();
     private ServerLevel level;
+    /** Region that runs while the server sprints, all other regions are halted meanwhile */
+    private Region warpRegion;
 
     @Override
     public void enable() {
@@ -136,6 +140,17 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         return true;
     }
 
+    /** Runs the region the given number of ticks as fast as possible while all other regions are halted */
+    public void warp(Region region, int ticks) {
+        warpRegion = region;
+        TickManager.impl.sprintTicks(ticks);
+        updateSlowedRegions();
+    }
+
+    private boolean isWarping() {
+        return warpRegion != null && TickManager.impl.isSprinting();
+    }
+
     private void unfreeze(Region region) {
         regions.get(region).tickRate = SERVER_TICK_RATE;
         updateRegionTickRate();
@@ -156,7 +171,7 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
      * tick rate. Otherwise they run normally.
      */
     private void updateSlowedRegions() {
-        if (TickManager.impl.getServerTickRate() > TickManager.impl.getTickRate()) {
+        if (TickManager.impl.getServerTickRate() > TickManager.impl.getTickRate() || isWarping()) {
             Region.getRegions().filter(region -> !region.getType().isGlobal()).forEach(region -> regions.computeIfAbsent(region, FrozenRegion::new));
             return;
         }
@@ -172,11 +187,19 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
     @EventHandler
     public void onTickEnd(ServerTickEndEvent event) {
         if (!frozenEntities.isEmpty()) frozenEntities.keySet().removeIf(Entity::isRemoved);
+        if (warpRegion != null && !TickManager.impl.isSprinting()) warpRegion = null;
         // The server's tick rate may have been changed by /tpslimit
         if (!regions.isEmpty()) updateSlowedRegions();
         if (!TickManager.impl.isGameRunning()) return;
 
-        regions.values().forEach(FrozenRegion::tick);
+        boolean warping = isWarping();
+        regions.forEach((region, frozen) -> {
+            if (warping) {
+                frozen.tick(region == warpRegion ? 1 : 0);
+            } else {
+                frozen.tick(frozen.getTickRate() / TickManager.impl.getServerTickRate());
+            }
+        });
     }
 
     // Unloaded entities get saved, so they must not be saved without their velocity and gravity
@@ -266,13 +289,17 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
             return steps == 0;
         }
 
-        /** Called at the end of each server tick the game runs, decides whether the region runs in the next one */
-        private void tick() {
+        /**
+         * Called at the end of each server tick the game runs, decides whether the region runs in the next one
+         *
+         * @param share share of the server ticks the region runs
+         */
+        private void tick(double share) {
             boolean running = !isHalted();
             if (running) steps--;
 
-            if (isHalted() && getTickRate() > 0) {
-                tickProgress = Math.min(tickProgress + getTickRate() / TickManager.impl.getServerTickRate(), 1);
+            if (isHalted() && share > 0) {
+                tickProgress = Math.min(tickProgress + share, 1);
                 if (tickProgress >= 1) {
                     tickProgress--;
                     steps = 1;

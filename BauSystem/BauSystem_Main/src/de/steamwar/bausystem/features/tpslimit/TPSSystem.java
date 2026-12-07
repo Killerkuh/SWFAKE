@@ -255,6 +255,17 @@ public class TPSSystem implements Listener {
             }
         }
 
+        @Register(value = {"region", "warp"}, description = "TICK_REGION_WARPING_HELP")
+        public void warp(@Validator Player player, @Min(intValue = 1) @OptionalValue("1") int ticks) {
+            Region region = Region.getRegion(player.getLocation());
+            if (region.getType().isGlobal()) {
+                BauSystem.MESSAGE.send("REGION_REGION_NO_REGION", player);
+                return;
+            }
+
+            regionTickFreeze.warp(region, ticks);
+        }
+
         @Register(value = {"region", "rate"}, description = "TICK_REGION_LIMIT_HELP")
         public void limit(@Validator Player player, @Min(doubleValue = 0.5) float tpsLimit) {
             setRegionTickRate(player, tpsLimit);
