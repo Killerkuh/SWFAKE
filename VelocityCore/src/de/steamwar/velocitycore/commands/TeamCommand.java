@@ -37,7 +37,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.jetbrains.exposed.v1.dao.exceptions.EntityNotFoundException;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
