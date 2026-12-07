@@ -40,6 +40,9 @@ assayer {
 dependencies {
     implementation(project(":BauSystem:BauSystem_RegionFixed"))
     implementation(project(":BauSystem:BauSystem_Main"))
+
+    // The specs use the server classes, Paper runs them Mojang-mapped like the steamwar spigot jar
+    testCompileOnly(libs.nms)
 }
 
 tasks.register<DevServer>("DevBau21") {

@@ -36,4 +36,9 @@ dependencies {
     api(project(":CommonCore"))
     api(project(":CommandFramework"))
     api(project(":SpigotCore:SpigotCore_Main"))
+
+    // The specs use the server classes, Paper runs them Mojang-mapped like the steamwar spigot jar
+    testCompileOnly(libs.nms)
+    testCompileOnly(libs.netty)
+    testCompileOnly(libs.authlib)
 }

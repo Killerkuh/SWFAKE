@@ -73,6 +73,8 @@ dependencies {
     for (core in listOf(":SpigotCore", ":KotlinCore")) {
         if (project.path != core) add("assayerPlugin", project(core))
     }
+    // The specs use SpigotCore, the server has it as plugin
+    if (project.path != ":SpigotCore") add("testCompileOnly", project(":SpigotCore"))
 }
 
 configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
