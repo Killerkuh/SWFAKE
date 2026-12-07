@@ -17,20 +17,27 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver.listener;
+package de.steamwar.builder.listener;
 
-import com.moulberry.axiom.event.AxiomHandshakeEvent;
 import de.steamwar.linkage.Linked;
-import de.steamwar.linkage.PluginCheck;
+import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 @Linked
-@PluginCheck("AxiomPaper")
-public class AxiomHandshakeListener implements Listener {
+public class PlayerChange implements Listener {
 
     @EventHandler
-    public void onAxiomHandshake(AxiomHandshakeEvent event) {
-        event.setMaxBufferSize(Short.MAX_VALUE);
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        event.getPlayer().setOp(true);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        if (Bukkit.getOnlinePlayers().isEmpty() || (Bukkit.getOnlinePlayers().size() == 1 && Bukkit.getOnlinePlayers().contains(event.getPlayer()))) {
+            Bukkit.shutdown();
+        }
     }
 }

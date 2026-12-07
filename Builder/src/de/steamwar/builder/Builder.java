@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver;
+package de.steamwar.builder;
 
 import de.steamwar.core.worldedit.SteamEdit;
 import de.steamwar.core.worldedit.WorldEditRendererCUIEditor;
@@ -40,7 +40,7 @@ public final class Builder extends JavaPlugin {
         // Plugin startup logic
         instance = this;
 
-        MESSAGE = new Message("de.steamwar.teamserver.Teamserver", getClassLoader());
+        MESSAGE = new Message("de.steamwar.builder.Builder", getClassLoader());
 
         SpigotLinker spigotLinker = new SpigotLinker(this, MESSAGE);
         try {

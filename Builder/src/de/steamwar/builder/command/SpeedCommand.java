@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver.command;
+package de.steamwar.builder.command;
 
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;

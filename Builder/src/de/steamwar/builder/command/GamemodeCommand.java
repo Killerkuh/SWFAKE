@@ -17,27 +17,31 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver.listener;
+package de.steamwar.builder.command;
 
+import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
-import org.bukkit.Bukkit;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
 
 @Linked
-public class PlayerChange implements Listener {
+public class GamemodeCommand extends SWCommand {
 
-    @EventHandler
-    public void onPlayerJoin(PlayerJoinEvent event) {
-        event.getPlayer().setOp(true);
+    public GamemodeCommand() {
+        super("gamemode", "gm", "g");
     }
 
-    @EventHandler
-    public void onPlayerQuit(PlayerQuitEvent event) {
-        if (Bukkit.getOnlinePlayers().isEmpty() || (Bukkit.getOnlinePlayers().size() == 1 && Bukkit.getOnlinePlayers().contains(event.getPlayer()))) {
-            Bukkit.shutdown();
+    @Register
+    public void genericCommand(final Player p) {
+        if (p.getGameMode() == GameMode.CREATIVE) {
+            p.setGameMode(GameMode.SPECTATOR);
+        } else {
+            p.setGameMode(GameMode.CREATIVE);
         }
+    }
+
+    @Register
+    public void gamemodeCommand(final Player p, final GameMode gameMode) {
+        p.setGameMode(gameMode);
     }
 }

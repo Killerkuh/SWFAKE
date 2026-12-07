@@ -17,31 +17,20 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver.command;
+package de.steamwar.builder.listener;
 
-import de.steamwar.command.SWCommand;
+import com.moulberry.axiom.event.AxiomHandshakeEvent;
 import de.steamwar.linkage.Linked;
-import org.bukkit.GameMode;
-import org.bukkit.entity.Player;
+import de.steamwar.linkage.PluginCheck;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 
 @Linked
-public class GamemodeCommand extends SWCommand {
+@PluginCheck("AxiomPaper")
+public class AxiomHandshakeListener implements Listener {
 
-    public GamemodeCommand() {
-        super("gamemode", "gm", "g");
-    }
-
-    @Register
-    public void genericCommand(final Player p) {
-        if (p.getGameMode() == GameMode.CREATIVE) {
-            p.setGameMode(GameMode.SPECTATOR);
-        } else {
-            p.setGameMode(GameMode.CREATIVE);
-        }
-    }
-
-    @Register
-    public void gamemodeCommand(final Player p, final GameMode gameMode) {
-        p.setGameMode(gameMode);
+    @EventHandler
+    public void onAxiomHandshake(AxiomHandshakeEvent event) {
+        event.setMaxBufferSize(Short.MAX_VALUE);
     }
 }
