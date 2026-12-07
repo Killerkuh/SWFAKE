@@ -39,7 +39,7 @@ public class CreatingLaufState implements LaufbauState {
     private static final Cuboid ONE = new Cuboid(0, 0, 0, 1, 1, 1);
     private static final Cuboid ABOVE_HALF = new Cuboid(0, 1, 0, 1, 0.5, 1);
     private static final double CELL_HEIGHT = 1.5;
-    private static final double GRID = 16;
+    private static final double GRID = 32;
     private static final BaseBlock SHELL;
 
     static {
@@ -118,7 +118,7 @@ public class CreatingLaufState implements LaufbauState {
     }
 
     /**
-     * Clips the cuboid to the space a block at the point can occupy and expands it to the next 1/16 block.
+     * Clips the cuboid to the space a block at the point can occupy and expands it to the next 1/32 block.
      * Many traces through the same block then collapse into a few distinct cuboids, which keeps
      * {@link #calcInnerBlock(Point, Collection)} fast. The expansion only ever excludes more blocks, never fewer.
      */
