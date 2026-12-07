@@ -33,15 +33,14 @@ public class TestblockCopyCommand extends SWCommand {
     }
 
     @Register(description = "REGION_TB_HELP_COPY")
-    public void copyCommand(@Validator Player p, @OptionalValue("") @StaticValue(value = {"", "-e"}, allowISE = true) int option) {
+    public void copyCommand(@Validator Player p, @OptionalValue("") @StaticValue(value = {"", "-e"}, allowISE = true) boolean extension) {
         Region.Area testblockArea = Region.getRegion(p.getLocation()).getTestblockArea();
         if (testblockArea.isEmpty()) {
             BauSystem.MESSAGE.send("REGION_TB_NO_REGION", p);
             return;
         }
 
-        boolean extension = option == 1;
         RegionCommand.copyToClipboard(p, testblockArea.getMinPoint(extension), testblockArea.getMaxPoint(extension), testblockArea.getCopyPoint());
-        BauSystem.MESSAGE.send("REGION_TB_COPY_DONE", p);
+        BauSystem.MESSAGE.send("REGION_REGION_COPY_DONE", p);
     }
 }
