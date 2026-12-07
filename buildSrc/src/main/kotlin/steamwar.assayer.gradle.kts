@@ -50,8 +50,11 @@ val testDatabase = rootProject.project(":SpigotCore:SpigotCore_TestDatabase").ta
 
 dependencies {
     worldEdit("maven.modrinth:fastasyncworldedit:2.16.3")
-    for (core in listOf(":SpigotCore", ":KotlinCore")) {
-        if (project.path != core) add("assayerPlugin", project(core))
+    // KotlinCore depends on SpigotCore, so SpigotCore takes its jar without a project dependency. The project dependencies
+    // of all configurations decide which projects the CI rebuilds, and a cycle between them fails the build.
+    if (project.path != ":SpigotCore") {
+        add("assayerPlugin", project(":SpigotCore"))
+        add("assayerPlugin", project(":KotlinCore"))
     }
     // The specs use SpigotCore, the server has it as plugin
     if (project.path != ":SpigotCore") add("testCompileOnly", project(":SpigotCore"))
@@ -62,6 +65,10 @@ configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
     extraPlugins.from(worldEdit)
     // Simulates the MySQL database with SQLite
     extraPlugins.from(testDatabase)
+    if (project.path == ":SpigotCore") {
+        evaluationDependsOn(":KotlinCore")
+        extraPlugins.from(rootProject.project(":KotlinCore").tasks.named<AbstractArchiveTask>("shadowJar"))
+    }
     jvmArgs.addAll("-Xms1G", "-Xmx2G", "--add-opens", "java.base/jdk.internal.misc=ALL-UNNAMED", "-Dpaper.disablePluginRemapping=true")
     jvmArgs.add(mixinAgent.flatMap { it.archiveFile }.map { "-javaagent:${it.asFile.absolutePath}" })
     // Configs the plugin needs to enable: testserver/ is copied into the server directory, testworld/ into the world
