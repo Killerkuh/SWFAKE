@@ -31,6 +31,10 @@ public class TickManager implements Listener {
 
     /** Ticks of the current step, vanilla only keeps the remaining ones */
     private int totalSteps;
+    /** Tick rate set for the server, the server runs faster if a region needs it */
+    private float tickRate = manager.tickrate();
+    /** Tick rate the fastest region needs, 0 if none needs more than the server */
+    private float regionTickRate = 0;
 
     private TickManager() {
         setBlockTpsPacket(true);
@@ -50,7 +54,19 @@ public class TickManager implements Listener {
         if (isFrozen()) {
             setFreeze(false);
         }
-        manager.setTickRate(tickRate);
+        this.tickRate = tickRate;
+        updateTickRate();
+    }
+
+    /** Lets the server run at least at the given tick rate, so a region can run faster than the others */
+    public void setRegionTickRate(float regionTickRate) {
+        this.regionTickRate = regionTickRate;
+        updateTickRate();
+    }
+
+    private void updateTickRate() {
+        float serverTickRate = Math.max(tickRate, regionTickRate);
+        if (serverTickRate != manager.tickrate()) manager.setTickRate(serverTickRate);
     }
 
     public boolean isFrozen() {
@@ -107,6 +123,11 @@ public class TickManager implements Listener {
     }
 
     public float getTickRate() {
+        return tickRate;
+    }
+
+    /** The tick rate the server actually runs at, can be higher than {@link #getTickRate()} for a faster region */
+    public float getServerTickRate() {
         return manager.tickrate();
     }
 

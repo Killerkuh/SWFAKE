@@ -56,7 +56,8 @@ import java.util.Set;
  * Freezes the ticks of single regions: entities (except players), scheduled block and fluid ticks (redstone,
  * observers, ...), block events (pistons) and block entities (moving pistons, hoppers, ...). A frozen region can step
  * ticks while the rest of the server runs on. A region with a tick rate below the server's runs only some ticks and is
- * frozen in between.
+ * frozen in between. If a region needs a tick rate above the server's, the server runs at that rate and all other
+ * regions are slowed down to the server's tick rate the same way. The area outside of regions is not slowed down.
  * <p>
  * Scheduled ticks of a frozen region are taken out of the world with the time left until they trigger and scheduled
  * again when the region runs, so the region keeps its timing. Frozen entities keep their position; their velocity and
@@ -64,6 +65,9 @@ import java.util.Set;
  */
 @Linked
 public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Disable, Listener {
+
+    /** Tick rate of regions that only run at the server's tick rate because another region runs faster */
+    private static final float SERVER_TICK_RATE = -1;
 
     private final Map<Region, FrozenRegion> regions = new HashMap<>();
     private final Map<Entity, FrozenEntity> frozenEntities = new HashMap<>();
@@ -77,7 +81,11 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
 
     @Override
     public void disable() {
-        new ArrayList<>(regions.keySet()).forEach(this::unfreeze);
+        regions.values().forEach(frozen -> {
+            if (frozen.isHalted()) frozen.release();
+        });
+        regions.clear();
+        TickManager.impl.setRegionTickRate(0);
         frozenEntities.forEach((entity, frozen) -> frozen.resume(entity));
         frozenEntities.clear();
         RegionTickFreezeHook.hook = null;
@@ -88,11 +96,11 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         return frozen != null && frozen.tickRate == 0;
     }
 
-    /** The tick rate the region runs at, at most the one of the server */
+    /** The tick rate the region runs at */
     public float getTickRate(Region region) {
         FrozenRegion frozen = regions.get(region);
         if (frozen == null) return TickManager.impl.getTickRate();
-        return Math.min(frozen.tickRate, TickManager.impl.getTickRate());
+        return Math.min(frozen.getTickRate(), TickManager.impl.getServerTickRate());
     }
 
     /** Freezes the region or lets it run again, returns whether it is frozen now */
@@ -106,15 +114,10 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         return true;
     }
 
-    /** Limits the ticks of the region to the given rate, 0 freezes it */
+    /** Sets the tick rate of the region, 0 freezes it. Above the server's tick rate the server runs faster. */
     public void setTickRate(Region region, float tickRate) {
-        FrozenRegion frozen = regions.get(region);
-        if (frozen == null) {
-            frozen = new FrozenRegion(region);
-            regions.put(region, frozen);
-            frozen.halt();
-        }
-        frozen.tickRate = tickRate;
+        regions.computeIfAbsent(region, FrozenRegion::new).tickRate = tickRate;
+        updateRegionTickRate();
     }
 
     /** Lets the region run at the tick rate of the server again */
@@ -134,13 +137,43 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
     }
 
     private void unfreeze(Region region) {
-        FrozenRegion frozen = regions.remove(region);
-        if (frozen.isHalted()) frozen.release();
+        regions.get(region).tickRate = SERVER_TICK_RATE;
+        updateRegionTickRate();
+    }
+
+    /** Lets the server run as fast as the fastest region needs */
+    private void updateRegionTickRate() {
+        float regionTickRate = 0;
+        for (FrozenRegion frozen : regions.values()) {
+            regionTickRate = Math.max(regionTickRate, frozen.tickRate);
+        }
+        TickManager.impl.setRegionTickRate(regionTickRate);
+        updateSlowedRegions();
+    }
+
+    /**
+     * While the server runs faster than its tick rate for a region, all other regions are slowed down to the server's
+     * tick rate. Otherwise they run normally.
+     */
+    private void updateSlowedRegions() {
+        if (TickManager.impl.getServerTickRate() > TickManager.impl.getTickRate()) {
+            Region.getRegions().filter(region -> !region.getType().isGlobal()).forEach(region -> regions.computeIfAbsent(region, FrozenRegion::new));
+            return;
+        }
+
+        regions.values().removeIf(frozen -> {
+            if (frozen.tickRate != SERVER_TICK_RATE) return false;
+
+            if (frozen.isHalted()) frozen.release();
+            return true;
+        });
     }
 
     @EventHandler
     public void onTickEnd(ServerTickEndEvent event) {
         if (!frozenEntities.isEmpty()) frozenEntities.keySet().removeIf(Entity::isRemoved);
+        // The server's tick rate may have been changed by /tpslimit
+        if (!regions.isEmpty()) updateSlowedRegions();
         if (!TickManager.impl.isGameRunning()) return;
 
         regions.values().forEach(FrozenRegion::tick);
@@ -214,7 +247,7 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         /** Ticks left to step, the region is halted at 0 */
         private int steps = 0;
         /** Ticks per second the region runs at, 0 if it only runs when stepped */
-        private float tickRate = 0;
+        private float tickRate = SERVER_TICK_RATE;
         /** Share of the next tick of a region with a limited tick rate, it runs once this reaches 1 */
         private double tickProgress = 0;
 
@@ -222,6 +255,11 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
             Point min = region.getArea().getMinPoint(false);
             Point max = region.getArea().getMaxPoint(false);
             box = new BoundingBox(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ());
+            halt();
+        }
+
+        private float getTickRate() {
+            return tickRate == SERVER_TICK_RATE ? TickManager.impl.getTickRate() : tickRate;
         }
 
         private boolean isHalted() {
@@ -233,8 +271,8 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
             boolean running = !isHalted();
             if (running) steps--;
 
-            if (isHalted() && tickRate > 0) {
-                tickProgress = Math.min(tickProgress + tickRate / TickManager.impl.getTickRate(), 1);
+            if (isHalted() && getTickRate() > 0) {
+                tickProgress = Math.min(tickProgress + getTickRate() / TickManager.impl.getServerTickRate(), 1);
                 if (tickProgress >= 1) {
                     tickProgress--;
                     steps = 1;

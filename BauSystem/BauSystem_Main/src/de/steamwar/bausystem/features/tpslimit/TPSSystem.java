@@ -256,7 +256,7 @@ public class TPSSystem implements Listener {
         }
 
         @Register(value = {"region", "rate"}, description = "TICK_REGION_LIMIT_HELP")
-        public void limit(@Validator Player player, @Min(doubleValue = 0.5) @Max(doubleValue = 20.0, inclusive = false) float tpsLimit) {
+        public void limit(@Validator Player player, @Min(doubleValue = 0.5) float tpsLimit) {
             setRegionTickRate(player, tpsLimit);
         }
 
@@ -274,7 +274,7 @@ public class TPSSystem implements Listener {
         }
 
         @Register(value = "region", description = "TPSLIMIT_REGION_HELP")
-        public void limit(@Validator Player player, @Min(doubleValue = 0.5) @Max(doubleValue = 20.0, inclusive = false) float tpsLimit) {
+        public void limit(@Validator Player player, @Min(doubleValue = 0.5) float tpsLimit) {
             setRegionTickRate(player, tpsLimit);
         }
 
