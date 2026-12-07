@@ -55,7 +55,7 @@ public class ArenaconfigCommand extends SWCommand {
         BlockVector3 pos1 = region.getPos1();
         BlockVector3 pos2 = region.getPos2();
 
-        File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "config.yml");
+        File file = new File(Bukkit.getServer().getLevelDirectory().toFile(), "config.yml");
         YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
 
         config.set("UnderBorder", lowerPlayerBorder);

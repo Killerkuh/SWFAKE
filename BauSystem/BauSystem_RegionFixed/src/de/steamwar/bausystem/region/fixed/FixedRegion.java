@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 
 public class FixedRegion implements Region {
 
-    private static final File backupFolder = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "backup");
+    private static final File backupFolder = new File(Bukkit.getServer().getLevelDirectory().toFile(), "backup");
     private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy.MM.dd' 'HH:mm:ss");
 
     private final String name;

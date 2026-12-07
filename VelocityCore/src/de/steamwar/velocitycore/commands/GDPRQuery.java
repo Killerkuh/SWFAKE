@@ -212,32 +212,44 @@ public class GDPRQuery extends SWCommand {
 
         copy(new File(world, "level.dat"), out, outDir + "/level.dat");
 
-        File region = new File(world, "region");
-        for (File regionfile : region.listFiles()) {
-            copy(regionfile, out, outDir + "/region/" + regionfile.getName());
+        // Minecraft 26.1 moved the overworld to dimensions/minecraft/overworld and the player data to players/data
+        File dimension = new File(world, "dimensions/minecraft/overworld");
+        if (!dimension.isDirectory()) dimension = world;
+
+        File region = new File(dimension, "region");
+        if (region.exists()) {
+            for (File regionfile : region.listFiles()) {
+                copy(regionfile, out, outDir + "/region/" + regionfile.getName());
+            }
         }
 
-        File poi = new File(world, "poi");
+        File poi = new File(dimension, "poi");
         if (poi.exists()) {
             for (File regionfile : poi.listFiles()) {
                 copy(regionfile, out, outDir + "/poi/" + regionfile.getName());
             }
         }
 
-        File playerdata = new File(world, "playerdata/" + user.getUUID().toString() + ".dat");
-        if (playerdata.exists()) {
+        File playerdata = playerdata(world, user);
+        if (playerdata != null) {
             copy(playerdata, out, outDir + "/playerdata/" + user.getUUID().toString() + ".dat");
         }
     }
 
+    private static File playerdata(File world, SteamwarUser user) {
+        for (String dir : new String[]{"players/data/", "playerdata/"}) {
+            File playerdata = new File(world, dir + user.getUUID().toString() + ".dat");
+            if (playerdata.exists()) return playerdata;
+        }
+        return null;
+    }
+
     private void copyPlayerdata(SteamwarUser user, ZipOutputStream out, String inDir, String outDir) throws IOException {
         File worlds = new File(inDir);
-        String path = "playerdata/" + user.getUUID().toString() + ".dat";
-
         int i = 0;
         for (File world : worlds.listFiles()) {
-            File playerdata = new File(world, path);
-            if (!playerdata.exists()) continue;
+            File playerdata = playerdata(world, user);
+            if (playerdata == null) continue;
 
             copy(playerdata, out, outDir + "/" + (i++) + "/" + user.getUUID().toString() + ".dat");
         }

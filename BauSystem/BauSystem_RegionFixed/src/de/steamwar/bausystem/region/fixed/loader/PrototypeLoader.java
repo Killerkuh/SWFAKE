@@ -36,7 +36,7 @@ import java.io.IOException;
 public class PrototypeLoader {
 
     private YAPIONObject loaded = null;
-    public static final File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "prototypes.yapion");
+    public static final File file = new File(Bukkit.getServer().getLevelDirectory().toFile(), "prototypes.yapion");
 
     public void load() {
         YAPIONObject yapionObject = null;

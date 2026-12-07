@@ -75,7 +75,7 @@ public class Config {
     public static final int MaximumTeamMembers;
 
     static {
-        File configfile = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "config.yml");
+        File configfile = new File(Bukkit.getServer().getLevelDirectory().toFile(), "config.yml");
         if (!configfile.exists()) {
             Bukkit.getLogger().log(Level.SEVERE, "Config fehlt!");
             Bukkit.shutdown();

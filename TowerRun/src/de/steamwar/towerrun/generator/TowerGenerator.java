@@ -67,7 +67,7 @@ public class TowerGenerator {
     private List<Location> keys = new ArrayList<>();
 
     public TowerGenerator(WorldConfig.TowerGeneratorConfig config) {
-        File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "Roof.schem");
+        File file = new File(Bukkit.getServer().getLevelDirectory().toFile(), "Roof.schem");
         if (!file.exists()) {
             Bukkit.shutdown();
             throw new SecurityException("TowerRun schematic not found");

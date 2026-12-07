@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 @Linked
 public class SimulatorStorage implements Enable {
 
-    public static final File simulatorsDir = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "simulators");
+    public static final File simulatorsDir = new File(Bukkit.getServer().getLevelDirectory().toFile(), "simulators");
     private static Map<String, Simulator> simulatorMap = new HashMap<>();
     private static NamespacedKey simulatorSelection = SWUtils.getNamespaceKey("simulator_selection");
 
