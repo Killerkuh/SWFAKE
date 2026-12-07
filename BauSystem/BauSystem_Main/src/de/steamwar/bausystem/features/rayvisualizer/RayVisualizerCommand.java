@@ -39,7 +39,10 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.util.RayTraceResult;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Linked
 public class RayVisualizerCommand extends SWCommand implements Listener {
@@ -114,15 +117,31 @@ public class RayVisualizerCommand extends SWCommand implements Listener {
                 .stream().toList();
         rayData.reset();
         if (primedList.isEmpty()) return;
-        calculateRays(primedList, primedList);
+        List<List<TNTPrimed>> bundles = bundle(primedList);
+        calculateRays(bundles, bundles);
     }
 
-    private void calculateRays(List<TNTPrimed> fromTNTs, List<TNTPrimed> toTNTs) {
-        for (TNTPrimed to : toTNTs) {
+    private record BundleKey(long x, long y, long z, int fuseTicks, boolean inWater) {
+    }
+
+    private List<List<TNTPrimed>> bundle(List<TNTPrimed> tnts) {
+        Map<BundleKey, List<TNTPrimed>> bundles = new LinkedHashMap<>();
+        for (TNTPrimed tnt : tnts) {
+            Location location = tnt.getLocation();
+            BundleKey key = new BundleKey((long) (location.getX() * 1000), (long) (location.getY() * 1000), (long) (location.getZ() * 1000), tnt.getFuseTicks(), tnt.isInWater());
+            bundles.computeIfAbsent(key, ignored -> new ArrayList<>()).add(tnt);
+        }
+        return new ArrayList<>(bundles.values());
+    }
+
+    private void calculateRays(List<List<TNTPrimed>> fromBundles, List<List<TNTPrimed>> toBundles) {
+        for (List<TNTPrimed> toBundle : toBundles) {
+            TNTPrimed to = toBundle.get(0);
             int hitting = 0;
             int total = 0;
-            for (TNTPrimed from : fromTNTs) {
-                if (from == to) continue;
+            for (List<TNTPrimed> fromBundle : fromBundles) {
+                if (fromBundle == toBundle) continue;
+                TNTPrimed from = fromBundle.get(0);
                 if (from.getFuseTicks() >= to.getFuseTicks()) continue;
                 if (to.getLocation().distanceSquared(from.getLocation()) > 25) continue;
                 if (!from.isInWater()) continue;
@@ -134,6 +153,7 @@ public class RayVisualizerCommand extends SWCommand implements Listener {
                 final double minZ = 0.5 * (1 - Math.floor(2 * 0.98 + 1) / (2 * 0.98 + 1));
                 final double spacing = 0.98 / (2 * 0.98 + 1);
 
+                int bundleHitting = 0;
                 for (int dx = 0; dx < 3; dx++) {
                     for (int dy = 0; dy < 3; dy++) {
                         for (int dz = 0; dz < 3; dz++) {
@@ -147,21 +167,24 @@ public class RayVisualizerCommand extends SWCommand implements Listener {
                                 cRay.setBlock(BLOCKED);
                             } else {
                                 cRay.setBlock(VISIBLE);
-                                hitting++;
+                                bundleHitting++;
                             }
                         }
                     }
                 }
-                total += 27;
+                hitting += bundleHitting * fromBundle.size();
+                total += 27 * fromBundle.size();
             }
 
-            if (total == 0) {
-                to.setCustomNameVisible(false);
-            } else {
+            String name = null;
+            if (total != 0) {
                 int remainder = hitting % 27;
                 int whole = hitting / 27;
-                to.setCustomNameVisible(true);
-                to.setCustomName("§e" + whole + " " + remainder + "/27");
+                name = "§e" + whole + " " + remainder + "/27";
+            }
+            for (TNTPrimed tnt : toBundle) {
+                tnt.setCustomNameVisible(name != null);
+                if (name != null) tnt.setCustomName(name);
             }
         }
     }
