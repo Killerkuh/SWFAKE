@@ -27,6 +27,7 @@ import com.sk89q.worldedit.bukkit.BukkitWorld;
 import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.BuiltInClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardWriter;
@@ -52,6 +53,7 @@ import org.bukkit.util.Vector;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -115,8 +117,11 @@ public class WorldeditWrapper {
 
     public Clipboard loadChar(String charName) throws IOException {
         File file = new File(FightSystem.getPlugin().getDataFolder(), "text/" + charName + ".schem");
+        ClipboardFormat format = ClipboardFormats.findByFile(file);
+        if (format == null) throw new FileNotFoundException(file.getPath());
+
         Clipboard clipboard;
-        try (ClipboardReader reader = Objects.requireNonNull(ClipboardFormats.findByFile(file)).getReader(new FileInputStream(file))) {
+        try (ClipboardReader reader = format.getReader(new FileInputStream(file))) {
             clipboard = reader.read();
         }
         return clipboard;

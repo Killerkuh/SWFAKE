@@ -587,7 +587,11 @@ public class PacketProcessor implements Listener {
     private void pasteForTeam(int teamId, FightTeam fightTeam) {
         Team team = Team.byId(teamId);
         fightTeam.setPrefixAndName("§" + team.getTeamColor(), team.getTeamKuerzel());
-        fightTeam.pasteTeamName();
+        try {
+            fightTeam.pasteTeamName();
+        } catch (Exception e) {
+            Bukkit.getLogger().log(Level.WARNING, "Could not paste team name " + team.getTeamKuerzel(), e);
+        }
     }
 
     private void scoreboardTitle() throws IOException {
