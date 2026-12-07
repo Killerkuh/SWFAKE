@@ -30,9 +30,11 @@ import org.jetbrains.exposed.v1.dao.CompositeEntity
 import org.jetbrains.exposed.v1.dao.CompositeEntityClass
 
 object ModTable : CompositeIdTable("Mods") {
-    val platform = enumeration("Platform", Mod.Platform::class)
-    val modName = varchar("ModName", 100)
-    val modeType = enumerationByName("ModType", 10, Mod.ModType::class)
+    val platform = enumeration("Platform", Mod.Platform::class).entityId()
+    val modName = varchar("ModName", 100).entityId()
+    val modeType = enumeration("ModType", Mod.ModType::class)
+
+    override val primaryKey = PrimaryKey(platform, modName)
 }
 
 class Mod(id: EntityID<CompositeID>) : CompositeEntity(id) {
@@ -47,9 +49,10 @@ class Mod(id: EntityID<CompositeID>) : CompositeEntity(id) {
         fun getOrCreate(modName: String, platform: Platform) =
             useDb {
                 get(modName, platform)
-                    ?: new {
-                        this.platform = platform
-                        this.modName = modName
+                    ?: new(CompositeID {
+                        it[ModTable.platform] = platform
+                        it[ModTable.modName] = modName
+                    }) {
                         this.type = ModType.UNKLASSIFIED
                     }
             }
@@ -70,8 +73,14 @@ class Mod(id: EntityID<CompositeID>) : CompositeEntity(id) {
             }
     }
 
-    var platform by ModTable.platform
-    var modName by ModTable.modName
+    private val platformId by ModTable.platform
+    val platform: Platform
+        get() = platformId.value
+
+    private val modNameId by ModTable.modName
+    val modName: String
+        get() = modNameId.value
+
     private var type by ModTable.modeType
     var modType: ModType
         get() = type
