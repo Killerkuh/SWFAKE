@@ -25,12 +25,16 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
+import com.velocitypowered.api.event.player.PlayerSettingsChangedEvent;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.player.SkinParts;
 import com.velocitypowered.api.util.GameProfile;
 import de.steamwar.linkage.Linked;
 import de.steamwar.network.packets.PacketHandler;
 import de.steamwar.network.packets.common.PlayerSkinRequestPacket;
 import de.steamwar.network.packets.common.PlayerSkinResponsePacket;
+import de.steamwar.sql.SteamwarUser;
+import de.steamwar.sql.UserConfig;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.network.NetworkSender;
 import de.steamwar.velocitycore.network.ServerMetaInfo;
@@ -50,6 +54,9 @@ import java.util.stream.Collectors;
 @Linked
 public class PlayerSkinHandler extends PacketHandler {
 
+    private static final String SKIN_PARTS_CONFIG = "SkinParts";
+    private static final byte ALL_SKIN_PARTS = 0x7F;
+
     private final int maxCacheSize = 1000;
 
     public PlayerSkinHandler() {
@@ -63,6 +70,13 @@ public class PlayerSkinHandler extends PacketHandler {
         }
     };
 
+    private final Map<UUID, Byte> skinParts = new LinkedHashMap<>(maxCacheSize, 1, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Byte> eldest) {
+            return size() > maxCacheSize;
+        }
+    };
+
     @Handler
     @SneakyThrows
     public void handle(PlayerSkinRequestPacket packet) {
@@ -71,7 +85,7 @@ public class PlayerSkinHandler extends PacketHandler {
             cached = skins.get(packet.getUuid());
         }
         if (cached != null) {
-            NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), cached.skin, cached.signature));
+            NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), cached.skin, cached.signature, getSkinParts(packet.getUuid())));
             return;
         }
 
@@ -101,7 +115,7 @@ public class PlayerSkinHandler extends PacketHandler {
                 synchronized (skins) {
                     skins.put(packet.getUuid(), new SkinData(skin, signature));
                 }
-                NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), skin, signature));
+                NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), skin, signature, getSkinParts(packet.getUuid())));
                 return;
             }
         }
@@ -118,7 +132,63 @@ public class PlayerSkinHandler extends PacketHandler {
             skins.put(player.getUniqueId(), new SkinData(property.getValue(), property.getSignature()));
         }
 
-        VelocityCore.getProxy().getAllServers().forEach(server -> NetworkSender.send(server, new PlayerSkinResponsePacket(player.getUniqueId(), property.getValue(), property.getSignature())));
+        broadcastSkin(player.getUniqueId(), new SkinData(property.getValue(), property.getSignature()));
+    }
+
+    @Subscribe
+    public void onSettingsChanged(PlayerSettingsChangedEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        byte parts = toBitmask(event.getPlayerSettings().getSkinParts());
+        if (parts == getSkinParts(uuid)) return;
+
+        SteamwarUser user = SteamwarUser.get(uuid);
+        if (user == null) return;
+
+        synchronized (skinParts) {
+            skinParts.put(uuid, parts);
+        }
+        UserConfig.updatePlayerConfig(user.getId(), SKIN_PARTS_CONFIG, parts == ALL_SKIN_PARTS ? null : Byte.toString(parts));
+
+        SkinData skin;
+        synchronized (skins) {
+            skin = skins.get(uuid);
+        }
+        if (skin != null) broadcastSkin(uuid, skin);
+    }
+
+    private void broadcastSkin(UUID uuid, SkinData skin) {
+        PlayerSkinResponsePacket packet = new PlayerSkinResponsePacket(uuid, skin.skin, skin.signature, getSkinParts(uuid));
+        VelocityCore.getProxy().getAllServers().forEach(server -> NetworkSender.send(server, packet));
+    }
+
+    /**
+     * Returns the skin layers the given player has enabled, all layers if the player never changed them.
+     */
+    private byte getSkinParts(UUID uuid) {
+        synchronized (skinParts) {
+            Byte cached = skinParts.get(uuid);
+            if (cached != null) return cached;
+        }
+
+        SteamwarUser user = SteamwarUser.get(uuid);
+        String config = user == null ? null : UserConfig.getConfig(user.getId(), SKIN_PARTS_CONFIG);
+        byte parts = config == null ? ALL_SKIN_PARTS : Byte.parseByte(config);
+        synchronized (skinParts) {
+            skinParts.put(uuid, parts);
+        }
+        return parts;
+    }
+
+    private static byte toBitmask(SkinParts parts) {
+        int bitmask = 0;
+        if (parts.hasCape()) bitmask |= 0x01;
+        if (parts.hasJacket()) bitmask |= 0x02;
+        if (parts.hasLeftSleeve()) bitmask |= 0x04;
+        if (parts.hasRightSleeve()) bitmask |= 0x08;
+        if (parts.hasLeftPants()) bitmask |= 0x10;
+        if (parts.hasRightPants()) bitmask |= 0x20;
+        if (parts.hasHat()) bitmask |= 0x40;
+        return (byte) bitmask;
     }
 
     public record SkinData(String skin, String signature) {

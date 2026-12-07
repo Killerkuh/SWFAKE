@@ -90,6 +90,13 @@ public class CoreNetworkHandler extends PacketHandler {
         }
     };
 
+    private static final Map<UUID, Byte> SKIN_PARTS = new LinkedHashMap<UUID, Byte>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Byte> eldest) {
+            return size() > 100;
+        }
+    };
+
     private static final Map<UUID, List<Runnable>> SKIN_LISTENERS = new ConcurrentHashMap<>();
     private static final int SKIN_REQUEST_RETRIES = 3;
     private static final long SKIN_REQUEST_RETRY_DELAY = 400;
@@ -103,6 +110,13 @@ public class CoreNetworkHandler extends PacketHandler {
             requestSkin(uuid, SKIN_REQUEST_RETRIES);
             return new Property("textures", null, null);
         });
+    }
+
+    /**
+     * Returns the skin layers the given player has enabled, all layers until the skin has been received.
+     */
+    public static byte getSkinParts(UUID uuid) {
+        return SKIN_PARTS.getOrDefault(uuid, (byte) 0x7F);
     }
 
     private static void requestSkin(UUID uuid, int retries) {
@@ -131,6 +145,7 @@ public class CoreNetworkHandler extends PacketHandler {
     public void handlePlayerSkinResponse(PlayerSkinResponsePacket packet) {
         if (!SKIN_DATA_PROMISES.containsKey(packet.getUuid()) && !SKIN_LISTENERS.containsKey(packet.getUuid())) return;
         SKIN_DATA_PROMISES.put(packet.getUuid(), new Property("textures", packet.getSkin(), packet.getSignature()));
+        SKIN_PARTS.put(packet.getUuid(), packet.getSkinParts());
 
         Bukkit.getScheduler().runTask(Core.getInstance(), () -> {
             List<Runnable> listeners = SKIN_LISTENERS.remove(packet.getUuid());
