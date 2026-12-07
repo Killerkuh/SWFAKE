@@ -67,6 +67,7 @@ public class ConfigStore<T extends VersionedConfig> {
     private Integer unversionedVersion = null;
 
     private String userConfigKey = null;
+    private String legacyUserConfigKey = null;
     private Predicate<T> removeIf = config -> false;
     private final Map<UUID, T> playerConfigs = new ConcurrentHashMap<>();
 
@@ -127,6 +128,15 @@ public class ConfigStore<T extends VersionedConfig> {
      */
     public ConfigStore<T> userConfig(String key) {
         this.userConfigKey = key;
+        return this;
+    }
+
+    /**
+     * Older {@link UserConfig} key to read, if the player has no config under the key of {@link #userConfig(String)} yet.
+     * The config is always saved under the new key, the legacy key stays untouched.
+     */
+    public ConfigStore<T> legacyUserConfig(String key) {
+        this.legacyUserConfigKey = key;
         return this;
     }
 
@@ -257,6 +267,9 @@ public class ConfigStore<T extends VersionedConfig> {
 
     private T loadPlayer(UUID uuid) {
         String stored = UserConfig.getConfig(uuid, userConfigKey);
+        if (stored == null && legacyUserConfigKey != null) {
+            stored = UserConfig.getConfig(uuid, legacyUserConfigKey);
+        }
         if (stored == null) {
             return defaultConfig.get();
         }
