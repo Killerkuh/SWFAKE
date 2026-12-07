@@ -26,13 +26,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class NetworkSender implements Listener {
 
+    private static final String CHANNEL = "sw:bridge";
     private static List<NetworkPacket> queued = new ArrayList<>();
 
     static {
@@ -43,30 +45,36 @@ public class NetworkSender implements Listener {
     }
 
     @EventHandler
-    public void onPlayerJoin(PlayerJoinEvent event) {
-        if (Bukkit.getOnlinePlayers().size() > 1) {
+    public void onPlayerRegisterChannel(PlayerRegisterChannelEvent event) {
+        if (!event.getChannel().equals(CHANNEL)) {
             return;
         }
-        Bukkit.getScheduler().runTaskLater(Core.getInstance(), () -> {
+        Bukkit.getScheduler().runTask(Core.getInstance(), () -> {
             queued.forEach(NetworkSender::send);
             queued.clear();
-        }, 1);
+        });
     }
 
     public static void sendOrQueue(NetworkPacket packet) {
-        if (!Bukkit.getOnlinePlayers().isEmpty()) {
-            send(packet);
+        // Plugin messages to players that have not registered the channel yet are dropped silently
+        Optional<Player> player = connectedPlayer();
+        if (player.isPresent()) {
+            send(packet, player.get());
         } else {
             queued.add(packet);
         }
     }
 
     public static void send(NetworkPacket packet) {
-        Bukkit.getOnlinePlayers().stream().findAny().ifPresent(player -> send(packet, player));
+        connectedPlayer().or(() -> Bukkit.getOnlinePlayers().stream().map(Player.class::cast).findAny()).ifPresent(player -> send(packet, player));
+    }
+
+    private static Optional<Player> connectedPlayer() {
+        return Bukkit.getOnlinePlayers().stream().filter(player -> player.getListeningPluginChannels().contains(CHANNEL)).map(Player.class::cast).findAny();
     }
 
     @SneakyThrows
     public static void send(NetworkPacket packet, Player player) {
-        player.sendPluginMessage(Core.getInstance(), "sw:bridge", packet.serialize());
+        player.sendPluginMessage(Core.getInstance(), CHANNEL, packet.serialize());
     }
 }
