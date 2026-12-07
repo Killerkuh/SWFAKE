@@ -31,11 +31,16 @@ import org.apache.logging.log4j.core.config.Property;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public class ErrorLogger extends AbstractAppender {
 
+    private static final String STDERR_LOGGER = "com.velocitypowered.proxy.console.VelocityConsole";
+    private static final Pattern STACK_TRACE_LINE = Pattern.compile("^\\s*(at |\\.\\.\\. \\d+ more|Caused by: |Suppressed: )");
+    private volatile long pausedUntil = 0;
+
     ErrorLogger() {
-        super("SW ErrorLogger", null, null, false, Property.EMPTY_ARRAY);
+        super("SW ErrorLogger", null, null, true, Property.EMPTY_ARRAY);
         start();
 
         LoggerContext context = (LoggerContext) LogManager.getContext(false);
@@ -54,8 +59,12 @@ public class ErrorLogger extends AbstractAppender {
     @Override
     public void append(LogEvent event) {
         if (event.getLevel().intLevel() > Level.WARN.intLevel()) return;
+        if (System.currentTimeMillis() < pausedUntil) return;
 
         String message = event.getMessage().getFormattedMessage();
+        // Velocity redirects System.err line by line to this logger, so printed stack traces would become one row per line
+        if (STDERR_LOGGER.equals(event.getLoggerName()) && STACK_TRACE_LINE.matcher(message).find()) return;
+
         for (String reason : filteredMessages) {
             if (message.contains(reason)) return;
         }
@@ -68,7 +77,13 @@ public class ErrorLogger extends AbstractAppender {
             if (stacktrace.contains(reason)) return;
         }
 
-        SWException.log(message, stacktrace);
+        try {
+            SWException.log(message, stacktrace);
+        } catch (Exception e) {
+            // INFO is not appended to the database, so this cannot loop back here
+            pausedUntil = System.currentTimeMillis() + 30_000;
+            LogManager.getLogger(ErrorLogger.class).info("Could not log error in database, pausing database error logging for 30s", e);
+        }
     }
 
     private static final List<String> filteredMessages = List.of(
