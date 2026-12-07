@@ -69,7 +69,7 @@ public class SendCommand extends SWCommand {
         if (name.contains(" ")) return false;
 
         Subserver subserver = Subserver.getSubserver(serverInfo);
-        return subserver == null || Subserver.isArena(subserver) || (Subserver.isBuilder(subserver) && user.hasPerm(UserPerm.BUILD));
+        return subserver == null || Subserver.isLobby(subserver) || Subserver.isArena(subserver) || (Subserver.isBuilder(subserver) && user.hasPerm(UserPerm.BUILD));
     }
 
     @ClassMapper(value = RegisteredServer.class, local = true)

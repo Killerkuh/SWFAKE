@@ -56,6 +56,10 @@ public class Subserver {
         return subserver instanceof Builderserver;
     }
 
+    public static boolean isLobby(Subserver subserver) {
+        return subserver instanceof Lobbyserver;
+    }
+
     private static final Component PREFIX = Component
             .text("Steam").color(NamedTextColor.YELLOW)
             .append(Component.text("War» ").color(NamedTextColor.DARK_GRAY));

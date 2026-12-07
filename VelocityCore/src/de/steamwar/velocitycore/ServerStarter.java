@@ -26,6 +26,7 @@ import de.steamwar.messages.Chatter;
 import de.steamwar.persistent.Arenaserver;
 import de.steamwar.persistent.Bauserver;
 import de.steamwar.persistent.Builderserver;
+import de.steamwar.persistent.Lobbyserver;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.*;
 
@@ -264,6 +265,15 @@ public class ServerStarter {
             };
         }
 
+        return this;
+    }
+
+    public ServerStarter lobby(String serverName) {
+        node = VelocityCore.local;
+        directory = version.getServerDirectory("Lobby");
+        serverNameProvider = port -> serverName;
+        tempWorld(new File(directory, "world").getPath());
+        constructor = Lobbyserver::new;
         return this;
     }
 
