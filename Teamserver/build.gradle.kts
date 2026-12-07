@@ -18,7 +18,7 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     deploy
 }
 
@@ -31,7 +31,6 @@ dependencies {
     annotationProcessor(libs.classindex)
     compileOnly(project(":SpigotCore", "default"))
 
-    compileOnly(libs.paperapi)
 
     compileOnly(libs.fawe)
     compileOnly(libs.axiom)

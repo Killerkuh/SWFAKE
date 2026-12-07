@@ -18,7 +18,7 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     deploy
 }
 
@@ -32,8 +32,6 @@ dependencies {
 
     compileOnly(project(":SpigotCore", "default"))
 
-    compileOnly(libs.nms)
     compileOnly(libs.fawe)
 
-    compileOnly(libs.paperapi)
 }

@@ -19,8 +19,8 @@
 
 plugins {
     steamwar.kotlin
-    id("io.ktor.plugin") version "2.3.12"
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.0.10"
+    alias(libs.plugins.shadow)
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20"
     application
     deploy
 }
@@ -44,7 +44,7 @@ application {
 }
 
 tasks.build {
-    finalizedBy(tasks.buildFatJar)
+    finalizedBy(tasks.shadowJar)
 }
 
 dependencies {

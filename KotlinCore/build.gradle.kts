@@ -29,6 +29,15 @@ deploy {
     artifact(tasks.shadowJar)
 }
 
+kotlin {
+    jvmToolchain(25)
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
 tasks.build {
     finalizedBy(tasks.shadowJar)
 }

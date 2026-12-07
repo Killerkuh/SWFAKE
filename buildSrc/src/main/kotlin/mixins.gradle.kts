@@ -83,11 +83,18 @@ fun upstreamProjects(): List<Project> = configurations.getByName("compileClasspa
     .map { rootProject.project(it) }
     .filter { it.plugins.hasPlugin("mixins") }
 
+/** The Paper server jar of the paperweight dev bundle, a file dependency, or nothing without steamwar.paper */
+fun paperServerJar(): List<File> = configurations.findByName(MixinExtension.PAPER_SERVER)?.files?.filter { it.name == "mappedServerJar.jar" } ?: emptyList()
+
 /** The library jars of this project and of the upstream projects, from the compile classpath of this project */
 fun libraryJars(): List<File> {
     val wanted = (listOf(project) + upstreamProjects()).flatMap { it.the<MixinExtension>().libraries.get() }.toSortedSet()
     val artifacts = configurations.getByName("compileClasspath").resolvedConfiguration.resolvedArtifacts
     return wanted.map { library ->
+        if (library == MixinExtension.PAPER_SERVER) {
+            return@map paperServerJar().singleOrNull()
+                ?: throw GradleException("[mixins] ${project.path} builds on mixins for the Paper server, it needs the steamwar.paper plugin")
+        }
         artifacts.firstOrNull { "${it.moduleVersion.id.group}:${it.moduleVersion.id.name}" == library }?.file
             ?: throw GradleException("[mixins] ${project.path} builds on mixins for $library, which is not on its compile classpath")
     }.distinct().sortedBy { it.name }
@@ -142,7 +149,7 @@ val upstreamMixed = files(Callable {
 // the server class loader and cannot see them, only the upstream server types.
 mixin.compileClasspath = upstreamMixed + upstreamServerTypes + mixin.compileClasspath + files(configurations.named("compileClasspath").map { classpath ->
     classpath.incoming.artifactView { componentFilter { it is ModuleComponentIdentifier } }.files
-})
+}) + files(Callable { paperServerJar() })
 
 tasks.named<JavaCompile>(mixin.compileJavaTaskName) {
     options.encoding = "UTF-8"

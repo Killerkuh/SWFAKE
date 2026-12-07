@@ -44,7 +44,7 @@ tasks.register<FightServer>("HalloweenWS") {
     worldName = "arenas/Lucifus"
     config = "HalloweenWS.yml"
     replay = 179786
-    jar = "/jars/paper-1.21.6.jar"
+    jar = "/jars/paper-26.3.jar"
 }
 
 tasks.register<FightServer>("WarGear21") {
@@ -56,7 +56,7 @@ tasks.register<FightServer>("WarGear21") {
     template = "WarGear21"
     worldName = "arenas/Pentraki"
     config = "WarGear21.yml"
-    jar = "/jars/paper-1.21.6.jar"
+    jar = "/jars/paper-26.3.jar"
 }
 
 tasks.register<FightServer>("WarShip21") {
@@ -68,5 +68,5 @@ tasks.register<FightServer>("WarShip21") {
     template = "WarShip21"
     worldName = "arenas/Artic"
     config = "WarShip21.yml"
-    jar = "/jars/paper-1.21.6.jar"
+    jar = "/jars/paper-26.3.jar"
 }

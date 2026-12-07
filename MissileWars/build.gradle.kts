@@ -18,7 +18,7 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     deploy
 }
 
@@ -31,9 +31,7 @@ dependencies {
     annotationProcessor(libs.classindex)
     compileOnly(project(":SpigotCore", "default"))
 
-    compileOnly(libs.paperapi)
 
-    compileOnly(libs.nms)
     compileOnly(libs.fawe)
 }
 
@@ -44,5 +42,5 @@ tasks.register<FightServer>("MissileWars21") {
     dependsOn(":MissileWars:jar")
     template = "MissileWars"
     worldName = "Great_Wall"
-    jar = "/jars/paper-1.21.6.jar"
+    jar = "/jars/paper-26.3.jar"
 }
