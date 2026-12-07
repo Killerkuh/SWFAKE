@@ -78,14 +78,15 @@ public abstract class Node {
         VelocityCore.schedule(this::calcLoadLimit).repeat(2, TimeUnit.SECONDS).schedule();
     }
 
-    public void execute(String... command) {
+    public int execute(String... command) {
         try {
-            prepareExecution(command).start().waitFor();
+            return prepareExecution(command).start().waitFor();
         } catch (IOException e) {
             throw new SecurityException("Could not execute command", e);
         } catch (InterruptedException e) {
             VelocityCore.getLogger().log(Level.SEVERE, "Interrupted during execution", e);
             Thread.currentThread().interrupt();
+            return -1;
         }
     }
 
