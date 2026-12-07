@@ -36,13 +36,6 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
 
     repositories {
-        // The harness of the Assayer snapshot, see buildSrc
-        mavenLocal {
-            content {
-                includeGroup("de.chaoscaot.assayer")
-            }
-        }
-
         maven {
             url = URI("https://m2.dv8tion.net/releases")
             content {
