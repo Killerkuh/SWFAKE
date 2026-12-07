@@ -43,13 +43,14 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 /**
  * Syncs error groups with Gitea issues in both directions:
  * <ul>
  *     <li>Open error groups without issue get an issue with the configured label.</li>
  *     <li>The body of an open issue follows the count and newest occurrences of its group, at most every {@link #BODY_UPDATE_INTERVAL}.</li>
- *     <li>An issue closed by a merged pull request resolves its group, otherwise the group is ignored.</li>
+ *     <li>A closed issue resolves its group. If a comment since the last reopen contains the {@code //ignore} command, the group is ignored instead.</li>
  *     <li>A reopened issue reopens its group.</li>
  *     <li>A resolved group that occurs again after {@link #DEPLOY_DELAY} reopens its issue.</li>
  * </ul>
@@ -71,6 +72,7 @@ public class ErrorIssueSync {
      * Limits edits of the issue body, as Gitea keeps every version in the edit history.
      */
     private static final Duration BODY_UPDATE_INTERVAL = Duration.ofMinutes(10);
+    private static final Pattern IGNORE_COMMAND = Pattern.compile("^\\s*//ignore\\b", Pattern.MULTILINE);
 
     private final GiteaConfig config;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -139,7 +141,7 @@ public class ErrorIssueSync {
             // Open issues without the label are not in openIssues
             if (!issue.get("state").getAsString().equals("closed")) continue;
 
-            if (!closedByPullRequest(number)) {
+            if (ignoreCommanded(number)) {
                 ErrorIssue.ignore(group.getId());
                 continue;
             }
@@ -170,17 +172,23 @@ public class ErrorIssueSync {
         }
     }
 
-    private boolean closedByPullRequest(int number) throws IOException, InterruptedException {
+    /**
+     * @return whether a comment since the last reopen of the issue contains the {@code //ignore} command
+     */
+    private boolean ignoreCommanded(int number) throws IOException, InterruptedException {
+        boolean ignore = false;
         for (int page = 1; ; page++) {
             JsonArray timeline = list("/issues/" + number + "/timeline?limit=" + PAGE_SIZE + "&page=" + page);
-            if (timeline.isEmpty()) return false;
+            if (timeline.isEmpty()) return ignore;
 
             for (JsonElement element : timeline) {
                 JsonObject event = element.getAsJsonObject();
-                if (!event.get("type").getAsString().equals("pull_ref") || !event.has("ref_issue") || event.get("ref_issue").isJsonNull()) continue;
-
-                JsonElement pullRequest = event.getAsJsonObject("ref_issue").get("pull_request");
-                if (pullRequest != null && pullRequest.isJsonObject() && pullRequest.getAsJsonObject().get("merged").getAsBoolean()) return true;
+                String type = event.get("type").getAsString();
+                if (type.equals("reopen")) {
+                    ignore = false;
+                } else if (type.equals("comment") && event.get("body").isJsonPrimitive() && IGNORE_COMMAND.matcher(event.get("body").getAsString()).find()) {
+                    ignore = true;
+                }
             }
         }
     }
