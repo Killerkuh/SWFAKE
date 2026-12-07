@@ -128,6 +128,10 @@ public class PersonalKitCreator implements Listener {
         }
 
         private void close() {
+            // close() can be triggered multiple times (e.g. delayed InventoryCloseEvent + PlayerMoveEvent).
+            // A second run would save the restored hotbar inventory as personal kit.
+            if (openKitCreators.get(player) != this) return;
+
             Kit kit1 = new Kit(kit.getName(), player);
             kit1.removeBadItems();
 
