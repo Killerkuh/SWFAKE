@@ -400,13 +400,8 @@ public class ServerStarter {
     }
 
     public static void copyWorld(Node node, String template, String target) {
-        if (node.execute("cp", "-r", template, target) != 0) {
-            throw new SecurityException("Could not copy world " + template + " to " + target);
-        }
-        // cp keeps the permission bits of read-only templates, the server has to write into its world
-        if (node.execute("chmod", "-R", "u+w", target) != 0) {
-            throw new SecurityException("Could not make world " + target + " writable");
-        }
+        // Templates may be read-only, the server has to write into its world
+        node.executeOrThrow("Could not copy world " + template + " to " + target, "cp", "-r", "--no-preserve=mode", template, target);
     }
 
     private interface ServerConstructor {
