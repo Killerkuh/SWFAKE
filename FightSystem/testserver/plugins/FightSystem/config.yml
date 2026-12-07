@@ -1,4 +1,5 @@
-# Arena config of the plugin tests: the default config with a 20x20x20 schematic area of the type TestGear
+# Arena config of the plugin tests: the default config with a 20x20x20 schematic area of the type TestGear and a
+# tech hider for redstone blocks
 Server:
   # Base server folder
   Folder: ""
@@ -44,7 +45,7 @@ Arena:
     y: 0 # defaults to Schematic.Size.y if missing
     z: 0 # defaults to 0 if missing
   # The size of the team areas are expanded around the schematics
-  BorderFromSchematic: 12 # defaults to 12 if missing
+  BorderFromSchematic: 2
   # If ground walkable, teams can walk below the lower arena border during setup
   GroundWalkable: true # defaults to true if missing
   # Disable snow and ice melting
@@ -198,11 +199,11 @@ EnterStages: [ ] # defaults to no enter stages (empty list) if missing
 Techhider:
   # The tech hider blocks/materials have to be valid lowercase minecraft material names
   # Activates the tech hider
-  Active: false # defaults to false if missing
+  Active: true
   # Which block the tech hider replaces to.
   ObfuscateWith: end_stone # defaults to end_stone if missing
   # A list of all hidden blocks. "water" results in the hiding of all waterlogged blocks as well.
-  HiddenBlocks: [ ] # defaults to none if missing
+  HiddenBlocks: [ redstone_block ]
   # The block entity contents that are hidden (here with minecraft:nametag)
   HiddenBlockEntites: [ ] # defaults to none if missing
 

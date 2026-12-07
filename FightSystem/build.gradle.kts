@@ -18,6 +18,8 @@
  */
 
 plugins {
+    // The specs use the server classes
+    steamwar.paper
     `java-library`
     alias(libs.plugins.shadow)
     deploy
