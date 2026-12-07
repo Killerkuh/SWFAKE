@@ -34,6 +34,7 @@ import de.steamwar.velocitycore.inventory.SWItem;
 import de.steamwar.velocitycore.inventory.SWListInv;
 import de.steamwar.velocitycore.util.SteamwarPrefix;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -294,11 +295,11 @@ public class TeamCommand extends SWCommand {
         List<SteamwarUser> users = team.getMembers().stream().map(SteamwarUser::byId).toList();
 
         sender.system("TEAM_INFO_TEAM", team.getTeamName(), team.getTeamColor(), team.getTeamKuerzel());
-        sender.prefixless("TEAM_INFO_LEADER", users.stream().filter(SteamwarUser::isLeader).count(), getMemberList(users, true));
+        sendMemberList(sender, "TEAM_INFO_LEADER", users.stream().filter(SteamwarUser::isLeader).toList());
 
-        String members = getMemberList(users, false);
+        List<SteamwarUser> members = users.stream().filter(u -> !u.isLeader()).toList();
         if (!members.isEmpty()) {
-            sender.prefixless("TEAM_INFO_MEMBER", users.stream().filter(u -> !u.isLeader()).count(), members);
+            sendMemberList(sender, "TEAM_INFO_MEMBER", members);
         }
 
         Set<Event> events = TeamTeilnahme.getEvents(team.getTeamId());
@@ -340,20 +341,24 @@ public class TeamCommand extends SWCommand {
                 .filter(entry -> !entry.getKey().isEmpty())
                 .forEach(entry -> {
                     UserPerm.Prefix prefix = entry.getValue();
-                    String memberList = getMemberList(entry.getKey().stream());
-                    sender.prefixless("TEAM_INFO_SW_RANK",
+                    sender.sendMessage(sender.parse("TEAM_INFO_SW_RANK",
                             prefix.getColorCode() + prefix.getChatPrefix(),
-                            entry.getKey().size(), memberList);
+                            entry.getKey().size(), "")
+                            .append(getMemberList(sender, entry.getKey())));
                 });
     }
 
-    private String getMemberList(List<SteamwarUser> users, boolean leaders) {
-        return getMemberList(users.stream().filter(u -> u.isLeader() == leaders));
+    private void sendMemberList(Chatter sender, String format, List<SteamwarUser> users) {
+        sender.sendMessage(sender.parse(format, users.size(), "").append(getMemberList(sender, users)));
     }
 
-    private String getMemberList(Stream<SteamwarUser> users) {
-        return users.map(user -> getUserColor(user) + user.getUserName())
-                .collect(Collectors.joining("§8,§r "));
+    private Component getMemberList(Chatter sender, Collection<SteamwarUser> users) {
+        Component hover = sender.parse("CHAT_HOVER_WHOIS");
+        return Component.join(JoinConfiguration.separator(Chatter.SERIALIZER.deserialize("§8, ")), users.stream()
+                .map(user -> Chatter.SERIALIZER.deserialize(getUserColor(user) + user.getUserName())
+                        .hoverEvent(HoverEvent.showText(hover))
+                        .clickEvent(ClickEvent.suggestCommand("/whois " + user.getUserName())))
+                .toList());
     }
 
     private String getUserColor(SteamwarUser user) {
