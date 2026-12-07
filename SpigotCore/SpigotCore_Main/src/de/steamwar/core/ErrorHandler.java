@@ -26,7 +26,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -34,7 +36,13 @@ import java.util.logging.Logger;
 
 public class ErrorHandler extends Handler {
 
+    private static final long RATE_LIMIT_WINDOW_MS = 60_000;
+    private static final int MAX_RECORDS_PER_SIGNATURE = 5;
+    private static final int MAX_TRACKED_SIGNATURES = 1000;
+
     private final long watchdogThreadId;
+    private final Map<String, SignatureCounter> signatures = new HashMap<>();
+    private long windowStart = System.currentTimeMillis();
 
     public ErrorHandler() {
         Logger.getLogger("").addHandler(this);
@@ -73,11 +81,64 @@ public class ErrorHandler extends Handler {
             return;
         }
 
+        int suppressed = rateLimit(message, stacktrace);
+        if (suppressed < 0) return;
+        if (suppressed > 0) {
+            message = message + "\n(" + suppressed + " similar records suppressed before this one)";
+        }
+
         try {
             SWException.log(message, stacktrace);
         } catch (Exception e) {
             Core.getInstance().getLogger().log(Level.INFO, "Could not log error in database", e);
         }
+    }
+
+    /**
+     * Allows {@link #MAX_RECORDS_PER_SIGNATURE} records per signature and window, so an error repeating every tick does not become one INSERT per tick.
+     *
+     * @return -1 if the record is dropped, otherwise the number of records with the same signature dropped in the previous window
+     */
+    private synchronized int rateLimit(String message, String stacktrace) {
+        long now = System.currentTimeMillis();
+        if (now - windowStart > RATE_LIMIT_WINDOW_MS) {
+            for (SignatureCounter counter : signatures.values()) {
+                counter.dropped = Math.max(0, counter.count - MAX_RECORDS_PER_SIGNATURE);
+                counter.count = 0;
+            }
+            signatures.values().removeIf(counter -> counter.dropped == 0);
+            windowStart = now;
+        }
+
+        String signature = signature(message, stacktrace);
+        SignatureCounter counter = signatures.get(signature);
+        if (counter == null) {
+            // Store new errors untracked rather than losing them when too many signatures are tracked
+            if (signatures.size() >= MAX_TRACKED_SIGNATURES) return 0;
+
+            counter = new SignatureCounter();
+            signatures.put(signature, counter);
+        }
+
+        counter.count++;
+        if (counter.count > MAX_RECORDS_PER_SIGNATURE) return -1;
+
+        int dropped = counter.dropped;
+        counter.dropped = 0;
+        return dropped;
+    }
+
+    private static String signature(String message, String stacktrace) {
+        String firstLine = message.split("\n", 2)[0].replaceAll("\\d+", "#");
+        int headerEnd = stacktrace.indexOf('\n');
+        int topFrameEnd = headerEnd < 0 ? -1 : stacktrace.indexOf('\n', headerEnd + 1);
+        return firstLine + '|' + (topFrameEnd < 0 ? stacktrace : stacktrace.substring(0, topFrameEnd));
+    }
+
+    private static final class SignatureCounter {
+
+        private int count;
+        private int dropped;
     }
 
     @Override
