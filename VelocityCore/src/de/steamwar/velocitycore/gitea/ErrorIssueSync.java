@@ -231,6 +231,8 @@ public class ErrorIssueSync {
     private JsonArray list(String path) throws IOException, InterruptedException {
         JsonElement response = request("GET", path, null);
         if (response == null) throw new IOException("GET " + path + " returned 404");
+        // The timeline returns null instead of an empty array after its last page
+        if (response.isJsonNull()) return new JsonArray();
 
         return response.getAsJsonArray();
     }
