@@ -272,7 +272,7 @@ public class ServerStarter {
 
     public ServerStarter lobby(String serverName) {
         node = VelocityCore.local;
-        directory = version.getServerDirectory("Lobby");
+        directory = new File(SERVER_PATH, "Lobby");
         serverNameProvider = port -> serverName;
         tempWorld(new File(directory, "Lobby").getPath());
         constructor = Lobbyserver::new;
