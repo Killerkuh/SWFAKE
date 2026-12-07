@@ -95,8 +95,13 @@ configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
     layout.projectDirectory.dir("testworld").let { if (it.asFile.isDirectory) worldTemplate.set(it) }
 }
 
+val assayerServers = gradle.sharedServices.registerIfAbsent("assayerServers", AssayerServers::class) {
+    maxParallelUsages = 2
+}
+
 tasks.named<Test>("test") {
     dependsOn(mixinAgent)
+    usesService(assayerServers)
 }
 
 // Every project downloads Paper to the same file in the Gradle user home. Gradle rejects tasks that use the output of
