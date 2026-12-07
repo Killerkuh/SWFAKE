@@ -36,6 +36,7 @@ import de.steamwar.persistent.Bauserver;
 import de.steamwar.sql.BauweltMember;
 import de.steamwar.sql.GameModeConfig;
 import de.steamwar.sql.SteamwarUser;
+import de.steamwar.velocitycore.LobbyManager;
 import de.steamwar.velocitycore.ServerStarter;
 import de.steamwar.velocitycore.ServerVersion;
 import de.steamwar.velocitycore.SubserverSystem;
@@ -179,8 +180,9 @@ public class BauCommand extends SWCommand {
             Bauserver bauserver = Bauserver.get(owner.user().getUUID());
             Chatter member = Chatter.of(user.getUUID());
             member.withPlayer(player -> {
-                if (bauserver != null && bauserver.getRegisteredServer().getPlayersConnected().contains(player)) {
-                    player.createConnectionRequest(VelocityCore.get().getConfig().lobbyserver()).fireAndForget();
+                RegisteredServer lobby = LobbyManager.getLobby();
+                if (lobby != null && bauserver != null && bauserver.getRegisteredServer().getPlayersConnected().contains(player)) {
+                    player.createConnectionRequest(lobby).fireAndForget();
                 }
             });
 

@@ -24,9 +24,12 @@ import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
+import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.network.ProtocolVersion;
 import com.velocitypowered.api.permission.Tristate;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.util.ServerLink;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
@@ -36,6 +39,7 @@ import de.steamwar.sql.CheckedSchematic;
 import de.steamwar.sql.SchematicType;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
+import de.steamwar.velocitycore.LobbyManager;
 import de.steamwar.velocitycore.commands.*;
 import de.steamwar.velocitycore.discord.DiscordBot;
 import de.steamwar.velocitycore.discord.util.DiscordRanks;
@@ -134,9 +138,30 @@ public class ConnectionListener extends BasicListener {
     }
 
     @Subscribe
+    public void onChooseInitialServer(PlayerChooseInitialServerEvent event) {
+        RegisteredServer lobby = LobbyManager.getLobby();
+        if (lobby != null) {
+            event.setInitialServer(lobby);
+        }
+    }
+
+    @Subscribe
+    public void onServerConnected(ServerPostConnectEvent event) {
+        if (event.getPreviousServer() == null) return;
+
+        event.getPlayer().getCurrentServer().ifPresent(connection -> LobbyManager.restoreLocation(event.getPlayer(), connection.getServer()));
+    }
+
+    @Subscribe
     public void kickEvent(KickedFromServerEvent event) {
         if (event.getResult() instanceof KickedFromServerEvent.RedirectPlayer red) {
             event.setResult(KickedFromServerEvent.RedirectPlayer.create(red.getServer(), Component.empty()));
+            return;
+        }
+
+        RegisteredServer lobby = LobbyManager.getLobby();
+        if (event.getResult() instanceof KickedFromServerEvent.DisconnectPlayer && !event.kickedDuringServerConnect() && lobby != null && !lobby.equals(event.getServer())) {
+            event.setResult(KickedFromServerEvent.RedirectPlayer.create(lobby, Component.empty()));
         }
     }
 

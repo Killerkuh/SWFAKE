@@ -25,19 +25,19 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.messages.PlayerChatter;
 import de.steamwar.sql.EventFight;
 import de.steamwar.sql.SteamwarUser;
-import de.steamwar.velocitycore.VelocityCore;
 
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.function.Supplier;
 
 public class ServerSwitchCommand extends SWCommand {
 
-    private final RegisteredServer server;
+    private final Supplier<RegisteredServer> server;
     private final boolean isSpectateServer;
 
-    public ServerSwitchCommand(String cmd, String name, boolean isSpectateServer, String... aliases) {
+    public ServerSwitchCommand(String cmd, Supplier<RegisteredServer> server, boolean isSpectateServer, String... aliases) {
         super(cmd, null, aliases);
-        server = VelocityCore.getProxy().getServer(name).orElseThrow();
+        this.server = server;
         this.isSpectateServer = isSpectateServer;
     }
 
@@ -54,6 +54,12 @@ public class ServerSwitchCommand extends SWCommand {
             }
         }
 
-        sender.getPlayer().createConnectionRequest(server).fireAndForget();
+        RegisteredServer target = server.get();
+        if (target == null) {
+            sender.system("DEV_NO_SERVER");
+            return;
+        }
+
+        sender.getPlayer().createConnectionRequest(target).fireAndForget();
     }
 }
