@@ -27,9 +27,8 @@ import lombok.ToString;
 import org.bukkit.block.Block;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 
 @ToString
 public class BlockCount {
@@ -48,20 +47,20 @@ public class BlockCount {
 
         if (bukkitTask == null) {
             bukkitTask = BauSystem.runTaskTimer(BauSystem.getInstance(), () -> {
-                Set<Region> toRemove = new HashSet<>();
-                for (BlockCount blockCount : BlockCounter.blockCountMap.values()) {
+                Iterator<BlockCount> iterator = BlockCounter.blockCountMap.values().iterator();
+                while (iterator.hasNext()) {
+                    BlockCount blockCount = iterator.next();
                     if (TPSUtils.currentRealTick.get() - blockCount.lastUpdate < 60) {
                         continue;
                     }
-                    toRemove.add(blockCount.region);
+                    iterator.remove();
 
-                    if (count > 10) {
+                    if (blockCount.count > 10) {
                         RegionUtils.message(blockCount.region, player -> {
                             return BlockCounter.getMessage(player, blockCount.count, blockCount.tntCount, blockCount.tick, blockCount.lastUpdate);
                         });
                     }
                 }
-                toRemove.forEach(BlockCounter.blockCountMap::remove);
                 if (BlockCounter.blockCountMap.isEmpty()) {
                     bukkitTask.cancel();
                     bukkitTask = null;
