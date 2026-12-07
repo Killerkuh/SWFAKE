@@ -21,6 +21,7 @@ package de.steamwar.bausystem.features.script.event;
 
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.Permission;
+import de.steamwar.bausystem.features.script.Hotkey;
 import de.steamwar.bausystem.features.script.ScriptRunner;
 import de.steamwar.linkage.Linked;
 import org.bukkit.Bukkit;
@@ -42,7 +43,7 @@ public class HotkeyListener implements PluginMessageListener {
         int action = message[4] & 0xFF;
         if (action == 2) return;
         int key = (message[0] & 0xFF) << 24 | (message[1] & 0xFF) << 16 | (message[2] & 0xFF) << 8 | (message[3] & 0xFF);
-        if (!(key >= 'A' && key <= 'Z' || key >= '0' && key <= '9')) return;
+        if (!Hotkey.isSupportedKey(key)) return;
         if (message.length >= 9) {
             int mods = (message[5] & 0xFF) << 24 | (message[6] & 0xFF) << 16 | (message[7] & 0xFF) << 8 | (message[8] & 0xFF);
             // player.sendMessage("Hotkey: " + (char) key + " " + action + " " + Long.toBinaryString(mods));

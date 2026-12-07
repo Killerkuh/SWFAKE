@@ -312,6 +312,13 @@ gibt folgende Modifier:
 Es können auch mehrere Modifier angegeben werden, z.B. `ctrl+shift+alt+c`. Die Reihenfolge der Modifier und des Keys ist
 egal.
 
+Als Key sind Buchstaben, Ziffern und folgende Sondertasten möglich:
+
+- `space`, `enter`, `tab`, `backspace`, `insert`, `delete`
+- `up`, `down`, `left`, `right`
+- `pageup`, `pagedown`, `home`, `end`
+- `f1` bis `f12`
+
 ## Eventtypen
 
 Einige Events sind auch abbrechbar, dazu muss die Funktion `setCancelled()` aufgerufen werden.
