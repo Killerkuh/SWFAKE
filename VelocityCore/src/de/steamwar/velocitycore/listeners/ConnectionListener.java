@@ -25,6 +25,7 @@ import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.network.ProtocolVersion;
 import com.velocitypowered.api.permission.Tristate;
 import com.velocitypowered.api.proxy.Player;
@@ -142,6 +143,13 @@ public class ConnectionListener extends BasicListener {
         if (lobby != null) {
             event.setInitialServer(lobby);
         }
+    }
+
+    @Subscribe
+    public void onServerConnected(ServerPostConnectEvent event) {
+        if (event.getPreviousServer() == null) return;
+
+        event.getPlayer().getCurrentServer().ifPresent(connection -> LobbyManager.restoreLocation(event.getPlayer(), connection.getServer()));
     }
 
     @Subscribe

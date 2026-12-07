@@ -26,13 +26,14 @@ import de.steamwar.linkage.EventMode;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.messages.Chatter;
+import de.steamwar.network.packets.common.PlayerLocationsPacket;
+import de.steamwar.network.packets.server.ReportLocationsPacket;
 import de.steamwar.persistent.Lobbyserver;
 import de.steamwar.persistent.Subserver;
+import de.steamwar.velocitycore.network.NetworkSender;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
@@ -45,6 +46,7 @@ public class LobbyManager {
     private static final long MOVE_TIMEOUT = TimeUnit.MINUTES.toMillis(1);
 
     private static long restartDeadline = 0;
+    private static final Map<UUID, PlayerLocationsPacket.PlayerLocation> locations = new ConcurrentHashMap<>();
 
     /**
      * @return the lobby players are sent to, the static server named lobbyserver if no managed lobby runs (event mode), null if none is available
@@ -74,6 +76,25 @@ public class LobbyManager {
         restartDeadline = System.currentTimeMillis() + START_TIMEOUT + MOVE_TIMEOUT + TimeUnit.MINUTES.toMillis(2);
         new ServerStarter().lobby(serverName).callback(subserver -> awaitStart((Lobbyserver) subserver, sender)).start();
         return true;
+    }
+
+    /**
+     * Stores the last reported locations of players on the lobby that is being replaced.
+     */
+    public static void updateLocations(List<PlayerLocationsPacket.PlayerLocation> reported) {
+        if (restartDeadline == 0) return;
+
+        reported.forEach(location -> locations.put(location.player(), location));
+    }
+
+    /**
+     * Sends the location a player had on the old lobby to the new lobby, which teleports the player there if it is free.
+     */
+    public static void restoreLocation(Player player, RegisteredServer server) {
+        PlayerLocationsPacket.PlayerLocation location = locations.remove(player.getUniqueId());
+        if (location == null || !server.equals(getLobby())) return;
+
+        NetworkSender.send(player, new PlayerLocationsPacket(List.of(location)));
     }
 
     @LinkedTimer(delay = 0, period = 5, unit = LinkedTimer.Unit.SECONDS)
@@ -129,6 +150,11 @@ public class LobbyManager {
             return;
         }
 
+        RegisteredServer oldServer = old.getRegisteredServer();
+        if (oldServer != null) {
+            NetworkSender.send(oldServer, new ReportLocationsPacket());
+        }
+
         long deadline = System.currentTimeMillis() + MOVE_TIMEOUT;
         Set<Player> requested = new HashSet<>();
         VelocityCore.getProxy().getScheduler().buildTask(VelocityCore.get(), task -> {
@@ -145,11 +171,12 @@ public class LobbyManager {
             task.cancel();
             old.stop();
             finish(sender, true);
-        }).repeat(500, TimeUnit.MILLISECONDS).schedule();
+        }).delay(1, TimeUnit.SECONDS).repeat(500, TimeUnit.MILLISECONDS).schedule();
     }
 
     private static synchronized void finish(Chatter sender, boolean success) {
         restartDeadline = 0;
+        locations.clear();
         if (!success) {
             VelocityCore.getLogger().log(Level.SEVERE, "Lobby restart failed, keeping the old lobby");
         }
