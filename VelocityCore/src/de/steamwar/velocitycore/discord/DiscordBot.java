@@ -186,15 +186,10 @@ public class DiscordBot {
         // 60 messages per minute should be enough for the server team!
         serverTeamChat = new DiscordChatRoom(config.channel("serverteam"), ChatManager.getServerTeam(), 2);
 
-        VelocityCore.schedule(() -> {
-            try {
-                activity();
-                eventChannel.update();
-                checklistChannel.update();
-            } catch (ErrorResponseException e) {
-                //ignored
-            }
-        }).repeat(30, TimeUnit.SECONDS).schedule();
+        // Separate tasks, so an exception in one update does not skip the others
+        repeatEvery30Seconds(this::activity);
+        repeatEvery30Seconds(eventChannel::update);
+        repeatEvery30Seconds(checklistChannel::update);
 
         VelocityCore.schedule(CouncilChannel::updateAll).repeat(1, TimeUnit.HOURS).schedule();
 
@@ -218,6 +213,16 @@ public class DiscordBot {
         jda.getGuildById(1241489896909180998L)
                 .upsertCommand(vacationCommand.COMMAND)
                 .queue();
+    }
+
+    private void repeatEvery30Seconds(Runnable update) {
+        VelocityCore.schedule(() -> {
+            try {
+                update.run();
+            } catch (ErrorResponseException e) {
+                //ignored
+            }
+        }).repeat(30, TimeUnit.SECONDS).schedule();
     }
 
     private boolean activityToggle = false;

@@ -25,6 +25,7 @@ import de.steamwar.sql.Team;
 import de.steamwar.sql.TeamTeilnahme;
 import lombok.experimental.UtilityClass;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.interactions.components.selections.StringSelectMenu;
@@ -94,17 +95,23 @@ public class EventChannel {
                 .setAuthor("SteamWar", "https://www.steamwar.de");
 
         Instant now = Instant.now();
-        EventFight.getEvent(event.getEventID()).forEach(eventFight -> {
+        List<EventFight> fights = EventFight.getEvent(event.getEventID()).stream()
+                .filter(eventFight -> eventFight.getStartTime().toLocalDateTime().getDayOfYear() == LocalDate.now().getDayOfYear())
+                .toList();
+
+        // An embed holds at most 25 fields: on busy days skip finished fights from the start of the day
+        int first = 0;
+        while (fights.size() - first > MessageEmbed.MAX_FIELD_AMOUNT && isFinished(fights.get(first), now)) {
+            first++;
+        }
+
+        fights.subList(first, Math.min(fights.size(), first + MessageEmbed.MAX_FIELD_AMOUNT)).forEach(eventFight -> {
             Team teamBlue = Team.byId(eventFight.getTeamBlue());
             Team teamRed = Team.byId(eventFight.getTeamRed());
 
-            if (eventFight.getStartTime().toLocalDateTime().getDayOfYear() != LocalDate.now().getDayOfYear()) {
-                return;
-            }
-
             StringBuilder st = new StringBuilder();
             st.append("Fightbeginn: <t:").append(eventFight.getStartTime().getTime() / 1000).append(":R>");
-            if (now.isAfter(eventFight.getStartTime().toInstant().plus(35, ChronoUnit.MINUTES))) {
+            if (isFinished(eventFight, now)) {
                 st.append("\n");
                 if (eventFight.getErgebnis() == 1) {
                     st.append("Sieg ").append(teamBlue.getTeamKuerzel());
@@ -120,4 +127,7 @@ public class EventChannel {
         return StaticMessageChannel.toMessageBuilder(embedBuilder);
     }
 
+    private boolean isFinished(EventFight eventFight, Instant now) {
+        return now.isAfter(eventFight.getStartTime().toInstant().plus(35, ChronoUnit.MINUTES));
+    }
 }
