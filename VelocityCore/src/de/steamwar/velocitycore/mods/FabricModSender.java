@@ -31,8 +31,8 @@ import com.velocitypowered.proxy.protocol.ProtocolUtils;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.persistent.Storage;
+import de.steamwar.sql.AuditLog;
 import de.steamwar.sql.Mod;
-import de.steamwar.sql.SWException;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.velocitycore.listeners.BasicListener;
 import io.netty.buffer.ByteBuf;
@@ -141,6 +141,6 @@ public class FabricModSender extends BasicListener {
     }
 
     private void logMessage(SteamwarUser user, String reason, String data) {
-        SWException.log("FabricModSender " + user.getUserName() + ": " + reason, data);
+        AuditLog.createFabricModCheck(user, reason, data);
     }
 }

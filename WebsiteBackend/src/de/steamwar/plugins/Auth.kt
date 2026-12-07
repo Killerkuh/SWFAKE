@@ -19,7 +19,8 @@
 
 package de.steamwar.plugins
 
-import de.steamwar.sql.SWException
+import de.steamwar.sql.ErrorLog
+import de.steamwar.sql.ErrorReport
 import de.steamwar.sql.SteamwarUser
 import de.steamwar.sql.UserPerm
 import io.ktor.http.*
@@ -91,17 +92,16 @@ val SWPermissionCheck = createRouteScopedPlugin("SWAuth", ::SWAuthConfig) {
 
 val ErrorLogger = createApplicationPlugin("SWLogger") {
     on(CallFailed) { call, cause ->
-        val msg = """
-{
-URI: ${call.request.uri}
-Method: ${call.request.httpMethod.value}
-Headers: ${call.request.headers.entries().joinToString("\n    ") { "${it.key}: ${it.value}" }}
-
-Message: ${cause.message}
-}
-        """
-
-        SWException.log(msg, cause.stackTraceToString())
+        ErrorLog.report(
+            ErrorReport(
+                "ERROR",
+                "WebsiteBackend",
+                cause.message ?: "",
+                cause,
+                call.principal<SWAuthPrincipal>()?.user?.id?.value,
+                mapOf("uri" to call.request.uri, "method" to call.request.httpMethod.value)
+            )
+        )
         call.response.headers.append("X-Caught", "1")
     }
 

@@ -53,5 +53,5 @@ public interface SQLWrapper<M> {
         return Collections.emptySet();
     }
 
-    void additionalExceptionMetadata(StringBuilder builder);
+    ErrorEnvironment errorEnvironment();
 }

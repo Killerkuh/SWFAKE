@@ -106,6 +106,18 @@ class AuditLog(id: EntityID<Int>) : IntEntity(id) {
             )
 
         @JvmStatic
+        fun createFabricModCheck(player: SteamwarUser, reason: String, data: String) =
+            create(SERVER_NAME_VELOCITY, null, player, Type.FABRIC_MOD_CHECK, "$reason\n$data")
+
+        @JvmStatic
+        fun createSchematicDownloadDenied(serverName: String, player: SteamwarUser, schematic: String) =
+            create(serverName, null, player, Type.SCHEMATIC_DOWNLOAD_DENIED, schematic)
+
+        @JvmStatic
+        fun createBuggedSchematicUpload(serverName: String, player: SteamwarUser, schematic: String) =
+            create(serverName, null, player, Type.BUGGED_SCHEMATIC_UPLOAD, schematic)
+
+        @JvmStatic
         fun createGuiClose(serverName: String, serverOwner: SteamwarUser?, player: SteamwarUser, guiName: String) =
             create(serverName, serverOwner, player, Type.GUI_CLOSE, guiName)
     }
@@ -126,5 +138,8 @@ class AuditLog(id: EntityID<Int>) : IntEntity(id) {
         GUI_OPEN,
         GUI_CLOSE,
         GUI_CLICK,
+        FABRIC_MOD_CHECK,
+        SCHEMATIC_DOWNLOAD_DENIED,
+        BUGGED_SCHEMATIC_UPLOAD,
     }
 }

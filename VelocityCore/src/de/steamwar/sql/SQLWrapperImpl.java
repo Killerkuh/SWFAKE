@@ -19,11 +19,14 @@
 
 package de.steamwar.sql;
 
-import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.steamwar.velocitycore.VelocityCore;
 
 import java.io.File;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class SQLWrapperImpl implements SQLWrapper<String> {
 
@@ -38,14 +41,15 @@ public class SQLWrapperImpl implements SQLWrapper<String> {
     }
 
     @Override
-    public void additionalExceptionMetadata(StringBuilder builder) {
-        builder.append("\nServers: ");
+    public ErrorEnvironment errorEnvironment() {
+        Map<String, Object> servers = new LinkedHashMap<>();
         for (RegisteredServer server : VelocityCore.getProxy().getAllServers()) {
-            builder.append(server.getServerInfo().getName()).append("(");
-            for (Player player : server.getPlayersConnected()) {
-                builder.append(player.getUsername()).append(" ");
+            if (!server.getPlayersConnected().isEmpty()) {
+                servers.put(server.getServerInfo().getName(), server.getPlayersConnected().size());
             }
-            builder.append(") ");
         }
+
+        ProxyServer proxy = VelocityCore.getProxy();
+        return new ErrorEnvironment(ErrorSource.VELOCITY, AuditLog.SERVER_NAME_VELOCITY, proxy.getVersion().getVersion(), proxy.getPlayerCount(), null, Collections.singletonMap("servers", servers));
     }
 }
