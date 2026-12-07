@@ -38,6 +38,8 @@ public class CreatingLaufState implements LaufbauState {
 
     private static final Cuboid ONE = new Cuboid(0, 0, 0, 1, 1, 1);
     private static final Cuboid ABOVE_HALF = new Cuboid(0, 1, 0, 1, 0.5, 1);
+    private static final double CELL_HEIGHT = 1.5;
+    private static final double GRID = 16;
     private static final BaseBlock SHELL;
 
     static {
@@ -87,14 +89,14 @@ public class CreatingLaufState implements LaufbauState {
             boolean isInCuboid = false;
             Cuboid tempCuboid = ONE.add(point);
             Cuboid aboveHalfTempCuboid = ABOVE_HALF.add(point);
-            List<Cuboid> intersectedCuboids = new ArrayList<>();
+            Set<Cuboid> intersectedCuboids = new HashSet<>();
             for (Cuboid cuboid : cuboidIntersectionCache.get(point.divide(factor))) {
-                if (cuboid.intersects(tempCuboid)) {
+                boolean intersectsBlock = cuboid.intersects(tempCuboid);
+                if (intersectsBlock) {
                     isInCuboid = true;
-                    intersectedCuboids.add(cuboid);
                 }
-                if (cuboid.intersects(aboveHalfTempCuboid)) {
-                    intersectedCuboids.add(cuboid);
+                if (intersectsBlock || cuboid.intersects(aboveHalfTempCuboid)) {
+                    intersectedCuboids.add(clipToCell(cuboid, point));
                 }
             }
             if (!isInCuboid) {
@@ -115,7 +117,22 @@ public class CreatingLaufState implements LaufbauState {
         }
     }
 
-    private void calcInnerBlock(Point point, List<Cuboid> neededCuboids) {
+    /**
+     * Clips the cuboid to the space a block at the point can occupy and expands it to the next 1/16 block.
+     * Many traces through the same block then collapse into a few distinct cuboids, which keeps
+     * {@link #calcInnerBlock(Point, Collection)} fast. The expansion only ever excludes more blocks, never fewer.
+     */
+    private static Cuboid clipToCell(Cuboid cuboid, Point point) {
+        double minX = Math.floor(Math.max(cuboid.getX(), point.getX()) * GRID) / GRID;
+        double minY = Math.floor(Math.max(cuboid.getY(), point.getY()) * GRID) / GRID;
+        double minZ = Math.floor(Math.max(cuboid.getZ(), point.getZ()) * GRID) / GRID;
+        double maxX = Math.ceil(Math.min(cuboid.getX() + cuboid.getDx(), point.getX() + 1) * GRID) / GRID;
+        double maxY = Math.ceil(Math.min(cuboid.getY() + cuboid.getDy(), point.getY() + CELL_HEIGHT) * GRID) / GRID;
+        double maxZ = Math.ceil(Math.min(cuboid.getZ() + cuboid.getDz(), point.getZ() + 1) * GRID) / GRID;
+        return new Cuboid(minX, minY, minZ, maxX - minX, maxY - minY, maxZ - minZ);
+    }
+
+    private void calcInnerBlock(Point point, Collection<Cuboid> neededCuboids) {
         BlockBoundingBox highestBlockBoundingBox = null;
         for (BlockBoundingBox blockDataWithBoundingBox : elements) {
             boolean isInCuboid = false;
