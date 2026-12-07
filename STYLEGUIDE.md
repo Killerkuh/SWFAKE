@@ -1,3 +1,5 @@
+Formatting rules (indentation, braces, blank lines, line endings) are also defined in `.editorconfig`, which IntelliJ applies automatically.
+
 ## Code styling
 
 ### Brackets
