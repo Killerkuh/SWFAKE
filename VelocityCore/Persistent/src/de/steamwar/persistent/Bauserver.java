@@ -37,21 +37,14 @@ public class Bauserver extends Subserver {
     }
 
     private final UUID owner;
-    // Test arenas run as build server of the owner, but only builders may join them
-    private final boolean testArena;
 
     public Bauserver(String serverName, UUID owner, int port, ProcessBuilder processBuilder, Runnable shutdownCallback) {
         this(serverName, owner, port, processBuilder, shutdownCallback, null);
     }
 
     public Bauserver(String serverName, UUID owner, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
-        this(serverName, owner, false, port, processBuilder, shutdownCallback, failureCallback);
-    }
-
-    public Bauserver(String serverName, UUID owner, boolean testArena, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
         super(serverName, port, processBuilder, shutdownCallback, failureCallback);
         this.owner = owner;
-        this.testArena = testArena;
 
         synchronized (servers) {
             servers.put(owner, this);
