@@ -71,8 +71,13 @@ configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
     configurations.findByName("mojangMappedServerRuntime")?.let { providedByPlugin.from(it) }
 }
 
+val assayerServers = gradle.sharedServices.registerIfAbsent("assayerServers", AssayerServers::class) {
+    maxParallelUsages = 2
+}
+
 tasks.named<Test>("test") {
     dependsOn(mixinAgent)
+    usesService(assayerServers)
 }
 
 // Every project downloads Paper to the same file in the Gradle user home. Gradle rejects tasks that use the output of
