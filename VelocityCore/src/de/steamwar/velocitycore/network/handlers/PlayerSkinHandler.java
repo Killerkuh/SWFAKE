@@ -44,6 +44,7 @@ import java.net.URL;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 @Linked
@@ -65,39 +66,43 @@ public class PlayerSkinHandler extends PacketHandler {
     @Handler
     @SneakyThrows
     public void handle(PlayerSkinRequestPacket packet) {
+        SkinData cached;
         synchronized (skins) {
-            if (skins.containsKey(packet.getUuid())) {
-                SkinData skinData = skins.get(packet.getUuid());
-                NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), skinData.skin, skinData.signature));
-                return;
-            }
+            cached = skins.get(packet.getUuid());
+        }
+        if (cached != null) {
+            NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), cached.skin, cached.signature));
+            return;
+        }
 
-            String url = "https://sessionserver.mojang.com/session/minecraft/profile/" + packet.getUuid().toString().replace("-", "") + "?unsigned=false";
+        String url = "https://sessionserver.mojang.com/session/minecraft/profile/" + packet.getUuid().toString().replace("-", "") + "?unsigned=false";
 
-            HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setReadTimeout(5000);
-            connection.setConnectTimeout(5000);
-            connection.setRequestProperty("User-Agent", "SkinFetcher");
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setReadTimeout(5000);
+        connection.setConnectTimeout(5000);
+        connection.setRequestProperty("User-Agent", "SkinFetcher");
 
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                return;
-            }
+        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+            VelocityCore.getLogger().log(Level.WARNING, "Could not fetch skin of " + packet.getUuid() + ": HTTP " + connection.getResponseCode());
+            return;
+        }
 
-            InputStream is = connection.getInputStream();
-            String json = new BufferedReader(new InputStreamReader(is))
-                    .lines().collect(Collectors.joining("\n"));
+        InputStream is = connection.getInputStream();
+        String json = new BufferedReader(new InputStreamReader(is))
+                .lines().collect(Collectors.joining("\n"));
 
-            JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-            JsonArray properties = obj.getAsJsonArray("properties");
-            for (JsonElement propElement : properties) {
-                JsonObject prop = propElement.getAsJsonObject();
-                if (prop.get("name").getAsString().equals("textures")) {
-                    String skin = prop.get("value").getAsString();
-                    String signature = prop.get("signature").getAsString();
+        JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
+        JsonArray properties = obj.getAsJsonArray("properties");
+        for (JsonElement propElement : properties) {
+            JsonObject prop = propElement.getAsJsonObject();
+            if (prop.get("name").getAsString().equals("textures")) {
+                String skin = prop.get("value").getAsString();
+                String signature = prop.get("signature").getAsString();
+                synchronized (skins) {
                     skins.put(packet.getUuid(), new SkinData(skin, signature));
-                    NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), skin, signature));
-                    return;
                 }
+                NetworkSender.send(((ServerMetaInfo) packet.getMetaInfos()).sender().getServer(), new PlayerSkinResponsePacket(packet.getUuid(), skin, signature));
+                return;
             }
         }
     }
