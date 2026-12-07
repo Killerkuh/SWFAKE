@@ -37,7 +37,7 @@ public abstract class LevelChunkMixin {
     @Shadow
     public ServerLevel level;
 
-    @Surround(since = "49b6310b")
+    @Surround(since = "6b90e894")
     public BlockState setBlockState(BlockPos pos, BlockState state, int flags) {
         BlockChangeListener listener = BlockChangeListener.Holder.listener;
         if (listener != null) {
