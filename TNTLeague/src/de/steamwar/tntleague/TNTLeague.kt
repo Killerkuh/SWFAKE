@@ -19,6 +19,7 @@
 
 package de.steamwar.tntleague
 
+import de.steamwar.command.SWCommandUtils
 import de.steamwar.core.WorldIdentifier
 import de.steamwar.message.Message
 import de.steamwar.tntleague.command.*
@@ -49,6 +50,7 @@ class TNTLeague : JavaPlugin() {
             WorldIdentifier.setArena(arenaMap)
         }
 
+        SWCommandUtils.addValidator("isLeader", InviteCommand.isLeader())
         ReadyCommand.register()
         InviteCommand.register()
         AcceptCommand.register()
