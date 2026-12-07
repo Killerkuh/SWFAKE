@@ -35,4 +35,5 @@ public class PlayerSkinResponsePacket extends NetworkPacket {
     private UUID uuid;
     private String skin;
     private String signature;
+    private byte skinParts;
 }

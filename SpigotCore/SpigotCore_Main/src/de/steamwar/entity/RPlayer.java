@@ -60,7 +60,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
     }
 
     private GameProfile getGameProfile() {
-        Property skinData = CoreNetworkHandler.getSkin(actualUUID);
+        Property skinData = CoreNetworkHandler.getSkin(actualUUID).texture();
         if (skinData.value() != null) {
             GameProfile gameProfile = new GameProfile(uuid, name);
             gameProfile.getProperties().put("textures", skinData);
@@ -91,7 +91,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
     @Override
     void spawn(Consumer<Object> packetSink) {
         packetSink.accept(getNamedSpawnPacket());
-        entityDataPacket().add(skinPartsDataWatcher, (byte) 0x7F).send(packetSink);
+        entityDataPacket().add(skinPartsDataWatcher, CoreNetworkHandler.getSkin(actualUUID).skinParts()).send(packetSink);
 
         for (Map.Entry<org.bukkit.inventory.EquipmentSlot, ItemStack> entry : itemSlots.entrySet()) {
             packetSink.accept(getEquipmentPacket(entry.getKey(), entry.getValue()));
