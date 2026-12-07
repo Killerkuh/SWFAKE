@@ -36,4 +36,5 @@ dependencies {
     compileOnly(project(":SpigotCore", "default"))
 
     compileOnly(libs.fawe)
+    testCompileOnly(libs.fawe)
 }
