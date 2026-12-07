@@ -38,28 +38,32 @@ import java.util.function.BiPredicate;
 
 public class ProcessingTracesState implements LaufbauState {
 
+    private static final Cuboid ONE = new Cuboid(0, 0, 0, 1, 1, 1);
+    private static final Cuboid ABOVE_HALF = new Cuboid(0, 1, 0, 1, 0.5, 1);
+    private static final double CELL_HEIGHT = 1.5;
+    private static final double GRID = 32;
+
     private final long start = System.currentTimeMillis();
     private final World world;
     private final BiPredicate<Vector, Integer> inRegionCheck;
     private final Vector regionCenter;
     private final EditSession editSession;
     private final List<BlockBoundingBox> elements;
-    private final int factor;
 
     private final List<Trace> Traces;
     private final List<TNTPoint> TNTPoints = new ArrayList<>();
     private final int totalTraces;
 
     private final Set<Point> affectedBlocks = new HashSet<>();
-    private final Map<Point, Set<Cuboid>> cuboidsPerChunk = new HashMap<>();
+    private final Set<Point> innerBlocks = new HashSet<>();
+    private final Map<Point, BitSet> blockedElements = new HashMap<>();
 
-    public ProcessingTracesState(World world, BiPredicate<Vector, Integer> inRegionCheck, Vector regionCenter, EditSession editSession, List<BlockBoundingBox> elements, int factor) {
+    public ProcessingTracesState(World world, BiPredicate<Vector, Integer> inRegionCheck, Vector regionCenter, EditSession editSession, List<BlockBoundingBox> elements) {
         this.world = world;
         this.inRegionCheck = inRegionCheck;
         this.regionCenter = regionCenter;
         this.editSession = editSession;
         this.elements = elements;
-        this.factor = factor;
 
         Traces = new ArrayList<>(TraceManager.instance.getAll());
         totalTraces = Traces.size();
@@ -129,17 +133,52 @@ public class ProcessingTracesState implements LaufbauState {
                 for (double z = cuboid.getZ() - 2; z < cuboid.getZ() + cuboid.getDz() + 2; z++) {
                     Vector location = new Vector(x, y, z);
                     if (inRegion(location, 0)) {
-                        affectedBlocks.add(new Point(location.getBlockX(), location.getBlockY(), location.getBlockZ()));
-                        cuboidsPerChunk.computeIfAbsent(new Point(location.getBlockX() / factor, location.getBlockY() / factor, location.getBlockZ() / factor), __ -> new HashSet<>())
-                                .add(cuboid);
+                        Point point = new Point(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+                        affectedBlocks.add(point);
+                        markIntersection(point, cuboid);
                     }
                 }
             }
         }
     }
 
+    private void markIntersection(Point point, Cuboid cuboid) {
+        boolean intersectsBlock = cuboid.intersects(ONE.add(point));
+        if (!intersectsBlock && !cuboid.intersects(ABOVE_HALF.add(point))) {
+            return;
+        }
+        if (intersectsBlock) {
+            innerBlocks.add(point);
+        }
+
+        Cuboid cellCuboid = clipToCell(cuboid, point);
+        BitSet blocked = blockedElements.computeIfAbsent(point, __ -> new BitSet(elements.size()));
+        for (int i = blocked.nextClearBit(0); i < elements.size(); i = blocked.nextClearBit(i + 1)) {
+            for (Cuboid elementCuboid : elements.get(i).getCuboidList()) {
+                if (cellCuboid.intersects(elementCuboid.add(point))) {
+                    blocked.set(i);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Clips the cuboid to the space a block at the point can occupy and expands it to the next 1/32 block.
+     * The expansion only ever excludes more blocks, never fewer.
+     */
+    private static Cuboid clipToCell(Cuboid cuboid, Point point) {
+        double minX = Math.floor(Math.max(cuboid.getX(), point.getX()) * GRID) / GRID;
+        double minY = Math.floor(Math.max(cuboid.getY(), point.getY()) * GRID) / GRID;
+        double minZ = Math.floor(Math.max(cuboid.getZ(), point.getZ()) * GRID) / GRID;
+        double maxX = Math.ceil(Math.min(cuboid.getX() + cuboid.getDx(), point.getX() + 1) * GRID) / GRID;
+        double maxY = Math.ceil(Math.min(cuboid.getY() + cuboid.getDy(), point.getY() + CELL_HEIGHT) * GRID) / GRID;
+        double maxZ = Math.ceil(Math.min(cuboid.getZ() + cuboid.getDz(), point.getZ() + 1) * GRID) / GRID;
+        return new Cuboid(minX, minY, minZ, maxX - minX, maxY - minY, maxZ - minZ);
+    }
+
     @Override
     public LaufbauState getNextState() {
-        return new CreatingLaufState(affectedBlocks, cuboidsPerChunk, world, editSession, elements, factor);
+        return new CreatingLaufState(affectedBlocks, innerBlocks, blockedElements, world, editSession, elements);
     }
 }
