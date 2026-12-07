@@ -77,6 +77,8 @@ public class FightPlayer {
     public void startEnternCountdown(Countdown countdown) {
         if (Config.GameModeConfig.EnterStages.size() > kit.getEnterStage() && kit.getEnterStage() >= 0) {
             enternCountdown = new EnternCountdown(this, countdown);
+            // Enabled after the assignment: with no time left it finishes immediately, and its listeners need canEntern() == true
+            enternCountdown.enable();
         }
     }
 

@@ -48,7 +48,6 @@ public class EnternCountdown extends Countdown {
     public EnternCountdown(FightPlayer fp, Countdown countdown) {
         super(calcTime(fp, countdown), new Message("ENTERN_COUNTDOWN"), SWSound.BLOCK_NOTE_PLING, false);
         fightPlayer = fp;
-        enable();
     }
 
     @Override
