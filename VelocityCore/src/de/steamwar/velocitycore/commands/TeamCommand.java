@@ -580,7 +580,8 @@ public class TeamCommand extends SWCommand {
                 Team team = null;
                 try {
                     if (s.startsWith("#")) {
-                        team = Team.byId(Integer.parseInt(s.substring(1)));
+                        int id = Integer.parseInt(s.substring(1));
+                        if (id != 0) team = Team.byId(id);
                     }
                 } catch (Exception ignore) {
 
