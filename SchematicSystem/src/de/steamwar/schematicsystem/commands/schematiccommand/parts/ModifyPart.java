@@ -64,6 +64,7 @@ public class ModifyPart extends SWCommand {
         SchematicType.values().parallelStream()
                 .filter(SchematicType::isAssignable)
                 .filter(type -> SchematicSystem.getGameModeConfig(type) == null || AutoChecker.impl.sizeCheck(clipboard, SchematicSystem.getGameModeConfig(type)).fastOk())
+                .toList()
                 .forEach(type -> {
                     TextComponent component = new TextComponent(type.name() + " ");
                     component.setColor(ChatColor.GRAY);
