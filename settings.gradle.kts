@@ -104,6 +104,14 @@ dependencyResolutionManagement {
                 includeGroup("net.md-5")
             }
         }
+        // FastAsyncWorldEdit for the plugin tests, see steamwar.assayer
+        maven {
+            url = URI("https://api.modrinth.com/maven")
+            content {
+                includeGroup("maven.modrinth")
+            }
+        }
+
         mavenCentral()
 
         // Libraries of the paperweight dev bundle that are not on Maven Central
@@ -115,7 +123,6 @@ dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
             plugin("shadow", "com.gradleup.shadow").version("9.6.1")
-            plugin("assayer", "de.chaoscaot.assayer").version("0.1.0")
 
             // Paper build of the servers, also the dev bundle paperweight compiles the server internals (NMS) against
             version("paper", "26.3.build.273-stable")

@@ -20,7 +20,9 @@
 plugins {
     `java-library`
     alias(libs.plugins.shadow)
+    `java-test-fixtures`
     deploy
+    steamwar.assayer
 }
 
 deploy {
@@ -28,7 +30,15 @@ deploy {
 }
 
 
+// Helpers for the plugin tests of all projects, see steamwar.assayer
+kotlin.sourceSets.named("testFixtures") {
+    kotlin.srcDirs("testfixtures/")
+}
+
 dependencies {
+    testFixturesCompileOnly(project(":CommonCore:SQL"))
+    testFixturesImplementation(libs.sqlite)
+
     api(project(":CommonCore"))
     api(project(":CommandFramework"))
     api(project(":SpigotCore:SpigotCore_Main"))
