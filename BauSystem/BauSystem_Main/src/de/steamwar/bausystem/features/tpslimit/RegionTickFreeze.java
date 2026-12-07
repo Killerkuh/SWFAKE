@@ -55,7 +55,8 @@ import java.util.Set;
 /**
  * Freezes the ticks of single regions: entities (except players), scheduled block and fluid ticks (redstone,
  * observers, ...), block events (pistons) and block entities (moving pistons, hoppers, ...). A frozen region can step
- * ticks while the rest of the server runs on.
+ * ticks while the rest of the server runs on. A region with a tick rate below the server's runs only some ticks and is
+ * frozen in between.
  * <p>
  * Scheduled ticks of a frozen region are taken out of the world with the time left until they trigger and scheduled
  * again when the region runs, so the region keeps its timing. Frozen entities keep their position; their velocity and
@@ -83,7 +84,15 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
     }
 
     public boolean isFrozen(Region region) {
-        return regions.containsKey(region);
+        FrozenRegion frozen = regions.get(region);
+        return frozen != null && frozen.tickRate == 0;
+    }
+
+    /** The tick rate the region runs at, at most the one of the server */
+    public float getTickRate(Region region) {
+        FrozenRegion frozen = regions.get(region);
+        if (frozen == null) return TickManager.impl.getTickRate();
+        return Math.min(frozen.tickRate, TickManager.impl.getTickRate());
     }
 
     /** Freezes the region or lets it run again, returns whether it is frozen now */
@@ -93,10 +102,24 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
             return false;
         }
 
-        FrozenRegion frozen = new FrozenRegion(region);
-        regions.put(region, frozen);
-        frozen.halt();
+        setTickRate(region, 0);
         return true;
+    }
+
+    /** Limits the ticks of the region to the given rate, 0 freezes it */
+    public void setTickRate(Region region, float tickRate) {
+        FrozenRegion frozen = regions.get(region);
+        if (frozen == null) {
+            frozen = new FrozenRegion(region);
+            regions.put(region, frozen);
+            frozen.halt();
+        }
+        frozen.tickRate = tickRate;
+    }
+
+    /** Lets the region run at the tick rate of the server again */
+    public void resetTickRate(Region region) {
+        if (regions.containsKey(region)) unfreeze(region);
     }
 
     /** Lets a frozen region run for the given number of ticks, returns false if the region is not frozen */
@@ -120,12 +143,7 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         if (!frozenEntities.isEmpty()) frozenEntities.keySet().removeIf(Entity::isRemoved);
         if (!TickManager.impl.isGameRunning()) return;
 
-        for (FrozenRegion frozen : regions.values()) {
-            if (frozen.isHalted()) continue;
-
-            frozen.steps--;
-            if (frozen.isHalted()) frozen.halt();
-        }
+        regions.values().forEach(FrozenRegion::tick);
     }
 
     // Unloaded entities get saved, so they must not be saved without their velocity and gravity
@@ -195,6 +213,10 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         private final Map<LevelTicks<?>, Set<ScheduledTick<?>>> heldTicks = new HashMap<>();
         /** Ticks left to step, the region is halted at 0 */
         private int steps = 0;
+        /** Ticks per second the region runs at, 0 if it only runs when stepped */
+        private float tickRate = 0;
+        /** Share of the next tick of a region with a limited tick rate, it runs once this reaches 1 */
+        private double tickProgress = 0;
 
         private FrozenRegion(Region region) {
             Point min = region.getArea().getMinPoint(false);
@@ -204,6 +226,26 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
 
         private boolean isHalted() {
             return steps == 0;
+        }
+
+        /** Called at the end of each server tick the game runs, decides whether the region runs in the next one */
+        private void tick() {
+            boolean running = !isHalted();
+            if (running) steps--;
+
+            if (isHalted() && tickRate > 0) {
+                tickProgress = Math.min(tickProgress + tickRate / TickManager.impl.getTickRate(), 1);
+                if (tickProgress >= 1) {
+                    tickProgress--;
+                    steps = 1;
+                }
+            }
+
+            if (running && isHalted()) {
+                halt();
+            } else if (!running && !isHalted()) {
+                release();
+            }
         }
 
         private Set<ScheduledTick<?>> heldTicks(LevelTicks<?> ticks) {

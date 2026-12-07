@@ -62,6 +62,7 @@ public class TPSSystem implements Listener {
             new TickFreezeCommand();
             new TickStepCommand();
             new TickRegionCommand();
+            new TPSRegionCommand();
         }
         new TPSLimitCommand();
         new TickLimitCommand();
@@ -253,6 +254,50 @@ public class TPSSystem implements Listener {
                 BauSystem.MESSAGE.send("TICK_REGION_NOT_FROZEN", player);
             }
         }
+
+        @Register(value = {"region", "rate"}, description = "TICK_REGION_LIMIT_HELP")
+        public void limit(@Validator Player player, @Min(doubleValue = 0.5) @Max(doubleValue = 20.0, inclusive = false) float tpsLimit) {
+            setRegionTickRate(player, tpsLimit);
+        }
+
+        @Register(value = {"region", "rate", "default"}, description = "TICK_REGION_DEFAULT_HELP")
+        public void reset(@Validator Player player) {
+            resetRegionTickRate(player);
+        }
+    }
+
+    @AbstractSWCommand.PartOf(TPSBaseCommand.class)
+    private class TPSRegionCommand extends SWCommand {
+
+        private TPSRegionCommand() {
+            super("");
+        }
+
+        @Register(value = "region", description = "TPSLIMIT_REGION_HELP")
+        public void limit(@Validator Player player, @Min(doubleValue = 0.5) @Max(doubleValue = 20.0, inclusive = false) float tpsLimit) {
+            setRegionTickRate(player, tpsLimit);
+        }
+
+        @Register(value = {"region", "default"}, description = "TPSLIMIT_REGION_DEFAULT_HELP")
+        public void reset(@Validator Player player) {
+            resetRegionTickRate(player);
+        }
+    }
+
+    private void setRegionTickRate(Player player, float tickRate) {
+        Region region = Region.getRegion(player.getLocation());
+        if (region.getType().isGlobal()) {
+            BauSystem.MESSAGE.send("REGION_REGION_NO_REGION", player);
+            return;
+        }
+
+        regionTickFreeze.setTickRate(region, tickRate);
+        BauSystem.MESSAGE.send("TPSLIMIT_SET", player, tickRate);
+    }
+
+    private void resetRegionTickRate(Player player) {
+        regionTickFreeze.resetTickRate(Region.getRegion(player.getLocation()));
+        BauSystem.MESSAGE.send("TICK_REGION_UNFROZEN", player);
     }
 
     @AbstractSWCommand.PartOf(TickBaseCommand.class)
@@ -372,7 +417,7 @@ public class TPSSystem implements Listener {
             } else if (isFrozen) {
                 return "§e" + BauSystem.MESSAGE.parse("SCOREBOARD_TPS", p) + "§8: " + BauSystem.MESSAGE.parse("SCOREBOARD_TPS_FROZEN", p);
             } else {
-                return "§e" + BauSystem.MESSAGE.parse("SCOREBOARD_TPS", p) + "§8: " + tpsColor() + TPSWatcher.getTPSUnlimited(TPSWatcher.TPSType.ONE_SECOND) + tpsLimit();
+                return "§e" + BauSystem.MESSAGE.parse("SCOREBOARD_TPS", p) + "§8: " + tpsColor() + TPSWatcher.getTPSUnlimited(TPSWatcher.TPSType.ONE_SECOND) + tpsLimit(region);
             }
         }
 
@@ -387,11 +432,12 @@ public class TPSSystem implements Listener {
             return "§c";
         }
 
-        private String tpsLimit() {
-            if (TickManager.impl.getTickRate() == 20) {
+        private String tpsLimit(Region region) {
+            float tickRate = regionTickFreeze.getTickRate(region);
+            if (tickRate == 20) {
                 return "";
             }
-            return "§8/§7" + TickManager.impl.getTickRate();
+            return "§8/§7" + tickRate;
         }
     }
 
