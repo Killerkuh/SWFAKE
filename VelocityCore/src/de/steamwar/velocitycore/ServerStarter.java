@@ -400,8 +400,9 @@ public class ServerStarter {
     }
 
     public static void copyWorld(Node node, String template, String target) {
-        // Templates may be read-only, the server has to write into its world
-        node.executeOrThrow("Could not copy world " + template + " to " + target, "cp", "-r", "--no-preserve=mode", template, target);
+        // Templates may be read-only, the server has to write into its world.
+        // -H copies the world a symlinked template points to instead of the link itself
+        node.executeOrThrow("Could not copy world " + template + " to " + target, "cp", "-r", "-H", "--no-preserve=mode", template, target);
     }
 
     private interface ServerConstructor {
