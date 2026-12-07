@@ -21,10 +21,13 @@ package de.steamwar.bausystem.features.tpslimit;
 
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.event.server.ServerTickStartEvent;
+import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.mixin.BlockChangeListener;
 import de.steamwar.bausystem.region.Point;
 import de.steamwar.bausystem.region.Region;
 import de.steamwar.bausystem.utils.TickManager;
+import de.steamwar.bausystem.utils.bossbar.BauSystemBossbar;
+import de.steamwar.bausystem.utils.bossbar.BossBarService;
 import de.steamwar.core.CRIUSleepEvent;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.api.Disable;
@@ -49,7 +52,9 @@ import net.minecraft.world.ticks.LevelChunkTicks;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
 import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
 import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -78,7 +83,11 @@ public class TickBackRecorder implements Listener, Enable, Disable, BlockChangeL
     /** Restores blocks without updating neighbours, dropping items or running placement logic */
     private static final int RESTORE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
+    private static final String BOSSBAR_KEY = "TickBack";
+
     private static final Map<Region, RegionRecording> recordings = new HashMap<>();
+    /** Regions rewound since the game last ran, with the ticks they could be rewound at the first rewind */
+    private static final Map<Region, Integer> rewoundRegions = new HashMap<>();
 
     private final ServerLevel level = ((CraftWorld) Bukkit.getWorlds().get(0)).getHandle();
     /** Whether the current tick is recorded: the game runs and the tick has started */
@@ -90,6 +99,7 @@ public class TickBackRecorder implements Listener, Enable, Disable, BlockChangeL
         if (recording != null) {
             recording.clear();
         }
+        hideBossbar(region);
     }
 
     @Override
@@ -101,17 +111,21 @@ public class TickBackRecorder implements Listener, Enable, Disable, BlockChangeL
     public void disable() {
         BlockChangeListener.Holder.listener = null;
         recordings.clear();
+        new ArrayList<>(rewoundRegions.keySet()).forEach(TickBackRecorder::hideBossbar);
     }
 
     @EventHandler
     public void onCRIUSleep(CRIUSleepEvent event) {
         recordings.values().forEach(RegionRecording::clear);
+        new ArrayList<>(rewoundRegions.keySet()).forEach(TickBackRecorder::hideBossbar);
     }
 
     // After other plugins' tick start actions (e.g. the simulator): they belong to the state a rewind restores
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTickStart(ServerTickStartEvent event) {
         if (!TickManager.impl.willGameRunThisTick()) return;
+        // The game runs again (step, rate, warp …), the rewind is over
+        new ArrayList<>(rewoundRegions.keySet()).forEach(TickBackRecorder::hideBossbar);
 
         Region.getRegions().forEach(region -> recordings.computeIfAbsent(region, RegionRecording::new).startTick(level.getGameTime()));
 
@@ -164,6 +178,7 @@ public class TickBackRecorder implements Listener, Enable, Disable, BlockChangeL
 
         int count = Math.min(ticks, recording.ticks.size());
         if (count == 0) return 0;
+        int rewindable = rewoundRegions.computeIfAbsent(region, r -> recording.ticks.size());
 
         // A rewind during a tick (e.g. from a script) must not record its own changes
         boolean wasRecording = inRecordedTick;
@@ -181,7 +196,22 @@ public class TickBackRecorder implements Listener, Enable, Disable, BlockChangeL
         } finally {
             inRecordedTick = wasRecording;
         }
+        showBossbar(region, recording.ticks.size(), rewindable);
         return count;
+    }
+
+    private static void showBossbar(Region region, int remaining, int rewindable) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            BauSystemBossbar bossbar = BossBarService.instance.get(player, region, BOSSBAR_KEY);
+            bossbar.setColor(BarColor.PURPLE);
+            bossbar.setTitle(BauSystem.MESSAGE.parse("TICK_BACK_BOSSBAR", player, remaining, rewindable));
+            bossbar.setProgress(remaining / (double) rewindable);
+        }
+    }
+
+    private static void hideBossbar(Region region) {
+        if (rewoundRegions.remove(region) == null) return;
+        Bukkit.getOnlinePlayers().forEach(player -> BossBarService.instance.remove(player, region, BOSSBAR_KEY));
     }
 
     private RegionRecording recordingAt(BlockPos pos) {
