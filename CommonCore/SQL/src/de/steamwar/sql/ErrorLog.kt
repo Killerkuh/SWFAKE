@@ -45,6 +45,7 @@ object ErrorGroupTable : IntIdTable("ErrorGroup", "ErrorGroupId") {
     val lastSeen = timestamp("LastSeen").index()
     val count = long("Count")
     val status = enumerationByName("Status", 16, ErrorStatus::class).index()
+    val giteaIssue = integer("GiteaIssue").nullable().uniqueIndex()
 }
 
 /**

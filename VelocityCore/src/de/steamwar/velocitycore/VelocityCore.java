@@ -46,6 +46,8 @@ import de.steamwar.velocitycore.commands.ServerSwitchCommand;
 import de.steamwar.velocitycore.commands.TeamCommand;
 import de.steamwar.velocitycore.discord.DiscordBot;
 import de.steamwar.velocitycore.discord.DiscordConfig;
+import de.steamwar.velocitycore.gitea.ErrorIssueSync;
+import de.steamwar.velocitycore.gitea.GiteaConfig;
 import de.steamwar.velocitycore.listeners.BasicListener;
 import de.steamwar.velocitycore.util.SteamwarPrefix;
 import lombok.Getter;
@@ -196,6 +198,11 @@ public class VelocityCore implements ReloadablePlugin {
             } catch (Throwable e) {
                 logger.log(Level.SEVERE, "Could not initialize discord bot", e);
             }
+        }
+
+        GiteaConfig giteaConfig = GiteaConfig.load();
+        if (giteaConfig != null) {
+            new ErrorIssueSync(giteaConfig);
         }
     }
 
