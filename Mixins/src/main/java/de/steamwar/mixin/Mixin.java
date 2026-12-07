@@ -54,4 +54,14 @@ public @interface Mixin {
 
     /** Target classes as binary names (e.g. "net.minecraft.Foo$Bar"), for targets that are not accessible */
     String[] target() default {};
+
+    /**
+     * For targets in plugins (e.g. FAWE) that may run in another version than the build compiled against: if the
+     * mixin cannot be applied on the server (outdated fingerprint, missing member), the agent logs a warning and loads
+     * the target without it instead of halting the server. The build still checks it like any other mixin.
+     * <p>
+     * Plugin code cannot rely on an optional mixin, so it may only change behaviour: no {@link Accessible},
+     * {@link Mutable}, {@link Extendable}, non-private {@link Add}s or implemented interfaces.
+     */
+    boolean optional() default false;
 }

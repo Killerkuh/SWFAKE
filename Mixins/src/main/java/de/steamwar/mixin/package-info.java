@@ -85,6 +85,9 @@
  *     {@link de.steamwar.mixin.Priority} orders the mixins of one target.</li>
  *     <li>{@link de.steamwar.mixin.Mutable} on a shadowed field removes its {@code final}. A mixin can have several
  *     targets, and interfaces it implements are added to the target.</li>
+ *     <li>Mixins into plugin classes (e.g. FAWE) run in the class loader of that plugin and may also reference its
+ *     classes. If the plugin can run in another version than the build compiled against, mark the mixin
+ *     {@link de.steamwar.mixin.Mixin#optional()}: the agent then skips it with a warning instead of halting.</li>
  *     <li>Prefix added members with {@code steamwar$} to stay clear of future Minecraft members.</li>
  *     <li>A static field holding a plugin lambda keeps the plugin loaded, reset it in {@code onDisable}.</li>
  * </ul>

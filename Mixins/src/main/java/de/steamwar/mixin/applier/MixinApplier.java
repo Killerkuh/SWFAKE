@@ -19,16 +19,23 @@
 
 package de.steamwar.mixin.applier;
 
+import de.steamwar.mixin.Accessible;
+import de.steamwar.mixin.Add;
+import de.steamwar.mixin.Extendable;
 import de.steamwar.mixin.Mixin;
+import de.steamwar.mixin.Mutable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InnerClassNode;
+import org.objectweb.asm.tree.MethodNode;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 
 import static de.steamwar.mixin.applier.Bytecode.*;
 
@@ -88,6 +95,8 @@ public final class MixinApplier {
     final boolean markChanges;
     final Fingerprints fingerprintCheck;
     final List<String> fingerprintProblems = new ArrayList<>();
+    /** mixin -> level, to build an applier without the failing optional mixins */
+    private final Map<String, Integer> levels;
 
     /** No markers, no fingerprint checks */
     public MixinApplier(Collection<ClassNode> mixinNodes) {
@@ -110,9 +119,11 @@ public final class MixinApplier {
     public MixinApplier(Collection<ClassNode> mixinNodes, boolean markChanges, Fingerprints fingerprintCheck, Map<String, Integer> levels) {
         this.markChanges = markChanges;
         this.fingerprintCheck = fingerprintCheck;
+        this.levels = levels;
         for (ClassNode node : mixinNodes) {
             List<String> targets = targetsOf(node);
             if (targets == null) throw new MixinException(node.name.replace('/', '.') + " is not annotated with @Mixin");
+            if (isOptional(node)) checkOptional(node);
             if (mixins.put(node.name, node) != null) throw new MixinException("Mixin " + node.name.replace('/', '.') + " exists twice");
             targetsOf.put(node.name, targets);
         }
@@ -128,6 +139,31 @@ public final class MixinApplier {
 
     public static boolean isMixin(ClassNode node) {
         return annotation(node.invisibleAnnotations, node.visibleAnnotations, Mixin.class) != null;
+    }
+
+    /** {@link Mixin#optional()} */
+    public static boolean isOptional(ClassNode node) {
+        AnnotationNode mixin = annotation(node.invisibleAnnotations, node.visibleAnnotations, Mixin.class);
+        return mixin != null && Boolean.TRUE.equals(value(mixin, "optional"));
+    }
+
+    /** Plugin code cannot rely on an optional mixin, it may not change what plugin code compiles against */
+    private static void checkOptional(ClassNode node) {
+        List<String> errors = new ArrayList<>();
+        if (annotation(node.invisibleAnnotations, node.visibleAnnotations, Accessible.class) != null) errors.add("@Accessible");
+        if (annotation(node.invisibleAnnotations, node.visibleAnnotations, Extendable.class) != null) errors.add("@Extendable");
+        if (!node.interfaces.isEmpty()) errors.add("implemented interfaces");
+        for (FieldNode field : node.fields) {
+            if (annotation(field, Accessible.class) != null || annotation(field, Mutable.class) != null) errors.add("@Accessible/@Mutable field " + field.name);
+            if (annotation(field, Add.class) != null && (field.access & Opcodes.ACC_PRIVATE) == 0) errors.add("non-private @Add field " + field.name);
+        }
+        for (MethodNode method : node.methods) {
+            if (annotation(method, Accessible.class) != null || annotation(method, Extendable.class) != null) errors.add("@Accessible/@Extendable method " + method.name);
+            if (annotation(method, Add.class) != null && (method.access & Opcodes.ACC_PRIVATE) == 0) errors.add("non-private @Add method " + method.name);
+        }
+        if (!errors.isEmpty()) {
+            throw new MixinException(node.name.replace('/', '.') + ": optional mixins may only change behaviour, plugin code cannot rely on them. Not allowed: " + String.join(", ", errors));
+        }
     }
 
     /**
@@ -183,6 +219,41 @@ public final class MixinApplier {
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    /**
+     * For the agent: like {@link #apply(byte[])}, but optional mixins (see {@link Mixin#optional()}) of the class that
+     * cannot be applied are left out. Failing required mixins still throw.
+     *
+     * @param skipped gets every left out optional mixin and why
+     */
+    public byte[] applyOrSkipOptional(byte[] classBytes, BiConsumer<String, RuntimeException> skipped) {
+        try {
+            return apply(classBytes);
+        } catch (RuntimeException e) {
+            String className = new ClassReader(classBytes).getClassName();
+            List<String> optional = byTarget.getOrDefault(className, List.of()).stream().filter(MixinApplier::isOptional).map(mixin -> mixin.name).toList();
+            if (optional.isEmpty()) throw e;
+
+            // Only the required mixins, then add the optional ones one by one in their usual order
+            Set<String> left = new HashSet<>(optional);
+            byte[] result = without(left).apply(classBytes);
+            for (String mixin : optional) {
+                left.remove(mixin);
+                try {
+                    result = without(left).apply(classBytes);
+                } catch (RuntimeException failure) {
+                    left.add(mixin);
+                    skipped.accept(mixin, failure);
+                }
+            }
+            return result;
+        }
+    }
+
+    private MixinApplier without(Set<String> left) {
+        List<ClassNode> remaining = mixins.values().stream().filter(mixin -> !left.contains(mixin.name)).toList();
+        return new MixinApplier(remaining, markChanges, fingerprintCheck, levels);
     }
 
     /**

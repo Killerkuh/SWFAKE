@@ -64,7 +64,8 @@ public class MixinTransformer implements ClassFileTransformer {
             if (serverTypes != null && loader != null) serverTypes.injectInto(loader);
             if (!target) return null;
 
-            byte[] mixed = mixins.apply(classfileBuffer);
+            byte[] mixed = mixins.applyOrSkipOptional(classfileBuffer, (mixin, e) ->
+                    LOG.log(Level.WARNING, "[Mixin] Skipped optional mixin " + mixin.replace('/', '.') + " for " + className, e));
             LOG.info("[Mixin] Applied mixins to " + className);
             return export(className, mixed);
         } catch (Throwable t) {
