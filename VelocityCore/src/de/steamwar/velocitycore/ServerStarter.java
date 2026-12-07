@@ -125,6 +125,7 @@ public class ServerStarter {
         buildWithTemp(owner);
         portrange = BAU_PORTS;
         arguments.put("fightID", String.valueOf(-1));
+        arguments.put("bauOwner", owner.getUniqueId().toString());
         return send(owner);
     }
 

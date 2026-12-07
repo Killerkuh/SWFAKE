@@ -78,6 +78,8 @@ public class Config {
     public static final String TeamRedColor;
     public static final String TeamBlueColor;
     public static final UUID BlueLeader;
+    // Owner of the build server the test arena runs on, null outside of test arenas
+    public static final UUID BauOwner;
     public static final UUID RedLeader;
 
     //event parameter
@@ -281,6 +283,13 @@ public class Config {
             RedLeader = UUID.fromString(redLeader);
         } else {
             RedLeader = null;
+        }
+
+        String bauOwner = System.getProperty("bauOwner", null);
+        if (bauOwner != null) {
+            BauOwner = UUID.fromString(bauOwner);
+        } else {
+            BauOwner = null;
         }
 
         if (CheckSchemID != 0) {
