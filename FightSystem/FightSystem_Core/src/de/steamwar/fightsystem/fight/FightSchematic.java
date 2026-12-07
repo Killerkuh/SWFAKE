@@ -240,7 +240,7 @@ public class FightSchematic extends StateDependent {
                 try {
                     character = WorldeditWrapper.impl.loadChar(chars[i] == '/' ? "slash" : String.valueOf(chars[i]));
                 } catch (IOException ex) {
-                    Bukkit.getLogger().log(Level.WARNING, "Could not display character {} due to missing file!", chars[i]);
+                    Bukkit.getLogger().log(Level.WARNING, "Could not display character {0} due to missing file!", chars[i]);
                     try {
                         character = WorldeditWrapper.impl.loadChar("");
                     } catch (IOException exc) {
