@@ -22,15 +22,21 @@ import de.chaoscaot.assayer.*
 import de.steamwar.tntleague.config.TNTLeagueWorldConfig
 import de.steamwar.tntleague.events.GlobalListener
 import de.steamwar.tntleague.game.TNTLeagueGame
+import org.bukkit.ChatColor
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Item
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
 import kotlin.time.Duration.Companion.seconds
 
 class TNTLeagueSpec : PaperSpec({
+    // The language of the messages depends on the locale of the server
+    fun message(player: Player, key: String, vararg params: Any) =
+        ChatColor.stripColor(de.steamwar.tntleague.message.parse(key, player, *params))!!
+
     beforeAll {
         // TNTLeague stops the server when the last player leaves, the specs need it after their players left
         val tntLeague = plugin("TNTLeague")
@@ -100,7 +106,7 @@ class TNTLeagueSpec : PaperSpec({
         eventually {
             blue.gameMode shouldBe GameMode.SURVIVAL
             red.gameMode shouldBe GameMode.SURVIVAL
-            blue.messages() shouldContainMessage "Das Spiel beginnt!"
+            blue.messages() shouldContainMessage message(blue, "GAME_STARTED")
         }
         // The coin spawner drops raw gold at the item spawns of both teams
         eventually {
@@ -114,7 +120,7 @@ class TNTLeagueSpec : PaperSpec({
         eventually {
             TNTLeagueGame.state shouldBe TNTLeagueGame.GameState.END
             blue.gameMode shouldBe GameMode.SPECTATOR
-            blue.messages() shouldContainMessage "gewinnt!"
+            blue.messages() shouldContainMessage message(blue, "TEAM_WIN", TNTLeagueGame.blueTeam.name)
         }
     }
 })

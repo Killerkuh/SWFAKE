@@ -89,7 +89,7 @@ class SchematicSystemSpec : PaperSpec({
 
         player.command("schem save folder/stones")
         eventually {
-            player.messages() shouldContainMessage "gespeichert"
+            player.messages() shouldContainMessage message(player, "COMMAND_SAVE_DONE", "folder/stones")
             val node = player.node("folder/stones") ?: throw AssertionError("the schematic is not saved")
             node.isDir() shouldBe false
             (NodeData.getLatest(node) != null) shouldBe true
