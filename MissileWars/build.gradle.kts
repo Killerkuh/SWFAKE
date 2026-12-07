@@ -20,6 +20,7 @@
 plugins {
     steamwar.paper
     deploy
+    steamwar.assayer
 }
 
 deploy {

@@ -20,6 +20,7 @@
 plugins {
     steamwar.kotlin
     deploy
+    steamwar.assayer
 }
 
 deploy {

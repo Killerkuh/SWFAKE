@@ -21,10 +21,16 @@ plugins {
     `java-library`
     alias(libs.plugins.shadow)
     deploy
+    steamwar.assayer
 }
 
 deploy {
     artifact(tasks.shadowJar)
+}
+
+assayer {
+    // A Bauwelt is named after the user id of its owner, user 1 is the first test player
+    worldName = "1"
 }
 
 

@@ -22,11 +22,8 @@ package de.steamwar.core
 import de.chaoscaot.assayer.PaperSpec
 import de.chaoscaot.assayer.shouldBe
 import de.chaoscaot.assayer.shouldContain
-import de.steamwar.test.TestDatabase
 
 class SpigotCoreSpec : PaperSpec({
-    beforeAll { TestDatabase.install() }
-
     test("SpigotCore and KotlinCore enable") {
         plugin("KotlinCore").isEnabled shouldBe true
         plugin("SpigotCore").isEnabled shouldBe true

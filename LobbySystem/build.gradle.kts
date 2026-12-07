@@ -21,6 +21,7 @@ plugins {
     steamwar.paper
     mixins
     deploy
+    steamwar.assayer
 }
 
 deploy {

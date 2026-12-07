@@ -29,10 +29,11 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.sqlite.JDBC
 import java.io.File
 import java.util.Properties
+import java.util.UUID
 
 /**
- * Simulates the MySQL database with SQLite: a fresh database file with the schema of the Exposed tables. The SQLite
- * driver is only in the test plugin, so the connections are opened here and not through the driver lookup of Exposed.
+ * Simulates the MySQL database with SQLite: a fresh database file with the schema of the Exposed tables. The connections
+ * use the SQLite driver Paper ships directly, the driver lookup of Exposed doesn't see the server libraries.
  */
 object TestDatabase {
 
@@ -86,6 +87,12 @@ object TestDatabase {
                 it[name] = "Public"
                 it[deleted] = true
             }
+            // The first fake player of Assayer, user 1 owns the Bauwelt of the BauSystem tests (the world is named 1)
+            SteamwarUserTable.insert {
+                it[id] = 1
+                it[uuid] = UUID.nameUUIDFromBytes("OfflinePlayer:Tester1".toByteArray()).toString()
+                it[username] = "Tester1"
+            }
         }
         KotlinDatabase.db = db
     }
@@ -96,5 +103,6 @@ object TestDatabase {
         SteamwarUserTable.leader.defaultValueFun = { false }
         SteamwarUserTable.manualLocale.defaultValueFun = { false }
         SteamwarUserTable.bedrock.defaultValueFun = { false }
+        SchematicNodeTable.config.defaultValueFun = { 0 }
     }
 }

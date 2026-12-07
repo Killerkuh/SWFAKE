@@ -21,6 +21,7 @@ plugins {
     `java-library`
     alias(libs.plugins.shadow)
     deploy
+    steamwar.assayer
 }
 
 deploy {

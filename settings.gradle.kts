@@ -231,7 +231,8 @@ include("SchematicSystem")
 include(
     "SpigotCore",
     "SpigotCore:CRIUDummy",
-    "SpigotCore:SpigotCore_Main"
+    "SpigotCore:SpigotCore_Main",
+    "SpigotCore:SpigotCore_TestDatabase"
 )
 
 include("Teamserver")
