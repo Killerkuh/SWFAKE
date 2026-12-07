@@ -25,13 +25,19 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inSubQuery
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.dao.IntEntity
 import org.jetbrains.exposed.v1.dao.IntEntityClass
 import org.jetbrains.exposed.v1.javatime.timestamp
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import java.sql.Timestamp
+import java.time.Instant
 
 object FightTable : IntIdTable("Fight", "FightId") {
     val gamemode = varchar("Gamemode", 30).index()
@@ -82,9 +88,16 @@ class Fight(id: EntityID<Int>) : IntEntity(id) {
             }
 
         @JvmStatic
-        fun getPage(page: Int, pageSize: Int): List<Fight> =
+        fun getPage(page: Int, pageSize: Int, userId: Int?, gamemode: String?, since: Instant?, until: Instant?): List<Fight> =
             useDb {
-                val fights = all().orderBy(FightTable.startTime to SortOrder.DESC).limit(pageSize).offset((pageSize * page).toLong())
+                val conditions = listOfNotNull(
+                    userId?.let { FightTable.id inSubQuery FightPlayerTable.select(FightPlayerTable.fightId).where { FightPlayerTable.userId eq it } },
+                    gamemode?.let { FightTable.gamemode eq it },
+                    since?.let { FightTable.startTime greaterEq it },
+                    until?.let { FightTable.startTime less it }
+                )
+                val query = if (conditions.isEmpty()) all() else find { conditions.reduce { a, b -> a and b } }
+                val fights = query.orderBy(FightTable.startTime to SortOrder.DESC).limit(pageSize).offset((pageSize * page).toLong())
 
                 val fightPlayer = FightPlayer.batchGet(fights.map { it.id.value })
                 for (fight in fights) {

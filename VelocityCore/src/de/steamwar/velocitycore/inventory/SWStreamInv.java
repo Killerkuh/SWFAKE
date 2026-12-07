@@ -69,6 +69,9 @@ public class SWStreamInv<T> extends SWInventory {
                 callback.clicked(click, item.getObject());
             });
         }
+        for (int i = entries.size(); i < 45; i++) {
+            removeItem(i);
+        }
 
         super.open();
     }

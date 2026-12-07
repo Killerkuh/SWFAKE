@@ -64,6 +64,10 @@ public class SWInventory {
         itemMap.put(pos, item);
     }
 
+    public void removeItem(int pos) {
+        itemMap.remove(pos);
+    }
+
     public void setCallback(int pos, InvCallback callback) {
         itemMap.get(pos).setCallback(callback);
     }
