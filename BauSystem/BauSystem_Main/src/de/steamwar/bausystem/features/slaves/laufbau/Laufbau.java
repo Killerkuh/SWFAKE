@@ -49,18 +49,10 @@ public class Laufbau {
     @Getter
     private EditSession editSession;
 
-    private int factor;
-
     public Laufbau(Player player, Location pos1, Location pos2, boolean preferingBlastResistance) {
         this.world = pos1.getWorld();
         this.pos1 = new Location(world, Math.min(pos1.getBlockX(), pos2.getBlockX()), Math.min(pos1.getBlockY(), pos2.getBlockY()), Math.min(pos1.getBlockZ(), pos2.getBlockZ()));
         this.pos2 = new Location(world, Math.max(pos1.getBlockX(), pos2.getBlockX()), Math.max(pos1.getBlockY(), pos2.getBlockY()), Math.max(pos1.getBlockZ(), pos2.getBlockZ()));
-
-        Vector selectionSize = pos2.toVector().subtract(pos1.toVector());
-        int xFactor = (int) (Math.abs(selectionSize.getX()) / 12.375);
-        int yFactor = (int) (Math.abs(selectionSize.getY()) / 7.125);
-        int zFactor = (int) (Math.abs(selectionSize.getZ()) / 9.875);
-        factor = Math.max(Math.max(xFactor, Math.max(yFactor, zFactor)), 8);
 
         editSession = WorldEditUtils.getEditSession(player);
 
@@ -69,7 +61,7 @@ public class Laufbau {
         }).collect(Collectors.toList());
 
         elements.sort(preferingBlastResistance ? BLAST_RESISTANCE.thenComparing(VOLUME) : VOLUME.thenComparing(BLAST_RESISTANCE));
-        active = new ProcessingTracesState(world, this::inRegion, this.pos1.toVector().getMidpoint(this.pos2.toVector()), editSession, elements, factor);
+        active = new ProcessingTracesState(world, this::inRegion, this.pos1.toVector().getMidpoint(this.pos2.toVector()), editSession, elements);
     }
 
     private void createNextState() {
