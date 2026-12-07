@@ -121,7 +121,7 @@ dependencyResolutionManagement {
             library("brigadier", "com.mojang:brigadier:1.0.18")
             library("anvilgui", "net.wesjd:anvilgui:1.10.6-SNAPSHOT")
 
-            library("nms", "de.steamwar:spigot:1.21.6")
+            library("nms", "de.steamwar:paper:1.21.6")
 
             library("axiom", "de.steamwar:axiompaper:RELEASE")
             library("fawe", "de.steamwar:fastasyncworldedit:1.21")
