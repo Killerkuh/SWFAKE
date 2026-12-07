@@ -83,16 +83,12 @@ public class CoreNetworkHandler extends PacketHandler {
         SteamwarUser.invalidate(packet.getPlayerId());
     }
 
-    public static final Map<UUID, Property> SKIN_DATA_PROMISES = new LinkedHashMap<UUID, Property>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<UUID, Property> eldest) {
-            return size() > 100;
-        }
-    };
+    private static final byte ALL_SKIN_PARTS = 0x7F;
+    private static final SkinData UNKNOWN_SKIN = new SkinData(new Property("textures", null, null), ALL_SKIN_PARTS);
 
-    private static final Map<UUID, Byte> SKIN_PARTS = new LinkedHashMap<UUID, Byte>() {
+    public static final Map<UUID, SkinData> SKIN_DATA_PROMISES = new LinkedHashMap<UUID, SkinData>() {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<UUID, Byte> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<UUID, SkinData> eldest) {
             return size() > 100;
         }
     };
@@ -103,20 +99,13 @@ public class CoreNetworkHandler extends PacketHandler {
 
     /**
      * Returns the cached skin of the given player and requests it from the proxy if it is not known yet.
-     * Until the skin has been received, the returned property has no value.
+     * Until the skin has been received, the texture has no value and all skin layers are enabled.
      */
-    public static Property getSkin(UUID uuid) {
+    public static SkinData getSkin(UUID uuid) {
         return SKIN_DATA_PROMISES.computeIfAbsent(uuid, __ -> {
             requestSkin(uuid, SKIN_REQUEST_RETRIES);
-            return new Property("textures", null, null);
+            return UNKNOWN_SKIN;
         });
-    }
-
-    /**
-     * Returns the skin layers the given player has enabled, all layers until the skin has been received.
-     */
-    public static byte getSkinParts(UUID uuid) {
-        return SKIN_PARTS.getOrDefault(uuid, (byte) 0x7F);
     }
 
     private static void requestSkin(UUID uuid, int retries) {
@@ -125,11 +114,11 @@ public class CoreNetworkHandler extends PacketHandler {
 
         // The proxy does not answer if the skin could not be fetched (e.g. rate limited), so retry while someone still waits for it
         Bukkit.getScheduler().runTaskLater(Core.getInstance(), () -> {
-            Property skin = SKIN_DATA_PROMISES.get(uuid);
-            if (skin != null && skin.value() != null) return;
+            SkinData skin = SKIN_DATA_PROMISES.get(uuid);
+            if (skin != null && skin.texture().value() != null) return;
             if (!SKIN_LISTENERS.containsKey(uuid)) return;
 
-            SKIN_DATA_PROMISES.putIfAbsent(uuid, new Property("textures", null, null));
+            SKIN_DATA_PROMISES.putIfAbsent(uuid, UNKNOWN_SKIN);
             requestSkin(uuid, retries - 1);
         }, SKIN_REQUEST_RETRY_DELAY);
     }
@@ -144,12 +133,18 @@ public class CoreNetworkHandler extends PacketHandler {
     @Handler
     public void handlePlayerSkinResponse(PlayerSkinResponsePacket packet) {
         if (!SKIN_DATA_PROMISES.containsKey(packet.getUuid()) && !SKIN_LISTENERS.containsKey(packet.getUuid())) return;
-        SKIN_DATA_PROMISES.put(packet.getUuid(), new Property("textures", packet.getSkin(), packet.getSignature()));
-        SKIN_PARTS.put(packet.getUuid(), packet.getSkinParts());
+        SKIN_DATA_PROMISES.put(packet.getUuid(), new SkinData(new Property("textures", packet.getSkin(), packet.getSignature()), packet.getSkinParts()));
 
         Bukkit.getScheduler().runTask(Core.getInstance(), () -> {
             List<Runnable> listeners = SKIN_LISTENERS.remove(packet.getUuid());
             if (listeners != null) listeners.forEach(Runnable::run);
         });
+    }
+
+    /**
+     * @param texture   the signed texture property of the player
+     * @param skinParts the bitmask of the skin layers the player has enabled
+     */
+    public record SkinData(Property texture, byte skinParts) {
     }
 }
