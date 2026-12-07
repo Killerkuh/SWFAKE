@@ -61,13 +61,13 @@ public class CrashDetector {
         while (run) {
             long curTime = System.nanoTime();
             if (curTime - 4 * TIMEOUT >= lastTick.get()) {
-                SWException.log("Server did not recover in " + ((curTime - lastTick.get()) / 1000000.0) + "ms, unclean server stop", "");
+                SWException.logError("Server did not recover in " + ((curTime - lastTick.get()) / 1000000.0) + "ms, unclean server stop", "");
                 hardStop();
             } else if (curTime - TIMEOUT > lastMessage.get()) {
                 if (mainThread.isAlive()) {
-                    SWException.log("Server hung for " + ((curTime - lastTick.get()) / 1000000.0) + "ms", Arrays.stream(mainThread.getStackTrace()).map(StackTraceElement::toString).collect(Collectors.joining("\n")));
+                    SWException.logError("Server hung for " + ((curTime - lastTick.get()) / 1000000.0) + "ms", Arrays.stream(mainThread.getStackTrace()).map(StackTraceElement::toString).collect(Collectors.joining("\n")));
                 } else {
-                    SWException.log("Server thread already dead, unclean server stop", "Core enabled: " + Core.getInstance().isEnabled());
+                    SWException.logError("Server thread already dead, unclean server stop", "Core enabled: " + Core.getInstance().isEnabled());
                     hardStop();
                 }
                 lastMessage.set(curTime);

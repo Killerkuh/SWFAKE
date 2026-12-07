@@ -101,7 +101,7 @@ Message: ${cause.message}
 }
         """
 
-        SWException.log(msg, cause.stackTraceToString())
+        SWException.logError(msg, cause.stackTraceToString())
         call.response.headers.append("X-Caught", "1")
     }
 

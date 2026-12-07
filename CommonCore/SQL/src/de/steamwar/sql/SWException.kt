@@ -21,17 +21,23 @@ package de.steamwar.sql
 
 import de.steamwar.sql.internal.useDb
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
+import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.timestamp
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.upsert
 import java.io.File
+import java.security.MessageDigest
 
 object ExceptionTable : IntIdTable("Exception") {
     val time = timestamp("Time").defaultExpression(CurrentTimestamp)
     val server = text("Server")
     val message = text("Message")
     val stackTrace = text("StackTrace")
+    val fingerprint = varchar("Fingerprint", 40).nullable().uniqueIndex()
+    val count = integer("Count").default(1)
+    val lastSeen = timestamp("LastSeen").defaultExpression(CurrentTimestamp)
 }
 
 class SWException {
@@ -55,6 +61,26 @@ class SWException {
                 Unit
             }
 
+        /**
+         * Logs an error grouped by its fingerprint. A repeated error only increments Count and updates LastSeen
+         * instead of adding a new row.
+         */
+        @JvmStatic
+        fun logError(message: String, stacktrace: String) =
+            useDb {
+                ExceptionTable.upsert(onUpdate = {
+                    it[ExceptionTable.count] = ExceptionTable.count + 1
+                    it[ExceptionTable.lastSeen] = CurrentTimestamp
+                }) {
+                    it[ExceptionTable.server] = serverName
+                    it[ExceptionTable.message] = generateMessage(message)
+                    it[ExceptionTable.stackTrace] = stacktrace
+                    it[ExceptionTable.fingerprint] = fingerprint(message, stacktrace)
+                }
+
+                Unit
+            }
+
         @JvmStatic
         fun logGetId(message: String, stacktrace: String) =
             useDb {
@@ -64,6 +90,26 @@ class SWException {
                     it[ExceptionTable.stackTrace] = stacktrace
                 }.value
             }
+
+        /**
+         * Hashes the stack frames and exception classes without exception messages, so variable data like
+         * player names or coordinates doesn't split one error into several groups. Without a stacktrace the
+         * message with digits removed is used.
+         */
+        private fun fingerprint(message: String, stacktrace: String): String {
+            val signature = if (stacktrace.isBlank()) {
+                message.replace(Regex("\\d+"), "#")
+            } else {
+                stacktrace.lineSequence()
+                    .map { it.trim().removePrefix("Caused by: ").removePrefix("Suppressed: ") }
+                    .filter { it.isNotEmpty() && !it.startsWith("...") }
+                    .joinToString("\n") { if (it.startsWith("at ")) it else it.substringBefore(':') }
+            }
+
+            return MessageDigest.getInstance("SHA-1")
+                .digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        }
 
         fun generateMessage(message: String): String {
             val msgBuilder = StringBuilder(message)

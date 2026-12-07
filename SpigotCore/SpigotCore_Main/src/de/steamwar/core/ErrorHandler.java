@@ -57,6 +57,7 @@ public class ErrorHandler extends Handler {
     @SuppressWarnings("deprecation")
     public void publish(LogRecord logRecord) {
         if (logRecord.getLevel().intValue() < Level.WARNING.intValue()) return;
+        if (logRecord.getThrown() == null && logRecord.getLevel().intValue() < Level.SEVERE.intValue()) return;
 
         if (watchdogThreadId == logRecord.getThreadID()) return;
 
@@ -88,7 +89,7 @@ public class ErrorHandler extends Handler {
         }
 
         try {
-            SWException.log(message, stacktrace);
+            SWException.logError(message, stacktrace);
         } catch (Exception e) {
             Core.getInstance().getLogger().log(Level.INFO, "Could not log error in database", e);
         }

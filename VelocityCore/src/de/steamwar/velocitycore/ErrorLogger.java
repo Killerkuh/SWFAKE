@@ -59,6 +59,7 @@ public class ErrorLogger extends AbstractAppender {
     @Override
     public void append(LogEvent event) {
         if (event.getLevel().intLevel() > Level.WARN.intLevel()) return;
+        if (event.getThrown() == null && event.getLevel().intLevel() > Level.ERROR.intLevel()) return;
         if (System.currentTimeMillis() < pausedUntil) return;
 
         String message = event.getMessage().getFormattedMessage();
@@ -78,7 +79,7 @@ public class ErrorLogger extends AbstractAppender {
         }
 
         try {
-            SWException.log(message, stacktrace);
+            SWException.logError(message, stacktrace);
         } catch (Exception e) {
             // INFO is not appended to the database, so this cannot loop back here
             pausedUntil = System.currentTimeMillis() + 30_000;
