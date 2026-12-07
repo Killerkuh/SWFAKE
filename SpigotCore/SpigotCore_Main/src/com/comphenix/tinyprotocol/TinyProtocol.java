@@ -153,8 +153,8 @@ public class TinyProtocol {
                 // The player has no connection at login yet, only channels seen at login start can be injected here
                 Channel channel = channelLookup.get(e.getPlayer().getName());
 
-                // Don't inject players that have been explicitly uninjected
-                if (channel != null && !uninjectedChannels.contains(channel)) {
+                // Don't inject players that have been explicitly uninjected, or by the closed channel of an earlier connection
+                if (channel != null && channel.isOpen() && !uninjectedChannels.contains(channel)) {
                     injectPlayer(e.getPlayer());
                 }
             }
@@ -342,8 +342,8 @@ public class TinyProtocol {
     public Channel getChannel(Player player) {
         Channel channel = channelLookup.get(player.getName());
 
-        // Lookup channel again
-        if (channel == null) {
+        // Lookup channel again, the cached one might belong to an earlier connection of the player
+        if (channel == null || !channel.isOpen()) {
             System.out.println(((CraftPlayer) player).getHandle());
             System.out.println(((CraftPlayer) player).getHandle().connection);
             Channel playerChannel = ((CraftPlayer) player).getHandle().connection.connection.channel;
