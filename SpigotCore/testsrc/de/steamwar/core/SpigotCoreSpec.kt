@@ -19,9 +19,31 @@
 
 package de.steamwar.core
 
-import de.chaoscaot.assayer.PaperSpec
-import de.chaoscaot.assayer.shouldBe
-import de.chaoscaot.assayer.shouldContain
+import com.comphenix.tinyprotocol.TinyProtocol
+import de.chaoscaot.assayer.*
+import de.steamwar.entity.*
+import de.steamwar.sql.SteamwarUser
+import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.*
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.phys.Vec3
+import org.bukkit.entity.Player
+import java.util.UUID
+import java.util.function.BiFunction
+
+/** The packets the player received, with the bundles unpacked */
+private suspend fun Player.allPackets(): List<Packet<*>> = receivedPackets().flatMap { packet ->
+    if (packet is ClientboundBundlePacket) packet.subPackets().toList() else listOf(packet)
+}
+
+private suspend inline fun <reified T : Packet<*>> Player.received(): List<T> = allPackets().filterIsInstance<T>()
+
+/** Lets a packet arrive like one the client sent, through the netty pipeline and TinyProtocol */
+private fun Player.sendFromClient(packet: Packet<*>) {
+    val channel = TinyProtocol.instance.getChannel(this)
+    channel.eventLoop().execute { channel.pipeline().fireChannelRead(packet) }
+}
 
 class SpigotCoreSpec : PaperSpec({
     test("SpigotCore and KotlinCore enable") {
@@ -41,5 +63,116 @@ class SpigotCoreSpec : PaperSpec({
     test("a player joins") {
         val player = player()
         player.isOnline shouldBe true
+    }
+
+    test("a joining player becomes a SteamwarUser") {
+        val player = player("NewPlayer")
+        val user = SteamwarUser.get(player.uniqueId).shouldNotBeNull()
+        user.userName shouldBe "NewPlayer"
+    }
+
+    describe("REntityServer") {
+        test("spawns a fake player once for its viewers") {
+            val player = player()
+            val server = REntityServer()
+            onCleanup { server.close() }
+            server.addPlayer(player)
+
+            val npc = RPlayer(server, UUID.randomUUID(), "Npc", player.location.add(2.0, 0.0, 0.0))
+
+            eventually {
+                player.received<ClientboundPlayerInfoUpdatePacket>().flatMap { it.entries() }.map { it.profile()?.name() } shouldContain "Npc"
+                val spawn = player.received<ClientboundAddEntityPacket>().single { it.id == npc.entityId }
+                spawn.type shouldBe EntityTypes.PLAYER
+                spawn.x shouldBe npc.x
+            }
+        }
+
+        test("moves entities with relative moves and teleports them over long distances") {
+            val player = player()
+            val server = REntityServer()
+            onCleanup { server.close() }
+            server.addPlayer(player)
+            val start = player.location.add(2.0, 0.0, 0.0)
+            val entity = RArmorStand(server, start, RArmorStand.Size.NORMAL)
+            eventually { player.received<ClientboundAddEntityPacket>().any { it.id == entity.entityId } shouldBe true }
+
+            player.clearReceived()
+            entity.move(start.clone().add(1.0, 0.5, -2.0))
+            val move = eventually { player.received<ClientboundMoveEntityPacket.Pos>().single() }
+            move.positionDelta.decode(VecDeltaCodec()).endPosition() shouldBe Vec3(1.0, 0.5, -2.0)
+
+            player.clearReceived()
+            // More than the 8 blocks a relative move can carry, but still in the view of the player
+            entity.move(start.clone().add(9.0, 0.0, 0.0))
+            val teleport = eventually { player.received<ClientboundEntityPositionSyncPacket>().single { it.id == entity.entityId } }
+            teleport.position.endPosition() shouldBe Vec3(start.x + 9.0, start.y, start.z)
+        }
+
+        test("sends the text of text displays") {
+            val player = player()
+            val server = REntityServer()
+            onCleanup { server.close() }
+            server.addPlayer(player)
+            val display = RTextDisplay(server, player.location.add(0.0, 2.0, 0.0))
+
+            display.setText("Hallo SteamWar")
+
+            eventually {
+                val texts = player.received<ClientboundSetEntityDataPacket>().filter { it.id == display.entityId }
+                    .flatMap { it.packedItems }.map { it.value.toString() }
+                texts.any { it.contains("Hallo SteamWar") } shouldBe true
+            }
+        }
+
+        test("removes hidden entities from the client") {
+            val player = player()
+            val server = REntityServer()
+            onCleanup { server.close() }
+            server.addPlayer(player)
+            val entity = RArmorStand(server, player.location.add(2.0, 0.0, 0.0), RArmorStand.Size.SMALL)
+            eventually { player.received<ClientboundAddEntityPacket>().any { it.id == entity.entityId } shouldBe true }
+
+            entity.hide(true)
+
+            eventually { player.received<ClientboundRemoveEntitiesPacket>().any { entity.entityId in it.entityIds } shouldBe true }
+        }
+
+        test("calls the callback of interactions the player clicks") {
+            val player = player()
+            val server = REntityServer()
+            onCleanup { server.close() }
+            server.addPlayer(player)
+            val interaction = RInteraction(server, player.location.add(1.0, 0.0, 0.0))
+            val actions = mutableListOf<REntityAction>()
+            interaction.setCallback { clicker: Player, action: REntityAction ->
+                clicker shouldBe player
+                actions += action
+            }
+            eventually { player.received<ClientboundAddEntityPacket>().any { it.id == interaction.entityId } shouldBe true }
+
+            player.sendFromClient(ServerboundInteractPacket(interaction.entityId, InteractionHand.MAIN_HAND, Vec3.ZERO, false))
+            awaitCondition(message = "the interaction was not reported") { actions.size == 1 }
+            awaitTicks(2)
+            player.sendFromClient(ServerboundAttackPacket(interaction.entityId))
+            awaitCondition(message = "the attack was not reported") { actions.size == 2 }
+
+            actions shouldBe listOf(REntityAction.INTERACT, REntityAction.ATTACK)
+        }
+    }
+
+    test("TinyProtocol filters the packets sent to players") {
+        val player = player()
+        val filter = BiFunction<Player, ClientboundSystemChatPacket, Any?> { _, packet ->
+            if (packet.content.string.contains("geheim")) null else packet
+        }
+        TinyProtocol.instance.addFilter(ClientboundSystemChatPacket::class.java, filter)
+        onCleanup { TinyProtocol.instance.removeFilter(ClientboundSystemChatPacket::class.java, filter) }
+
+        player.sendMessage("geheim")
+        player.sendMessage("öffentlich")
+
+        eventually { player.messages() shouldContainMessage "öffentlich" }
+        player.messages() shouldNotContainMessage "geheim"
     }
 })

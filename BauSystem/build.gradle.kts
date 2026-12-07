@@ -19,6 +19,8 @@
 
 plugins {
     `java-library`
+    // The specs use the server classes
+    steamwar.paper
     alias(libs.plugins.shadow)
     deploy
     steamwar.assayer
