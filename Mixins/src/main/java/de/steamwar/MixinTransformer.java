@@ -25,6 +25,9 @@ import java.lang.instrument.ClassFileTransformer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.ProtectionDomain;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -43,20 +46,29 @@ public class MixinTransformer implements ClassFileTransformer {
     private static final String SERVER_CLASS = "org/bukkit/Bukkit";
     private static final Path EXPORT = System.getProperty(EXPORT_PROPERTY) == null ? null : Path.of(System.getProperty(EXPORT_PROPERTY));
 
-    /** Null if there are none */
-    private final MixinApplier mixins;
+    /** Null if there are none. Without the mixins whose required classes are missing once they are checked. */
+    private volatile MixinApplier mixins;
+    /** Classes required by mixins (see {@link de.steamwar.mixin.Mixin#requires()}) that are in a plugin jar */
+    private final Set<String> pluginClasses;
+    private volatile boolean requirementsChecked = false;
     /** Null if there are none */
     private final ServerTypes serverTypes;
 
-    public MixinTransformer(MixinApplier mixins, ServerTypes serverTypes) {
+    public MixinTransformer(MixinApplier mixins, ServerTypes serverTypes, Set<String> pluginClasses) {
         this.mixins = mixins;
         this.serverTypes = serverTypes;
+        this.pluginClasses = pluginClasses;
     }
 
     @Override
     public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined, ProtectionDomain protectionDomain, byte[] classfileBuffer) {
         if (className == null) return null;
         boolean target = mixins != null && mixins.targets().contains(className);
+        // Once for all classes, before the first target is changed, so every target sees the same mixins
+        if (target && !requirementsChecked && loader != null) {
+            dropMissingRequirements(loader);
+            target = mixins != null && mixins.targets().contains(className);
+        }
         if (!target && !(serverTypes != null && SERVER_CLASS.equals(className))) return null;
 
         try {
@@ -74,6 +86,21 @@ public class MixinTransformer implements ClassFileTransformer {
             Runtime.getRuntime().halt(1);
             return null;
         }
+    }
+
+    /** Removes the mixins whose required classes are neither in a plugin jar nor visible to the server class loader */
+    private synchronized void dropMissingRequirements(ClassLoader loader) {
+        if (requirementsChecked) return;
+        requirementsChecked = true;
+        Set<String> missing = new TreeSet<>();
+        mixins.requirements().forEach((mixin, required) -> {
+            List<String> absent = required.stream().filter(name -> !pluginClasses.contains(name) && loader.getResource(name + ".class") == null).toList();
+            if (!absent.isEmpty()) {
+                missing.add(mixin);
+                LOG.info("[Mixin] Not applying " + mixin.replace('/', '.') + ", missing " + String.join(", ", absent).replace('/', '.'));
+            }
+        });
+        if (!missing.isEmpty()) mixins = mixins.without(missing);
     }
 
     private static byte[] export(String className, byte[] bytes) {

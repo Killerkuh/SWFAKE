@@ -54,4 +54,13 @@ public @interface Mixin {
 
     /** Target classes as binary names (e.g. "net.minecraft.Foo$Bar"), for targets that are not accessible */
     String[] target() default {};
+
+    /**
+     * Binary names of classes (e.g. "com.fastasyncworldedit.core.Fawe") that have to exist on the server, otherwise
+     * the agent does not apply this mixin. Plugin code using what the mixin adds has to check the same classes first.
+     * <p>
+     * The build always applies the mixin, so plugin code compiles against it, and does not fail if its target is
+     * missing from the library jars.
+     */
+    String[] requires() default {};
 }

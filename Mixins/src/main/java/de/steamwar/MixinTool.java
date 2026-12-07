@@ -182,6 +182,11 @@ public final class MixinTool {
 
         Set<String> missing = new TreeSet<>(applier.targets());
         missing.removeAll(applied);
+        // Mixins with requirements may target classes that are not in the library jars
+        missing.removeIf(target -> {
+            List<ClassNode> targetMixins = mixins.stream().filter(mixin -> MixinApplier.targetsOf(mixin).contains(target)).toList();
+            return !targetMixins.isEmpty() && targetMixins.stream().noneMatch(mixin -> MixinApplier.requiredClassesOf(mixin).isEmpty());
+        });
         if (!missing.isEmpty()) {
             throw new MixinException("Mixin targets not found in the library jars: " + String.join(", ", missing));
         }

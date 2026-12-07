@@ -88,6 +88,8 @@ public final class MixinApplier {
     final boolean markChanges;
     final Fingerprints fingerprintCheck;
     final List<String> fingerprintProblems = new ArrayList<>();
+    /** mixin -> level, for {@link #without(Set)} */
+    private final Map<String, Integer> levels;
 
     /** No markers, no fingerprint checks */
     public MixinApplier(Collection<ClassNode> mixinNodes) {
@@ -110,6 +112,7 @@ public final class MixinApplier {
     public MixinApplier(Collection<ClassNode> mixinNodes, boolean markChanges, Fingerprints fingerprintCheck, Map<String, Integer> levels) {
         this.markChanges = markChanges;
         this.fingerprintCheck = fingerprintCheck;
+        this.levels = levels;
         for (ClassNode node : mixinNodes) {
             List<String> targets = targetsOf(node);
             if (targets == null) throw new MixinException(node.name.replace('/', '.') + " is not annotated with @Mixin");
@@ -146,6 +149,31 @@ public final class MixinApplier {
         }
         if (targets.isEmpty()) throw new MixinException(node.name.replace('/', '.') + ": @Mixin needs a target class");
         return List.copyOf(targets);
+    }
+
+    /**
+     * @return internal names of the classes the mixin requires (see {@link Mixin#requires()})
+     */
+    public static List<String> requiredClassesOf(ClassNode node) {
+        AnnotationNode mixin = annotation(node.invisibleAnnotations, node.visibleAnnotations, Mixin.class);
+        if (mixin == null || !(value(mixin, "requires") instanceof List<?> names)) return List.of();
+        return names.stream().map(name -> ((String) name).replace('.', '/')).toList();
+    }
+
+    /** mixin -> internal names of the classes it requires, only mixins with requirements */
+    public Map<String, List<String>> requirements() {
+        Map<String, List<String>> requirements = new TreeMap<>();
+        for (ClassNode node : mixins.values()) {
+            List<String> required = requiredClassesOf(node);
+            if (!required.isEmpty()) requirements.put(node.name, required);
+        }
+        return requirements;
+    }
+
+    /** An applier with the same settings, but without the given mixins */
+    public MixinApplier without(Set<String> left) {
+        List<ClassNode> remaining = mixins.values().stream().filter(mixin -> !left.contains(mixin.name)).toList();
+        return new MixinApplier(remaining, markChanges, fingerprintCheck, levels);
     }
 
     /** Internal names of all classes that have mixins, or that have to change for other reasons */
