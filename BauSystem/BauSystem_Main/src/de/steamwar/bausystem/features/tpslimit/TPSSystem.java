@@ -53,11 +53,15 @@ public class TPSSystem implements Listener {
     @Linked
     private final TickManager tickManager = TickManager.impl;
 
+    @LinkedInstance
+    public RegionTickFreeze regionTickFreeze;
+
     public TPSSystem() {
         if (TickManager.impl.canFreeze()) {
             new TPSFreezeCommand();
             new TickFreezeCommand();
             new TickStepCommand();
+            new TickRegionCommand();
         }
         new TPSLimitCommand();
         new TickLimitCommand();
@@ -222,6 +226,36 @@ public class TPSSystem implements Listener {
     }
 
     @AbstractSWCommand.PartOf(TickBaseCommand.class)
+    private class TickRegionCommand extends SWCommand {
+
+        public TickRegionCommand() {
+            super("");
+        }
+
+        @Register(value = {"region", "freeze"}, description = "TICK_REGION_FREEZE_HELP")
+        public void freeze(@Validator Player player) {
+            Region region = Region.getRegion(player.getLocation());
+            if (region.getType().isGlobal()) {
+                BauSystem.MESSAGE.send("REGION_REGION_NO_REGION", player);
+                return;
+            }
+
+            if (regionTickFreeze.toggle(region)) {
+                BauSystem.MESSAGE.send("TICK_REGION_FROZEN", player);
+            } else {
+                BauSystem.MESSAGE.send("TICK_REGION_UNFROZEN", player);
+            }
+        }
+
+        @Register(value = {"region", "step"}, description = "TICK_REGION_STEPPING_HELP")
+        public void step(@Validator Player player, @Min(intValue = 1) @OptionalValue("1") int steps) {
+            if (!regionTickFreeze.step(Region.getRegion(player.getLocation()), steps)) {
+                BauSystem.MESSAGE.send("TICK_REGION_NOT_FROZEN", player);
+            }
+        }
+    }
+
+    @AbstractSWCommand.PartOf(TickBaseCommand.class)
     private class TickWarpingCommand extends SWCommand {
 
         public TickWarpingCommand() {
@@ -306,6 +340,9 @@ public class TPSSystem implements Listener {
         @LinkedInstance
         public TPSSystem tpsSystem;
 
+        @LinkedInstance
+        public RegionTickFreeze regionTickFreeze;
+
         @Override
         public ScoreboardGroup getGroup() {
             return ScoreboardGroup.FOOTER;
@@ -319,7 +356,7 @@ public class TPSSystem implements Listener {
         @Override
         public String get(Region region, Player p) {
             boolean isWarping = TickManager.impl.isSprinting();
-            boolean isFrozen = TickManager.impl.isFrozen();
+            boolean isFrozen = TickManager.impl.isFrozen() || regionTickFreeze.isFrozen(region);
 
             if (tpsSystem != null && isWarping) {
                 long time = System.currentTimeMillis() % 1000;
