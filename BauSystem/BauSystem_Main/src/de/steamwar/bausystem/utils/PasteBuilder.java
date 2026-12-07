@@ -26,12 +26,15 @@ import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockType;
 import com.sk89q.worldedit.world.block.BlockTypes;
+import de.steamwar.bausystem.features.tpslimit.TickBackRecorder;
 import de.steamwar.bausystem.region.Point;
+import de.steamwar.bausystem.region.Region;
 import de.steamwar.bausystem.region.flags.ColorMode;
 import de.steamwar.sql.SchematicData;
 import de.steamwar.sql.SchematicNode;
 import lombok.Getter;
 import lombok.NonNull;
+import org.bukkit.Bukkit;
 
 import java.io.File;
 import java.io.IOException;
@@ -185,6 +188,8 @@ public class PasteBuilder {
         if (pastPoint == null) {
             throw new IllegalStateException("pastePoint is null");
         }
+        // Rewinding over the paste would mix recorded blocks into the pasted ones
+        TickBackRecorder.clear(Region.getRegion(pastPoint.toLocation(Bukkit.getWorlds().get(0))));
         return FlatteningWrapper.impl.paste(this);
     }
 

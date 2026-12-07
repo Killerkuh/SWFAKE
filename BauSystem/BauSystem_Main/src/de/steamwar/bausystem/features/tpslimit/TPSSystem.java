@@ -53,11 +53,15 @@ public class TPSSystem implements Listener {
     @Linked
     private final TickManager tickManager = TickManager.impl;
 
+    @LinkedInstance
+    public TickBackRecorder tickBackRecorder;
+
     public TPSSystem() {
         if (TickManager.impl.canFreeze()) {
             new TPSFreezeCommand();
             new TickFreezeCommand();
             new TickStepCommand();
+            new TickBackCommand();
         }
         new TPSLimitCommand();
         new TickLimitCommand();
@@ -218,6 +222,32 @@ public class TPSSystem implements Listener {
             TickManager.impl.stepTicks(steps);
             sendTickRateChange();
             bossbar();
+        }
+    }
+
+    @AbstractSWCommand.PartOf(TickBaseCommand.class)
+    private class TickBackCommand extends SWCommand {
+
+        public TickBackCommand() {
+            super("");
+        }
+
+        @Register(value = "back", description = "TICK_BACK_HELP")
+        public void back(@Validator Player player, @Min(intValue = 1) @OptionalValue("1") int ticks) {
+            Region region = Region.getRegion(player.getLocation());
+            if (region.getType().isGlobal()) {
+                BauSystem.MESSAGE.send("TICK_BACK_NO_REGION", player);
+                return;
+            }
+
+            TickManager.impl.setFreeze(true);
+            int rewound = tickBackRecorder.rewind(region, ticks);
+            if (rewound == 0) {
+                BauSystem.MESSAGE.send("TICK_BACK_NOTHING", player);
+                return;
+            }
+            sendTickRateChange();
+            BauSystem.MESSAGE.send("TICK_BACK_DONE", player, rewound);
         }
     }
 
