@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.mixin;
+package de.steamwar.core.mixin;
 
 import com.fastasyncworldedit.core.registry.state.PropertyKey;
 import com.sk89q.worldedit.extent.transform.BlockTransformExtent;

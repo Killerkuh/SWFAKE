@@ -36,6 +36,8 @@ dependencies {
     compileOnly(libs.fastutil)
     compileOnly(libs.authlib)
     compileOnly(libs.datafixer)
+    // SpigotCore mixes FAWE, its mixed jars need the library
+    compileOnly(libs.fawe)
 }
 
 mixins {
