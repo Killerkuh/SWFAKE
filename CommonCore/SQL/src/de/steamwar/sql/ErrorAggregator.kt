@@ -38,13 +38,14 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Aggregates the [ErrorInboxTable] of all servers into [ErrorGroupTable] and [ErrorEventTable]. Runs on the proxy only.
+ * Aggregates the [ErrorInboxTable] of all servers, including the rows [LegacyExceptionImport] takes over from the
+ * legacy servers, into [ErrorGroupTable] and [ErrorEventTable]. Runs on the proxy only.
  */
 object ErrorAggregator {
     private const val BATCH_SIZE = 1000
     private const val SAMPLES_PER_BATCH = 5
     private const val EVENTS_PER_GROUP = 50L
-    private val eventRetention = Duration.ofDays(30)
+    internal val eventRetention = Duration.ofDays(30)
     private val retentionInterval = Duration.ofHours(1)
 
     private val processing = AtomicBoolean()
@@ -58,6 +59,7 @@ object ErrorAggregator {
         if (!processing.compareAndSet(false, true)) return
 
         try {
+            LegacyExceptionImport.process()
             useDb {
                 val entries = ErrorInboxTable.selectAll()
                     .orderBy(ErrorInboxTable.id)

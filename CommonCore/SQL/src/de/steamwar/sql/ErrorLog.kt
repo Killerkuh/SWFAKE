@@ -26,7 +26,6 @@ import org.jetbrains.exposed.v1.javatime.timestamp
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import java.io.PrintWriter
 import java.io.StringWriter
-import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -133,13 +132,11 @@ object ErrorLog {
     private const val QUEUE_SIZE = 1000
     private const val FLUSH_INTERVAL_MS = 5000L
     private const val SAMPLES_PER_FLUSH = 5
-    private const val SIGNIFICANT_FRAMES = 5
 
     private val queue = ArrayBlockingQueue<ErrorReport>(QUEUE_SIZE)
     private val dropped = AtomicInteger()
     private val stopSignal = Object()
     private val logger = Logger.getLogger("ErrorLog")
-    private val digits = Regex("\\d+")
 
     @Volatile
     private var writer: Thread? = null
@@ -232,7 +229,7 @@ object ErrorLog {
      * skipped reports. The proxy aggregates the inbox into [ErrorGroupTable] and [ErrorEventTable].
      */
     private fun write(reports: List<ErrorReport>) {
-        val samples = reports.groupBy { Fingerprint(it) }.flatMap { (fingerprint, occurrences) ->
+        val samples = reports.groupBy { ErrorFingerprint.of(it.message, it.throwable) }.flatMap { (fingerprint, occurrences) ->
             val sampled = occurrences.take(SAMPLES_PER_FLUSH)
             sampled.mapIndexed { index, report ->
                 val count = if (index == sampled.lastIndex) occurrences.size - index else 1
@@ -271,7 +268,7 @@ object ErrorLog {
         return writer.toString()
     }
 
-    private fun toJson(value: Any?): String =
+    internal fun toJson(value: Any?): String =
         when (value) {
             null -> "null"
             is Number, is Boolean -> value.toString()
@@ -292,53 +289,4 @@ object ErrorLog {
                 }
             }
         }
-
-    /**
-     * Groups errors by the root cause class and its first steamwar frames, without line numbers, numbers in
-     * names or exception messages, so variable data doesn't split one problem into several groups. Errors
-     * without throwable are grouped by their message with numbers removed.
-     */
-    private class Fingerprint(report: ErrorReport) {
-        val hash: String
-        val exceptionClass: String?
-        val title: String
-        val module: String?
-
-        init {
-            val throwable = report.throwable
-            val signature: String
-            if (throwable == null) {
-                val message = report.message.replace(digits, "#")
-                signature = "message:$message"
-                exceptionClass = null
-                title = message.ifBlank { "Empty message" }.take(255)
-                module = null
-            } else {
-                var root: Throwable = throwable
-                while (root.cause != null && root.cause !== root) {
-                    root = root.cause!!
-                }
-
-                val frames = root.stackTrace.toList()
-                val steamwarFrames = frames.filter { it.className.startsWith("de.steamwar.") }
-                val significant = steamwarFrames.ifEmpty { frames }.take(SIGNIFICANT_FRAMES)
-                signature = root.javaClass.name + significant.joinToString("") {
-                    "\n${it.className}.${it.methodName}".replace(digits, "#")
-                }
-
-                exceptionClass = root.javaClass.name.take(255)
-                val location = significant.firstOrNull()
-                title = (if (location == null) root.javaClass.simpleName else "${root.javaClass.simpleName} in ${location.className.substringAfterLast('.')}.${location.methodName}").take(255)
-                module = steamwarFrames.firstOrNull()?.className?.split('.')?.getOrNull(2)?.take(64)
-            }
-
-            hash = MessageDigest.getInstance("SHA-1")
-                .digest(signature.toByteArray())
-                .joinToString("") { "%02x".format(it) }
-        }
-
-        override fun equals(other: Any?) = other is Fingerprint && other.hash == hash
-
-        override fun hashCode() = hash.hashCode()
-    }
 }
