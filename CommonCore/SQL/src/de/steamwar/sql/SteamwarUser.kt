@@ -321,6 +321,13 @@ class SteamwarUser(id: EntityID<Int>) : IntEntity(id) {
         byDiscordId[discordId] = this
     }
 
+    fun clearDiscordId() {
+        discordId?.let { byDiscordId.remove(it) }
+        useDb {
+            this@SteamwarUser.discordId = null
+        }
+    }
+
     fun verifyPassword(password: String): Boolean {
         if (!hasPassword()) return false
 

@@ -55,7 +55,7 @@ public class DiscordRanks {
             }
         }, e -> {
             if (e instanceof ErrorResponseException err && err.getErrorCode() == 10007) {
-                user.setDiscordId(null);
+                user.clearDiscordId();
             }
         });
     }
