@@ -353,11 +353,11 @@ public class TeamCommand extends SWCommand {
     }
 
     private Component getMemberList(Chatter sender, Collection<SteamwarUser> users) {
-        Component hover = sender.parse("TEAM_INFO_MEMBER_HOVER");
+        Component hover = sender.parse("CHAT_HOVER_WHOIS");
         return Component.join(JoinConfiguration.separator(Chatter.SERIALIZER.deserialize("§8, ")), users.stream()
                 .map(user -> Chatter.SERIALIZER.deserialize(getUserColor(user) + user.getUserName())
                         .hoverEvent(HoverEvent.showText(hover))
-                        .clickEvent(ClickEvent.runCommand("/whois " + user.getUserName())))
+                        .clickEvent(ClickEvent.suggestCommand("/whois " + user.getUserName())))
                 .toList());
     }
 
