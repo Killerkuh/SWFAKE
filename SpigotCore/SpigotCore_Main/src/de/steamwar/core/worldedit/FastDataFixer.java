@@ -74,8 +74,9 @@ public class FastDataFixer implements Enable {
                 if (converters == null) return false; // FAWE has not loaded its adapter. try again on the next call
                 Field field = getField(converters);
                 DataFixer original = (DataFixer) field.get(converters);
-                if (original == null)
+                if (original == null) {
                     throw new IllegalStateException("DataFixer of " + converters.getClass().getName() + " not initialized");
+                }
                 if (!(original instanceof Wrapper)) {
                     field.set(converters, new Wrapper(original));
                 }
@@ -93,13 +94,15 @@ public class FastDataFixer implements Enable {
             Field field = null;
             for (Field candidate : converters.getClass().getDeclaredFields()) {
                 if (!Modifier.isStatic(candidate.getModifiers()) && !Modifier.isFinal(candidate.getModifiers()) && candidate.getType() == DataFixer.class) {
-                    if (field != null)
+                    if (field != null) {
                         throw new IllegalStateException("Multiple DataFixer fields in " + converters.getClass().getName());
+                    }
                     field = candidate;
                 }
             }
-            if (field == null)
+            if (field == null) {
                 throw new IllegalStateException("No DataFixer field in " + converters.getClass().getName());
+            }
 
             field.setAccessible(true);
             return field;
@@ -129,6 +132,4 @@ public class FastDataFixer implements Enable {
             return delegate.getSchema(key);
         }
     }
-
 }
-
