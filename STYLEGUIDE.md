@@ -127,6 +127,10 @@ Prefer the Paper API over spigot-api
 
 Avoid touching common core if the change can reasonably be done outside it.
 
+### Velocity Core Persistent
+
+Avoid touching Velocity core persistent if possible. Any change requires a full restart.
+
 ### Whitelist not Blacklist
 
 If Whitelists are possible they are generally better than Blacklists
