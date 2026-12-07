@@ -166,6 +166,8 @@ public class Subserver {
         try {
             if (!process.waitFor(1, TimeUnit.MINUTES)) {
                 forceStop();
+            } else if (thread.isAlive()) {
+                thread.join();
             }
         } catch (InterruptedException e) {
             logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
