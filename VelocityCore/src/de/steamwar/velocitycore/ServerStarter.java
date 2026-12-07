@@ -204,8 +204,11 @@ public class ServerStarter {
     private void tempWorld(String template) {
         worldDir = TEMP_WORLD_PATH;
         worldSetup = () -> {
+            String target = new File(worldDir, worldName).getPath();
             mkdirWorldDir(node, worldDir);
-            copyWorld(node, template, new File(worldDir, worldName).getPath());
+            // A leftover world would make cp nest the template inside it
+            SubserverSystem.deleteFolder(node, target);
+            copyWorld(node, template, target);
         };
         worldCleanup = () -> SubserverSystem.deleteFolder(node, new File(worldDir, worldName).getPath());
     }
@@ -364,11 +367,13 @@ public class ServerStarter {
     }
 
     public static void mkdirWorldDir(Node node, String targetDir) {
-        node.execute("mkdir", "p", targetDir);
+        node.execute("mkdir", "-p", targetDir);
     }
 
     public static void copyWorld(Node node, String template, String target) {
-        node.execute("cp", "-r", template, target);
+        if (node.execute("cp", "-r", template, target) != 0) {
+            throw new SecurityException("Could not copy world " + template + " to " + target);
+        }
     }
 
     private interface ServerConstructor {
