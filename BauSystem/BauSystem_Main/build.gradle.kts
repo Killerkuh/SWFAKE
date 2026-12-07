@@ -52,5 +52,5 @@ dependencies {
 }
 
 mixins {
-    fromCatalog(libs.nms)
+    fromCatalog(libs.nms, libs.fawe)
 }
