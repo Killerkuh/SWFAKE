@@ -29,8 +29,10 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.util.Mth;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.*;
+import net.minecraft.network.protocol.configuration.ClientboundCodeOfConductPacket;
 import net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket;
 import net.minecraft.network.protocol.configuration.ClientboundRegistryDataPacket;
+import net.minecraft.network.protocol.configuration.ClientboundResetChatPacket;
 import net.minecraft.network.protocol.configuration.ClientboundSelectKnownPacks;
 import net.minecraft.network.protocol.configuration.ClientboundUpdateEnabledFeaturesPacket;
 import net.minecraft.network.protocol.cookie.ClientboundCookieRequestPacket;
@@ -99,11 +101,16 @@ public class TechHider {
                 ClientboundSystemChatPacket.class, // 6.1.18/19 Dialogs are often handled via System Chat or Custom
                 // Payloads
                 ClientboundServerDataPacket.class, // 6.1.20 Code of Conduct is usually in Server Data
+                ClientboundCodeOfConductPacket.class, // Code of Conduct (configuration)
+                ClientboundResetChatPacket.class, // Reset Chat (configuration)
 
                 // --- 7.1.x Play Protocol ---
 
                 // --- Safe packets; Not involved with a critical subdomain ---
                 ClientboundBundleDelimiterPacket.class, // 7.1.1 Bundle Delimiter
+                ClientboundGameRuleValuesPacket.class, // Game Rule Values
+                ClientboundLowDiskSpaceWarningPacket.class, // Low Disk Space Warning
+                ClientboundPostEffectsPacket.class, // Post Effects: camera shaders
                 ClientboundBossEventPacket.class, // 7.1.10 Boss Bar
                 ClientboundChangeDifficultyPacket.class, // 7.1.11 Change Difficulty
                 ClientboundClearTitlesPacket.class, // 7.1.15 Clear Titles
@@ -116,7 +123,7 @@ public class TechHider {
                 ClientboundDisconnectPacket.class, // 7.1.33 Disconnect (play)
                 ClientboundDisguisedChatPacket.class, // 7.1.34 Disguised Chat Message
                 ClientboundGameEventPacket.class, // 7.1.39 Game Event (like ElderGuardian effect, rain, thunder, etc.)
-                ClientboundHorseScreenOpenPacket.class, // 7.1.41 Open Horse Screen: entity id based container.
+                ClientboundMountScreenOpenPacket.class, // 7.1.41 Open Mount Screen: entity id based container.
                 ClientboundInitializeBorderPacket.class, // 7.1.43 Initialize World Border
                 ClientboundKeepAlivePacket.class, // 7.1.44 Clientbound Keep Alive (play)
                 ClientboundLoginPacket.class, // 7.1.49 Login (play)
@@ -213,6 +220,8 @@ public class TechHider {
         processors.put(ClientboundAddEntityPacket.class, (access, packet) -> this.processAddEntityPacket(access, (ClientboundAddEntityPacket) packet));
         // 7.1.3 Entity Animation: entity id based signal, keep blocked until entity visibility is modeled.
         processors.put(ClientboundAnimatePacket.class, this.buildEntityPacketProcessor(ClientboundAnimatePacket::getId));
+        // Swing Animation: entity id based signal.
+        processors.put(ClientboundSwingAnimationPacket.class, this.buildEntityPacketProcessor(ClientboundSwingAnimationPacket::entityId));
         // 7.1.35 Entity Event: entity id based signal.
         processors.put(ClientboundEntityEventPacket.class, this.<ClientboundEntityEventPacket>buildEntityPacketProcessor(packet -> packet.entityId));
         // 7.1.36 Teleport Entity: entity id and absolute position.
@@ -220,7 +229,7 @@ public class TechHider {
         // 7.1.42 Hurt Animation: entity id based signal.
         processors.put(ClientboundHurtAnimationPacket.class, this.buildEntityPacketProcessor(ClientboundHurtAnimationPacket::id));
         // 7.1.100 Set Entity Velocity: entity id and movement.
-        processors.put(ClientboundSetEntityMotionPacket.class, this.buildEntityPacketProcessor(ClientboundSetEntityMotionPacket::getId));
+        processors.put(ClientboundSetEntityMotionPacket.class, this.buildEntityPacketProcessor(ClientboundSetEntityMotionPacket::id));
         // 7.1.101 Set Equipment: entity equipment can reveal wargear.
         processors.put(ClientboundSetEquipmentPacket.class, this.buildEntityPacketProcessor(ClientboundSetEquipmentPacket::getEntity));
         // 7.1.106 Set Passengers: entity relationship signal.
@@ -298,7 +307,9 @@ public class TechHider {
         // 7.1.46 World Event: block position/event id can leak activity.
         processors.put(ClientboundLevelEventPacket.class, buildPositionBasedPacketProcessor(ClientboundLevelEventPacket::getPos));
         // 7.1.59 Open Sign Editor: block position.
-        processors.put(ClientboundOpenSignEditorPacket.class, buildPositionBasedPacketProcessor(ClientboundOpenSignEditorPacket::getPos));
+        // Add Transient Block: block state at a position.
+        processors.put(ClientboundAddTransientBlockPacket.class, buildPositionBasedPacketProcessor(ClientboundAddTransientBlockPacket::getPos));
+        processors.put(ClientboundOpenSignEditorPacket.class, buildPositionBasedPacketProcessor(ClientboundOpenSignEditorPacket::pos));
         // 7.1.37 Explosion: position, affected blocks, and knockback can reveal TNT/tech.
         processors.put(ClientboundExplodePacket.class, (access, rawPacket) -> {
             ClientboundExplodePacket packet = (ClientboundExplodePacket) rawPacket;
@@ -522,9 +533,9 @@ public class TechHider {
     }
 
     private Packet<?> processLevelParticlesPacket(ForPlayer access, ClientboundLevelParticlesPacket packet) {
-        int blockX = Mth.floor(packet.getX());
-        int blockY = Mth.floor(packet.getY());
-        int blockZ = Mth.floor(packet.getZ());
+        int blockX = Mth.floor(packet.x());
+        int blockY = Mth.floor(packet.y());
+        int blockZ = Mth.floor(packet.z());
 
         if (access.canAccessPosition(blockX, blockY, blockZ)) {
             return packet;
@@ -534,7 +545,7 @@ public class TechHider {
     }
 
     private ClientboundLevelChunkWithLightPacket processChunkWithLight(ForPlayer access, ClientboundLevelChunkWithLightPacket packet) {
-        if (access.canAccessAllDataWithinChunk(packet.getX(), packet.getZ())) {
+        if (access.canAccessAllDataWithinChunk(packet.x(), packet.z())) {
             return packet;
         } else {
             return chunkHider.processLevelChunkWithLightPacket(access, packet);
