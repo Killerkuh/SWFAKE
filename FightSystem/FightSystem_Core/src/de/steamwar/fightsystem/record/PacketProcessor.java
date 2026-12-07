@@ -465,7 +465,7 @@ public class PacketProcessor implements Listener {
         if (!Config.ArenaRegion.in2dRegion(x, z)) return; //Outside of the arena
 
         execSync(() -> {
-            int blockState1 = TechHiderWrapper.ENABLED && hiddenBlockIds.contains(blockState) ? obfuscateWith : blockState;
+            int blockState1 = TechHiderWrapper.ENABLED && !Config.test() && hiddenBlockIds.contains(blockState) ? obfuscateWith : blockState;
             BlockState blockData = Block.stateById(blockState1);
             ServerLevel level = ((CraftWorld) Config.world).getHandle();
             BlockPos pos = new BlockPos(x, y, z);

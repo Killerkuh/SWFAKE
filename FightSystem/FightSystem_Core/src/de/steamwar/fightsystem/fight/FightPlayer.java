@@ -19,6 +19,7 @@
 
 package de.steamwar.fightsystem.fight;
 
+import de.steamwar.fightsystem.ArenaMode;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.ai.AI;
 import de.steamwar.fightsystem.countdown.Countdown;
@@ -125,5 +126,12 @@ public class FightPlayer {
     public boolean canEntern() {
         if (enternCountdown == null) return false;
         return enternCountdown.getTimeLeft() == 0;
+    }
+
+    /**
+     * Test arena members test against the opposing schematic and therefore always see it.
+     */
+    public boolean canSeeOpponent() {
+        return Config.mode == ArenaMode.TEST || canEntern();
     }
 }

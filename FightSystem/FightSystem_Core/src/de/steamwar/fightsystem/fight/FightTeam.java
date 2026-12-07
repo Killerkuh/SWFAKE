@@ -302,7 +302,7 @@ public class FightTeam {
             fightPlayer.startEnternCountdown(Wincondition.getTimeOverCountdown());
         }
 
-        fightPlayer.ifPlayer(player -> FightSystem.getTechHider().reloadChunks(player, Config.ArenaRegion, fightPlayer.canEntern() ? Region.EMPTY : Fight.getOpposite(this).getExtendRegion()));
+        fightPlayer.ifPlayer(player -> FightSystem.getTechHider().reloadChunks(player, Config.ArenaRegion, fightPlayer.canSeeOpponent() ? Region.EMPTY : Fight.getOpposite(this).getExtendRegion()));
 
         if (isLeaderless()) {
             setLeader(fightPlayer, silent);
@@ -332,7 +332,7 @@ public class FightTeam {
 
             if (player.isOnline()) {
                 FightSystem.getHullHider().updatePlayer(player);
-                FightSystem.getTechHider().reloadChunks(player, Config.ArenaRegion, Fight.getOpposite(this).getExtendRegion());
+                FightSystem.getTechHider().reloadChunks(player, Config.ArenaRegion, fightPlayer.canSeeOpponent() ? Region.EMPTY : Fight.getOpposite(this).getExtendRegion());
 
                 if (ArenaMode.VariableTeams.contains(Config.mode)) {
                     HotbarKit.SPECTATOR_KIT.loadToPlayer(player);

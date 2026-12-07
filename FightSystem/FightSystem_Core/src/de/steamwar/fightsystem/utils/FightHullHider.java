@@ -116,7 +116,7 @@ public class FightHullHider {
         FightTeam team = Fight.getPlayerTeam(player);
         FightPlayer fp = Fight.getFightPlayer(player);
         hullHider.forEach((hullTeam, hull) -> {
-            if (Config.isReferee(player) || hullTeam == team || (fp != null && fp.canEntern())) {
+            if (Config.isReferee(player) || hullTeam == team || (fp != null && fp.canSeeOpponent())) {
                 hullHider.addViewer(player, hullTeam);
             } else {
                 hullHider.removeViewer(player, hullTeam);

@@ -20,6 +20,7 @@
 package de.steamwar.fightsystem.utils;
 
 import de.steamwar.core.CraftbukkitWrapper;
+import de.steamwar.fightsystem.ArenaMode;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.events.BoardingEvent;
 import de.steamwar.fightsystem.events.TeamLeaveEvent;
@@ -49,7 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class TechHiderWrapper extends StateDependent implements Listener {
 
-    public static final boolean ENABLED = !Config.OnlyPublicSchematics && !Config.test() && Config.GameModeConfig.Techhider.Active;
+    public static final boolean ENABLED = !Config.OnlyPublicSchematics && Config.mode != ArenaMode.CHECK && Config.GameModeConfig.Techhider.Active;
 
     private static final Region[] NO_REGIONS = new Region[0];
 
@@ -198,7 +199,7 @@ public class TechHiderWrapper extends StateDependent implements Listener {
             return Fight.teams().stream().map(FightTeam::getExtendRegion).toArray(Region[]::new);
         }
 
-        if (fightPlayer.canEntern()) return NO_REGIONS;
+        if (fightPlayer.canSeeOpponent()) return NO_REGIONS;
 
         return new Region[]{Fight.getOpposite(fightPlayer.getTeam()).getExtendRegion()};
     }
