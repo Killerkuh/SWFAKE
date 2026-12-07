@@ -37,6 +37,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.jetbrains.exposed.v1.dao.exceptions.EntityNotFoundException;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -577,7 +578,18 @@ public class TeamCommand extends SWCommand {
                 if ((s.equalsIgnoreCase(SW) || s.equalsIgnoreCase(STEAM_WAR))) {
                     return null;
                 }
-                return Team.get(s);
+                Team team = null;
+                try {
+                    if (s.startsWith("#")) {
+                        team = Team.byId(Integer.parseInt(s.substring(1)));
+                    }
+                } catch (Exception ignore) {
+
+                }
+                if (team == null) {
+                    team = Team.get(s);
+                }
+                return team;
             }
 
             @Override
