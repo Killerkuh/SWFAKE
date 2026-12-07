@@ -109,6 +109,11 @@ val assayerServers = gradle.sharedServices.registerIfAbsent("assayerServers", As
 tasks.named<Test>("test") {
     dependsOn(mixinAgent)
     usesService(assayerServers)
+    // The failures of the specs carry the last lines of the server log, the CI only shows the console
+    testLogging {
+        events(org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 // Every project downloads Paper to the same file in the Gradle user home. Gradle rejects tasks that use the output of
