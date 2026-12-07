@@ -28,6 +28,9 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.sqlite.JDBC
 import java.io.File
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Proxy
+import java.sql.Connection
 import java.util.Properties
 import java.util.UUID
 
@@ -75,10 +78,12 @@ object TestDatabase {
 
         file.delete()
         val url = "jdbc:sqlite:${file.absolutePath}"
-        val db = Database.connect({ JDBC().connect(url, Properties()) })
+        val db = Database.connect({ mysqlCompatible(JDBC().connect(url, Properties())) })
         mysqlDefaults()
         transaction(db) {
             SchemaUtils.create(*tables)
+            // The MySQL schema still has this column, the Exposed table no longer declares it
+            exec("ALTER TABLE SchematicNode ADD COLUMN NodeRank INTEGER NOT NULL DEFAULT 0")
             // Users are created in the public team
             TeamTable.insert {
                 it[id] = 0
@@ -96,6 +101,23 @@ object TestDatabase {
         }
         KotlinDatabase.db = db
     }
+
+    /** MySQL syntax in the raw SQL of CommonCore and its SQLite replacement */
+    private val mysqlSyntax = listOf("<=>" to " IS ", "NOW()" to "CURRENT_TIMESTAMP")
+
+    /** Rewrites the MySQL syntax of the statements the connection prepares */
+    private fun mysqlCompatible(connection: Connection): Connection =
+        Proxy.newProxyInstance(TestDatabase::class.java.classLoader, arrayOf(Connection::class.java)) { _, method, args ->
+            val sql = args?.firstOrNull()
+            if (sql is String && method.name in setOf("prepareStatement", "prepareCall", "nativeSQL")) {
+                args[0] = mysqlSyntax.fold(sql) { rewritten, (mysql, sqlite) -> rewritten.replace(mysql, sqlite) }
+            }
+            try {
+                method.invoke(connection, *(args ?: emptyArray()))
+            } catch (e: InvocationTargetException) {
+                throw e.targetException
+            }
+        } as Connection
 
     /** Defaults of the MySQL schema the Exposed tables don't declare, the code relies on them when inserting */
     private fun mysqlDefaults() {
