@@ -28,8 +28,8 @@ import de.steamwar.towerrun.state.GameStates;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 
+import java.nio.file.Files;
 import java.util.EnumSet;
-import java.util.Objects;
 
 @Linked
 public class EndCountdown extends Countdown {
@@ -37,7 +37,9 @@ public class EndCountdown extends Countdown {
     @LinkedInstance
     private LobbyCountdown lobbyCountdown;
 
-    private static final boolean RESETS = Objects.requireNonNull(Bukkit.getServer().getLevelDirectory().toFile().list((dir, name) -> name.equals("backup"))).length > 0;
+    // Paper moves the legacy <world>/backup folder to dimensions/minecraft/<world>/backup when it first loads the backup
+    private static final boolean RESETS = Files.isDirectory(Bukkit.getServer().getLevelDirectory().resolve("backup"))
+            || Files.isDirectory(Bukkit.getServer().getLevelDirectory().resolve("dimensions/minecraft/" + Bukkit.getWorlds().get(0).getName() + "/backup"));
 
     public EndCountdown() {
         super(EnumSet.of(GameStates.END));
