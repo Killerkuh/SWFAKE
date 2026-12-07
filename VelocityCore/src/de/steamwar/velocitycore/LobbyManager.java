@@ -117,11 +117,11 @@ public class LobbyManager {
 
     private static String freeServerName() {
         String base = VelocityCore.get().getConfig().getLobbyserver();
-        for (String name : List.of(base, base + "2")) {
+        for (String name : List.of(base + "A", base + "B")) {
             if (VelocityCore.getProxy().getServer(name).isEmpty()) return name;
         }
 
-        VelocityCore.getLogger().log(Level.SEVERE, "Could not start lobby, {0} and {0}2 are already registered", base);
+        VelocityCore.getLogger().log(Level.SEVERE, "Could not start lobby, {0}A and {0}B are already registered", base);
         return null;
     }
 
