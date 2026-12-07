@@ -106,7 +106,9 @@ val upstreamInputs = files(Callable {
         listOf(upstream.the<SourceSetContainer>()["mixin"].output.classesDirs, upstream.tasks.named("mixinJars").map { upstream.layout.buildDirectory.dir("mixin-index").get() })
     }
 })
-val libraryInputs = files(Callable { libraryJars() })
+// paperweight creates the Paper server jar in this task, the file dependency doesn't carry it
+val paperweightSetup = tasks.matching { it.name == "paperweightUserdevSetup" }
+val libraryInputs = files(Callable { libraryJars() }).builtBy(paperweightSetup)
 
 fun upstreamArguments() = upstreamProjects().flatMap { upstream ->
     listOf("--upstream", upstream.mixinClasses().get().asFile.absolutePath, upstream.mixinIndexFile().get().asFile.absolutePath)
@@ -149,7 +151,7 @@ val upstreamMixed = files(Callable {
 // the server class loader and cannot see them, only the upstream server types.
 mixin.compileClasspath = upstreamMixed + upstreamServerTypes + mixin.compileClasspath + files(configurations.named("compileClasspath").map { classpath ->
     classpath.incoming.artifactView { componentFilter { it is ModuleComponentIdentifier } }.files
-}) + files(Callable { paperServerJar() })
+}) + files(Callable { paperServerJar() }).builtBy(paperweightSetup)
 
 tasks.named<JavaCompile>(mixin.compileJavaTaskName) {
     options.encoding = "UTF-8"

@@ -22,16 +22,16 @@ package de.steamwar.core.mixin;
 import de.steamwar.mixin.Accessible;
 import de.steamwar.mixin.Mixin;
 import de.steamwar.mixin.Shadow;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * ResourceKey creates locations directly.
  */
-@Mixin(ResourceLocation.class)
-public abstract class ResourceLocationMixin {
+@Mixin(Identifier.class)
+public abstract class IdentifierMixin {
     @Shadow
     @Accessible
-    private ResourceLocationMixin(String namespace, String path) {
+    private IdentifierMixin(String namespace, String path) {
         super();
     }
 }

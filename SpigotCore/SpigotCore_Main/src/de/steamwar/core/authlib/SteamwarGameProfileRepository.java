@@ -19,9 +19,9 @@
 
 package de.steamwar.core.authlib;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.authlib.ProfileLookupCallback;
+import com.mojang.authlib.services.response.NameAndId;
 import de.steamwar.sql.SteamwarUser;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
@@ -51,7 +51,7 @@ public class SteamwarGameProfileRepository implements GameProfileRepository {
                 continue;
             }
 
-            profileLookupCallback.onProfileLookupSucceeded(new GameProfile(user.getUUID(), user.getUserName()));
+            profileLookupCallback.onProfileLookupSucceeded(user.getUserName(), user.getUUID());
         }
         if (!unknownNames.isEmpty()) {
             fallback.findProfilesByNames(unknownNames.toArray(new String[0]), profileLookupCallback);
@@ -59,11 +59,11 @@ public class SteamwarGameProfileRepository implements GameProfileRepository {
     }
 
     @Override
-    public Optional<GameProfile> findProfileByName(String s) {
+    public Optional<NameAndId> findProfileByName(String s) {
         return fallback.findProfileByName(s);
     }
 
     public void inject() {
-        MinecraftServer.getServer().services = new Services(current.sessionService(), current.servicesKeySet(), this, current.profileCache(), current.paperConfigurations());
+        MinecraftServer.getServer().services = new Services(current.sessionService(), current.servicesKeySet(), this, current.nameToIdCache(), current.profileResolver(), current.paper());
     }
 }

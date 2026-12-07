@@ -30,7 +30,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.EntityType;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -104,10 +106,10 @@ public abstract class RDisplay extends REntity {
         sendPacket(updatePacketSink, this::getTransformData);
     }
 
-    private static final EntityDataAccessor<Vector3f> translationWatcher = new EntityDataAccessor<>(11, EntityDataSerializers.VECTOR3);
-    private static final EntityDataAccessor<Quaternionf> leftRotationWatcher = new EntityDataAccessor<>(13, EntityDataSerializers.QUATERNION);
-    private static final EntityDataAccessor<Vector3f> scaleWatcher = new EntityDataAccessor<>(12, EntityDataSerializers.VECTOR3);
-    private static final EntityDataAccessor<Quaternionf> rightRotationWatcher = new EntityDataAccessor<>(14, EntityDataSerializers.QUATERNION);
+    private static final EntityDataAccessor<Vector3fc> translationWatcher = new EntityDataAccessor<>(11, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Quaternionfc> leftRotationWatcher = new EntityDataAccessor<>(13, EntityDataSerializers.QUATERNION);
+    private static final EntityDataAccessor<Vector3fc> scaleWatcher = new EntityDataAccessor<>(12, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Quaternionfc> rightRotationWatcher = new EntityDataAccessor<>(14, EntityDataSerializers.QUATERNION);
 
     private void getTransformData(boolean ignoreDefault, EntityDataPacketBuilder dataSink) {
         if (ignoreDefault || !transform.equals(DEFAULT_TRANSFORM)) {

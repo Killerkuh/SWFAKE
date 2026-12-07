@@ -34,12 +34,12 @@ public class ProtocolWrapper {
 
     public Object playerInfoPacketConstructor(PlayerInfoAction action, GameProfile profile, GameMode mode) {
         if (action == PlayerInfoAction.REMOVE) {
-            return new ClientboundPlayerInfoRemovePacket(Collections.singletonList(profile.getId()));
+            return new ClientboundPlayerInfoRemovePacket(Collections.singletonList(profile.id()));
         }
 
         return new ClientboundPlayerInfoUpdatePacket(action == PlayerInfoAction.ADD ?
                 EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE) : EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE),
-                Collections.singletonList(new ClientboundPlayerInfoUpdatePacket.Entry(profile.getId(), profile, false, 0, GameType.byId(mode.getValue()), null, false, 0, null)));
+                Collections.singletonList(new ClientboundPlayerInfoUpdatePacket.Entry(profile.id(), profile, false, 0, GameType.byId(mode.getValue()), null, false, 0, null)));
     }
 
     public enum PlayerInfoAction {

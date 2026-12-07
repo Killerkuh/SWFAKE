@@ -19,8 +19,10 @@
 
 package de.steamwar.entity;
 
+import com.google.common.collect.ImmutableMultimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
+import com.mojang.authlib.properties.PropertyMap;
 import de.steamwar.core.ProtocolWrapper;
 import de.steamwar.network.CoreNetworkHandler;
 import de.steamwar.network.NetworkSender;
@@ -43,7 +45,7 @@ import java.util.function.Consumer;
 
 public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
 
-    private static final EntityDataAccessor<Byte> skinPartsDataWatcher = new EntityDataAccessor<>(17, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> skinPartsDataWatcher = new EntityDataAccessor<>(16, EntityDataSerializers.BYTE);
 
     @Getter
     private final UUID actualUUID;
@@ -67,9 +69,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
             return new Property("textures", null, null);
         });
         if (skinData.value() != null) {
-            GameProfile gameProfile = new GameProfile(uuid, name);
-            gameProfile.getProperties().put("textures", skinData);
-            return gameProfile;
+            return new GameProfile(uuid, name, new PropertyMap(ImmutableMultimap.of("textures", skinData)));
         } else {
             return new GameProfile(uuid, name);
         }
@@ -81,7 +81,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
     @Override
     void list(Consumer<Object> packetSink) {
         saved = getGameProfile();
-        if (saved.getProperties().isEmpty() && !awaitingSkin) {
+        if (saved.properties().isEmpty() && !awaitingSkin) {
             // The skin is requested asynchronously, so it is usually not available yet when the entity is created.
             // Without a refresh, players that already see this entity would keep the default skin.
             awaitingSkin = true;
@@ -120,7 +120,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
                 z,
                 yaw,
                 pitch,
-                net.minecraft.world.entity.EntityType.PLAYER,
+                net.minecraft.world.entity.EntityTypes.PLAYER,
                 0,
                 Vec3.ZERO,
                 headYaw
