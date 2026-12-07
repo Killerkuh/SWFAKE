@@ -65,7 +65,6 @@ public class WorldEditWrapper {
     }
 
     public Clipboard getClipboard(NodeData data) throws IOException {
-        FastDataFixer.install();
         ResetableInputStream is = new ResetableInputStream(data.schemData(false));
         for (ClipboardFormat clipboardFormat : ClipboardFormats.getAll()) {
             FilterInputStream fis = new FilterInputStream(is) {
@@ -101,7 +100,6 @@ public class WorldEditWrapper {
     };
 
     public Clipboard getClipboard(InputStream inputStream) throws IOException {
-        FastDataFixer.install();
         ResetableInputStream is = new ResetableInputStream(inputStream);
         for (Function<InputStream, ClipboardReader> reader : READERS) {
             FilterInputStream fis = new FilterInputStream(is) {

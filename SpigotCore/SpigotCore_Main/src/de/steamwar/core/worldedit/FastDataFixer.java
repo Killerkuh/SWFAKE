@@ -29,87 +29,102 @@ import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.extension.platform.Capability;
 import com.sk89q.worldedit.extension.platform.NoCapablePlatformException;
 import de.steamwar.core.Core;
+import de.steamwar.linkage.Linked;
+import de.steamwar.linkage.PluginCheck;
+import de.steamwar.linkage.api.Enable;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.datafix.fixes.References;
+import org.bukkit.Bukkit;
 import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.logging.Level;
 
-/**
- * Replaces the vanilla DataFixer in FAWE with the Paper one
- */
-public class FastDataFixer implements DataFixer {
+@Linked
+@PluginCheck("FastAsyncWorldEdit")
+public class FastDataFixer implements Enable {
 
-    // Below this version FAWE runs its own pre-1.13 converters first, leave that path untouched
-    private static final int LEGACY_VERSION = 1343; // 1.12.2 Last version pre "flattening"
-
-    private static boolean installed = false;
+    @Override
+    public void enable() {
+        if(!Wrapper.install()){
+            Bukkit.getScheduler().runTask(Core.getInstance(), () -> {
+                if(!Wrapper.install())
+                    Core.getInstance().getLogger().warning("FAWE fast data fixer not installed after second try. Falling back to Vanilla.");
+            });
+        }
+    }
 
     /**
-     * Safe to call repeatedly. Does nothing but log a warning if the FAWE internals are not as expected.
+     * Replaces the vanilla DataFixer in FAWE with the Paper one
      */
-    public static synchronized void install() {
-        if (installed) return;
+    public static final class Wrapper implements DataFixer {
 
-        try {
-            // Fail here instead of during a schematic load if this server has no Paper converter
-            Class.forName(MCDataConverter.class.getName());
-            Class.forName(MCTypeRegistry.class.getName());
+        // Below this version FAWE runs its own pre-1.13 converters first, leave that path untouched
+        private static final int LEGACY_VERSION = 1343; // 1.12.2 Last version pre "flattening"
 
-            Object converters = WorldEdit.getInstance().getPlatformManager().queryCapability(Capability.WORLD_EDITING).getDataFixer();
-            if (converters == null) return; // FAWE has not loaded its adapter. try again on the next call
-            Field field = getField(converters);
-            DataFixer original = (DataFixer) field.get(converters);
-            if (original == null) throw new IllegalStateException("DataFixer of " + converters.getClass().getName() + " not initialized");
-            if (!(original instanceof FastDataFixer)) {
-                field.set(converters, new FastDataFixer(original));
+        public static boolean install() {
+            try {
+                // Fail here instead of during a schematic load if this server has no Paper converter
+                Class.forName(MCDataConverter.class.getName());
+                Class.forName(MCTypeRegistry.class.getName());
+
+                Object converters = WorldEdit.getInstance().getPlatformManager().queryCapability(Capability.WORLD_EDITING).getDataFixer();
+                if (converters == null) return false; // FAWE has not loaded its adapter. try again on the next call
+                Field field = getField(converters);
+                DataFixer original = (DataFixer) field.get(converters);
+                if (original == null) throw new IllegalStateException("DataFixer of " + converters.getClass().getName() + " not initialized");
+                if (!(original instanceof Wrapper)) {
+                    field.set(converters, new Wrapper(original));
+                }
+                return true;
+            } catch (NoCapablePlatformException e) {
+                // FAWE has not registered its platform. try again on the next call
+                return false;
+            } catch (Exception | LinkageError e) {
+                Core.getInstance().getLogger().log(Level.WARNING, "Could not install fast schematic data fixer, old schematics will load slowly", e);
+                return true;
             }
-            installed = true;
-        } catch (NoCapablePlatformException e) {
-            // FAWE has not registered its platform. try again on the next call
-        } catch (Exception | LinkageError e) {
-            installed = true; // Avoid retry and spamming the logs
-            Core.getInstance().getLogger().log(Level.WARNING, "Could not install fast schematic data fixer, old schematics will load slowly", e);
+        }
+
+        private static @NonNull Field getField(Object converters) {
+            Field field = null;
+            for (Field candidate : converters.getClass().getDeclaredFields()) {
+                if (!Modifier.isStatic(candidate.getModifiers()) && !Modifier.isFinal(candidate.getModifiers()) && candidate.getType() == DataFixer.class) {
+                    if (field != null) throw new IllegalStateException("Multiple DataFixer fields in " + converters.getClass().getName());
+                    field = candidate;
+                }
+            }
+            if (field == null) throw new IllegalStateException("No DataFixer field in " + converters.getClass().getName());
+
+            field.setAccessible(true);
+            return field;
+        }
+
+        private final DataFixer delegate;
+
+        Wrapper(DataFixer delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> Dynamic<T> update(DSL.TypeReference type, Dynamic<T> input, int version, int newVersion) {
+            if (version >= LEGACY_VERSION && version < newVersion && input.getValue() instanceof CompoundTag tag) {
+                if (References.BLOCK_ENTITY.typeName().equals(type.typeName())) {
+                    return new Dynamic<>(input.getOps(), (T) MCDataConverter.convertTag(MCTypeRegistry.TILE_ENTITY, tag, version, newVersion));
+                } else if (References.ENTITY.typeName().equals(type.typeName())) {
+                    return new Dynamic<>(input.getOps(), (T) MCDataConverter.convertTag(MCTypeRegistry.ENTITY, tag, version, newVersion));
+                }
+            }
+            return delegate.update(type, input, version, newVersion);
+        }
+
+        @Override
+        public Schema getSchema(int key) {
+            return delegate.getSchema(key);
         }
     }
 
-    private static @NonNull Field getField(Object converters) {
-        Field field = null;
-        for (Field candidate : converters.getClass().getDeclaredFields()) {
-            if (!Modifier.isStatic(candidate.getModifiers()) && !Modifier.isFinal(candidate.getModifiers()) && candidate.getType() == DataFixer.class) {
-                if (field != null) throw new IllegalStateException("Multiple DataFixer fields in " + converters.getClass().getName());
-                field = candidate;
-            }
-        }
-        if (field == null) throw new IllegalStateException("No DataFixer field in " + converters.getClass().getName());
-
-        field.setAccessible(true);
-        return field;
-    }
-
-    private final DataFixer delegate;
-
-    FastDataFixer(DataFixer delegate) {
-        this.delegate = delegate;
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public <T> Dynamic<T> update(DSL.TypeReference type, Dynamic<T> input, int version, int newVersion) {
-        if (version >= LEGACY_VERSION && version < newVersion && input.getValue() instanceof CompoundTag tag) {
-            if (References.BLOCK_ENTITY.typeName().equals(type.typeName())) {
-                return new Dynamic<>(input.getOps(), (T) MCDataConverter.convertTag(MCTypeRegistry.TILE_ENTITY, tag, version, newVersion));
-            } else if (References.ENTITY.typeName().equals(type.typeName())) {
-                return new Dynamic<>(input.getOps(), (T) MCDataConverter.convertTag(MCTypeRegistry.ENTITY, tag, version, newVersion));
-            }
-        }
-        return delegate.update(type, input, version, newVersion);
-    }
-
-    @Override
-    public Schema getSchema(int key) {
-        return delegate.getSchema(key);
-    }
 }
+

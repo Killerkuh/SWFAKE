@@ -25,7 +25,6 @@ import de.steamwar.command.SWTypeMapperCreator;
 import de.steamwar.command.TabCompletionCache;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.core.authlib.SteamwarGameProfileRepository;
-import de.steamwar.core.worldedit.FastDataFixer;
 import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.linkage.SpigotLinker;
@@ -119,11 +118,6 @@ public class Core extends JavaPlugin {
         SteamwarGameProfileRepository.impl.inject();
 
         TinyProtocol.init();
-        if (Bukkit.getPluginManager().getPlugin("WorldEdit") != null) {
-            FastDataFixer.install();
-            // Retry in case FAWE was not ready yet
-            Bukkit.getScheduler().runTask(this, FastDataFixer::install);
-        }
         CheckpointUtils.signalHandler();
 
         try {
