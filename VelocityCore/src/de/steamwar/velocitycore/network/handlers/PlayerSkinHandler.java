@@ -43,7 +43,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -112,14 +111,9 @@ public class PlayerSkinHandler extends PacketHandler {
 
         synchronized (skins) {
             skins.put(player.getUniqueId(), new SkinData(property.getValue(), property.getSignature()));
-
-            Set<UUID> uuidSet = skins.keySet();
-            VelocityCore.getProxy().getAllServers().forEach(server -> {
-                for (UUID uuid : uuidSet) {
-                    NetworkSender.send(server, new PlayerSkinResponsePacket(uuid, property.getValue(), property.getSignature()));
-                }
-            });
         }
+
+        VelocityCore.getProxy().getAllServers().forEach(server -> NetworkSender.send(server, new PlayerSkinResponsePacket(player.getUniqueId(), property.getValue(), property.getSignature())));
     }
 
     public record SkinData(String skin, String signature) {
