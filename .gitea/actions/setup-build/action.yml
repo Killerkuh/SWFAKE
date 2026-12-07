@@ -5,6 +5,9 @@ inputs:
   maven-credentials:
     description: Contents of steamwar.properties
     required: true
+  cache-strict-match:
+    description: Only restore the Gradle cache of the same job, never the one of another workflow
+    default: 'false'
 
 runs:
   using: composite
@@ -24,6 +27,9 @@ runs:
       with:
         # Builds only touch the affected projects, a cleanup would drop the dependencies of all others from the cache
         cache-cleanup: never
+        # Every branch and pull request saves its cache, so the next build reuses the plugin tests that did not change
+        cache-read-only: false
+        gradle-home-cache-strict-match: ${{ inputs.cache-strict-match }}
     - name: Setup Maven Repository
       shell: bash
       env:

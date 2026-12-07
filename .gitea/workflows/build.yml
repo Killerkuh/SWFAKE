@@ -19,6 +19,8 @@ jobs:
         uses: ./.gitea/actions/setup-build
         with:
           maven-credentials: ${{ secrets.SW_MAVEN_CREDENTIALS }}
+          # Pull requests save their cache as well, the deployed jars only come from caches of deploys
+          cache-strict-match: 'true'
       - name: Setup SSH
         uses: ./.gitea/actions/setup-ssh
         with:
