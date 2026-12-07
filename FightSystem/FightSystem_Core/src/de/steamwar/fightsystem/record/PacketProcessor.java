@@ -167,8 +167,9 @@ public class PacketProcessor implements Listener {
         if (source.async()) {
             Bukkit.getScheduler().runTaskAsynchronously(FightSystem.getPlugin(), this::process);
             task = Bukkit.getScheduler().runTaskTimer(FightSystem.getPlugin(), this::runSync, 1, 1);
-        } else
+        } else {
             task = Bukkit.getScheduler().runTaskTimer(FightSystem.getPlugin(), this::processUnlessFrozen, 1, 1);
+        }
 
         Bukkit.getPluginManager().registerEvents(this, FightSystem.getPlugin());
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -681,7 +682,6 @@ public class PacketProcessor implements Listener {
 
     private void processUnlessFrozen() {
         if (!Bukkit.getServerTickManager().isRunningNormally()) return;
-
         process();
     }
 
