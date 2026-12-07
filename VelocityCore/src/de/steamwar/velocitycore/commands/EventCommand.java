@@ -128,7 +128,7 @@ public class EventCommand extends SWCommand {
 
         for (Map.Entry<Integer, Integer> entry : Teampointssortet.entrySet()) {
             Component finalmessage = sender.parse("EVENT_TEAM_TABLE",Team.byId(entry.getKey()).getTeamColor(),  Team.byId(entry.getKey()).getTeamKuerzel(), Team.byId(entry.getKey()).getTeamName(), entry.getValue());
-            finalmessage = finalmessage.clickEvent(ClickEvent.runCommand("/team info " + Team.byId(entry.getKey()).getTeamName()));
+            finalmessage = finalmessage.clickEvent(ClickEvent.runCommand("/team info #" + entry.getKey()));
             sender.sendMessage(finalmessage);
         }
     }
@@ -207,11 +207,11 @@ public class EventCommand extends SWCommand {
         Team blue = Team.byId(eventFight.getTeamBlue());
         Team red = Team.byId(eventFight.getTeamRed());
         Component finalfightline = sender.parse("EVENT_CURRENT_FIGHT_1", eventFight.getStartTime().toLocalDateTime().format(format), blue.getTeamColor(), blue.getTeamKuerzel());
-        finalfightline = finalfightline.clickEvent(ClickEvent.runCommand("/team info " + blue.getTeamName()));
+        finalfightline = finalfightline.clickEvent(ClickEvent.runCommand("/team info #" + blue.getTeamId()));
         Component vs = sender.parse("EVENT_CURRENT_FIGHT_VS");
         finalfightline = finalfightline.append(vs);
         Component redteam = sender.parse("EVENT_CURRENT_FIGHT_2", red.getTeamColor(), red.getTeamKuerzel());
-        redteam = redteam.clickEvent(ClickEvent.runCommand("/team info " + red.getTeamName()));
+        redteam = redteam.clickEvent(ClickEvent.runCommand("/team info #" + red.getTeamId()));
         finalfightline = finalfightline.append(redteam);
 
         if (eventFight.hasFinished()) {

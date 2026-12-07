@@ -131,9 +131,10 @@ public class ChatFormat {
      * Shows the team on hover and suggests {@code /team info} for it on click.
      */
     private static Component clickableTeam(Chatter receiver, Team team, Component component) {
+        String arg = team.getTeamKuerzel().contains("§") ? "#" + team.getTeamId() : team.getTeamKuerzel();
         return component
                 .hoverEvent(HoverEvent.showText(receiver.parse(new Message("CHAT_HOVER_TEAM_CLICK", team.getTeamName(), "§" + team.getTeamColor(), team.getTeamKuerzel()))))
-                .clickEvent(ClickEvent.suggestCommand("/team info " + team.getTeamKuerzel()));
+                .clickEvent(ClickEvent.suggestCommand("/team info " + arg));
     }
 
     private static Component teamHover(Chatter receiver, Team team) {

@@ -403,7 +403,7 @@ public class TeamCommand extends SWCommand {
             Team tm = all.get(i);
 
             sender.prefixless("TEAM_LIST_TEAM", new Message("TEAM_LIST_TEAM_HOVER"),
-                    ClickEvent.runCommand("/team info " + tm.getTeamName()), tm.getTeamColor(), tm.getTeamKuerzel(), tm.getTeamName());
+                    ClickEvent.runCommand("/team info #" + tm.getTeamId()), tm.getTeamColor(), tm.getTeamKuerzel(), tm.getTeamName());
         }
 
         Component beforePage = Component
@@ -577,7 +577,19 @@ public class TeamCommand extends SWCommand {
                 if ((s.equalsIgnoreCase(SW) || s.equalsIgnoreCase(STEAM_WAR))) {
                     return null;
                 }
-                return Team.get(s);
+                Team team = null;
+                try {
+                    if (s.startsWith("#")) {
+                        int id = Integer.parseInt(s.substring(1));
+                        if (id != 0) team = Team.byId(id);
+                    }
+                } catch (Exception ignore) {
+
+                }
+                if (team == null) {
+                    team = Team.get(s);
+                }
+                return team;
             }
 
             @Override
