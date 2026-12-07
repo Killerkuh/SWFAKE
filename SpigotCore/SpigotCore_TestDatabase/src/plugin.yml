@@ -1,0 +1,8 @@
+name: SteamWarTestDatabase
+version: "1.0"
+api-version: "1.13"
+load: STARTUP
+main: de.steamwar.test.TestDatabasePlugin
+depend:
+  - KotlinCore
+  - SpigotCore

@@ -19,8 +19,8 @@
 
 /*
  * Plugin tests with Assayer (https://github.com/Chaoscaot/Assayer): the Kotlin specs in testsrc/ run inside a real
- * Paper server. The server gets the plugin of this project, SpigotCore, KotlinCore and FastAsyncWorldEdit, and runs
- * with the mixin agent like the production servers.
+ * Paper server. The server gets the plugin of this project, SpigotCore, KotlinCore, FastAsyncWorldEdit and a SQLite
+ * test database, and runs with the mixin agent like the production servers.
  */
 
 // The specs are Kotlin. Java plugins get no Kotlin standard library in their jar, KotlinCore provides it on the server.
@@ -62,15 +62,17 @@ val worldEdit: Configuration = configurations.create("assayerWorldEdit") {
     isTransitive = false
 }
 
+// Projects are configured alphabetically, the tasks of other projects have to exist before they are referenced
+evaluationDependsOn(":Mixins")
+evaluationDependsOn(":SpigotCore:SpigotCore_TestDatabase")
 val mixinAgent = rootProject.project(":Mixins").tasks.named<AbstractArchiveTask>("shadowJar")
+val testDatabase = rootProject.project(":SpigotCore:SpigotCore_TestDatabase").tasks.named<AbstractArchiveTask>("jar")
 
 dependencies {
     worldEdit("maven.modrinth:fastasyncworldedit:2.16.3")
     for (core in listOf(":SpigotCore", ":KotlinCore")) {
         if (project.path != core) add("assayerPlugin", project(core))
     }
-    // TestDatabase and the other helpers
-    if (project.path != ":SpigotCore") add("testImplementation", testFixtures(project(":SpigotCore")))
 }
 
 configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
@@ -82,10 +84,24 @@ configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
     }
     extraPlugins.from(worldEdit)
     providedByPlugin.from(kotlinCore)
+    // Simulates the MySQL database with SQLite
+    extraPlugins.from(testDatabase)
     jvmArgs.addAll("-Xms1G", "-Xmx2G", "--add-opens", "java.base/jdk.internal.misc=ALL-UNNAMED", "-Dpaper.disablePluginRemapping=true")
     jvmArgs.add(mixinAgent.flatMap { it.archiveFile }.map { "-javaagent:${it.asFile.absolutePath}" })
+    // Configs the plugin needs to enable: testserver/ is copied into the server directory, testworld/ into the world
+    layout.projectDirectory.dir("testserver").let { if (it.asFile.isDirectory) serverFiles.from(it) }
+    layout.projectDirectory.dir("testworld").let { if (it.asFile.isDirectory) worldTemplate.set(it) }
 }
 
 tasks.named<Test>("test") {
     dependsOn(mixinAgent)
+}
+
+// Every project downloads Paper to the same file in the Gradle user home. Gradle rejects tasks that use the output of
+// another project's download without depending on it, so only SpigotCore downloads it.
+if (project.path != ":SpigotCore") {
+    evaluationDependsOn(":SpigotCore")
+    val download = rootProject.project(":SpigotCore").tasks.named<de.chaoscaot.assayer.gradle.DownloadPaper>("assayerDownloadPaper")
+    tasks.named("assayerDownloadPaper") { enabled = false }
+    tasks.named<de.chaoscaot.assayer.gradle.WriteHarnessConfig>("assayerConfig") { paperJar.set(download.flatMap { it.outputFile }) }
 }

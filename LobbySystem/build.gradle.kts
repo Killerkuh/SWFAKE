@@ -21,6 +21,7 @@ plugins {
     steamwar.java
     mixins
     deploy
+    steamwar.assayer
 }
 
 deploy {

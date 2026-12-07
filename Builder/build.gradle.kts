@@ -20,6 +20,7 @@
 plugins {
     steamwar.java
     deploy
+    steamwar.assayer
 }
 
 deploy {

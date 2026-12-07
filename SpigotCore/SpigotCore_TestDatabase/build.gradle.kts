@@ -1,0 +1,32 @@
+/*
+ *   This file is a part of the SteamWar software.
+ *
+ *   Copyright (C) 2026 SteamWar.de-Serverteam
+ *
+ *   This program is free software: you can redistribute it and/or modify
+ *   it under the terms of the GNU Affero General Public License as published by
+ *   the Free Software Foundation, either version 3 of the License, or
+ *   (at your option) any later version.
+ *
+ *   This program is distributed in the hope that it will be useful,
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *   GNU Affero General Public License for more details.
+ *
+ *   You should have received a copy of the GNU Affero General Public License
+ *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+plugins {
+    steamwar.kotlin
+}
+
+// Test-only plugin: simulates the MySQL database with SQLite for the Assayer specs, see steamwar.assayer
+dependencies {
+    compileOnly(libs.paperapi)
+    compileOnly(project(":CommonCore:SQL"))
+    compileOnly(libs.exposedCore)
+    compileOnly(libs.exposedJdbc)
+    // Paper ships sqlite-jdbc
+    compileOnly(libs.sqlite)
+}
