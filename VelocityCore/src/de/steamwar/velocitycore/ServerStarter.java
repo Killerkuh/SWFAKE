@@ -124,6 +124,8 @@ public class ServerStarter {
         arena(mode, map);
         buildWithTemp(owner);
         portrange = BAU_PORTS;
+        // Own world folder per test arena, so the cleanup of a replaced test arena doesn't delete the new world
+        worldName = serverToWorldName(bauServerName(SteamwarUser.get(owner.getUniqueId())) + System.currentTimeMillis());
         arguments.put("fightID", String.valueOf(-1));
         arguments.put("bauOwner", owner.getUniqueId().toString());
         return send(owner);
