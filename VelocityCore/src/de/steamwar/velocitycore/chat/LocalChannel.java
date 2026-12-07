@@ -69,6 +69,14 @@ public class LocalChannel extends ChatChannel {
     }
 
     @Override
+    protected String iconColor() {
+        if (isArena()) {
+            return super.iconColor();
+        }
+        return "§6";
+    }
+
+    @Override
     protected Message icon(Chatter receiver) {
         if (!isArena()) return new Message("CHAT_ICON_LOCAL");
 
