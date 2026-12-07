@@ -1,0 +1,43 @@
+# Formatting rules from STYLEGUIDE.md that an editor can enforce.
+# Rules that need human judgement (naming, translations, linkage, ...) stay in STYLEGUIDE.md.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+max_line_length = off
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.java]
+continuation_indent_size = 8
+# Brackets: an if/for/while body on its own line needs braces, a one-line body may omit them
+ij_java_if_brace_force = if_multiline
+ij_java_for_brace_force = if_multiline
+ij_java_while_brace_force = if_multiline
+ij_java_doWhile_brace_force = always
+# Blank lines: no one-line method bodies
+ij_java_keep_simple_methods_in_one_line = false
+ij_java_keep_simple_classes_in_one_line = false
+# Blank lines: one after the class declaration and between methods
+ij_java_blank_lines_after_class_header = 1
+ij_java_blank_lines_around_method = 1
+ij_java_blank_lines_around_method_in_interface = 1
+# Blank lines: consecutive fields need none, none before a closing brace
+ij_java_blank_lines_around_field = 0
+ij_java_blank_lines_around_field_in_interface = 0
+ij_java_keep_blank_lines_before_right_brace = 0
+
+[*.{kt,kts}]
+continuation_indent_size = 4
+# Blank lines: one after the class declaration, none before a closing brace
+ij_kotlin_blank_lines_after_class_header = 1
+ij_kotlin_keep_blank_lines_before_right_brace = 0
