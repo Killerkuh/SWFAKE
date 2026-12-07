@@ -68,7 +68,7 @@ public class Tablist extends ChannelInboundHandlerAdapter {
     public void update(TablistPart global, int seconds) {
         if (connection == null) return;
 
-        player.sendPlayerListHeaderAndFooter(header(viewer, seconds), viewer.parse(false, "TABLIST_FOOTER", connection.getServerInfo().getName(), ping(), VelocityCore.getProxy().getPlayerCount()));
+        player.sendPlayerListHeaderAndFooter(header(viewer, seconds), viewer.parse(false, "TABLIST_FOOTER", TablistServer.displayName(connection.getServerInfo()), ping(), VelocityCore.getProxy().getPlayerCount()));
 
         List<TablistPart.Item> tablist = new ArrayList<>();
         List<TablistPart.Item> direct = new ArrayList<>();

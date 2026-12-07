@@ -179,7 +179,8 @@ public class LobbyManager {
 
     private static synchronized void finish(Chatter sender, boolean success) {
         restartDeadline = 0;
-        locations.clear();
+        // Players still in the configuration phase of the new lobby have already left the old one, keep their locations until they arrive
+        VelocityCore.schedule(locations::clear).delay(MOVE_TIMEOUT, TimeUnit.MILLISECONDS).schedule();
         if (!success) {
             VelocityCore.getLogger().log(Level.SEVERE, "Lobby restart failed, keeping the old lobby");
         }

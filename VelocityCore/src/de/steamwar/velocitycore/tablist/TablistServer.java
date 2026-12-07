@@ -22,9 +22,11 @@ package de.steamwar.velocitycore.tablist;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.util.GameProfile;
 import de.steamwar.messages.Chatter;
 import de.steamwar.network.packets.common.FightInfoPacket;
+import de.steamwar.persistent.Lobbyserver;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.velocitycore.VelocityCore;
@@ -61,9 +63,20 @@ public class TablistServer implements TablistPart {
         this.players = players;
     }
 
+    /**
+     * @return the name shown to players, managed lobbies (LobbyA, LobbyB) are shown under the configured lobby name
+     */
+    public static String displayName(ServerInfo info) {
+        if (Subserver.getSubserver(info) instanceof Lobbyserver) {
+            return VelocityCore.get().getConfig().getLobbyserver();
+        }
+
+        return info.getName();
+    }
+
     @Override
     public String sortKey() {
-        return server.getServerInfo().getName();
+        return displayName(server.getServerInfo());
     }
 
     @Override
@@ -73,7 +86,7 @@ public class TablistServer implements TablistPart {
 
         if (!onServer) {
             items.add(new Item(null, "", GRAY));
-            items.add(new Item(null, "§7§l" + server.getServerInfo().getName(), LIGHT_GRAY));
+            items.add(new Item(null, "§7§l" + displayName(server.getServerInfo()), LIGHT_GRAY));
         }
 
         teamify(players, player).forEach(items::add);
