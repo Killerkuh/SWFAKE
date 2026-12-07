@@ -30,7 +30,9 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -97,15 +99,13 @@ public class SQLWrapperImpl implements SQLWrapper<Material> {
     private static final String SERVER_VERSION = Bukkit.getServer().getVersion();
 
     @Override
-    public void additionalExceptionMetadata(StringBuilder builder) {
-        builder.append("\nPlayers: ");
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            builder.append(player.getName()).append(" ");
-        }
-        builder.append("\nWorlds: ");
-        for (World world : Bukkit.getWorlds()) {
-            builder.append(world.getName()).append(" ");
-        }
-        builder.append("\nServer: ").append(SERVER_VERSION);
+    public ErrorEnvironment errorEnvironment() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("players", Bukkit.getOnlinePlayers().stream().map(Player::getName).collect(Collectors.toList()));
+        context.put("worlds", Bukkit.getWorlds().stream().map(World::getName).collect(Collectors.toList()));
+        context.put("mspt", Bukkit.getAverageTickTime());
+
+        String server = Core.getServerName().isEmpty() ? new File(System.getProperty("user.dir")).getName() : Core.getServerName();
+        return new ErrorEnvironment(ErrorSource.SPIGOT, server, SERVER_VERSION, Bukkit.getOnlinePlayers().size(), Bukkit.getTPS()[0], context);
     }
 }

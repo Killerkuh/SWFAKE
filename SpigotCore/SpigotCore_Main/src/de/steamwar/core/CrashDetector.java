@@ -19,13 +19,12 @@
 
 package de.steamwar.core;
 
-import de.steamwar.sql.SWException;
+import de.steamwar.sql.ErrorLog;
+import de.steamwar.sql.ErrorReport;
 import de.steamwar.sql.internal.Statement;
 import org.bukkit.Bukkit;
 
-import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 public class CrashDetector {
 
@@ -57,17 +56,19 @@ public class CrashDetector {
     }
 
     private void run() {
-        SWException.init();
+        ErrorLog.init();
         while (run) {
             long curTime = System.nanoTime();
             if (curTime - 4 * TIMEOUT >= lastTick.get()) {
-                SWException.logError("Server did not recover in " + ((curTime - lastTick.get()) / 1000000.0) + "ms, unclean server stop", "");
+                ErrorLog.reportNow(new ErrorReport("SEVERE", "CrashDetector", "Server did not recover in " + ((curTime - lastTick.get()) / 1000000.0) + "ms, unclean server stop", null));
                 hardStop();
             } else if (curTime - TIMEOUT > lastMessage.get()) {
                 if (mainThread.isAlive()) {
-                    SWException.logError("Server hung for " + ((curTime - lastTick.get()) / 1000000.0) + "ms", Arrays.stream(mainThread.getStackTrace()).map(StackTraceElement::toString).collect(Collectors.joining("\n")));
+                    ServerHangException hang = new ServerHangException(curTime - lastTick.get());
+                    hang.setStackTrace(mainThread.getStackTrace());
+                    ErrorLog.report(new ErrorReport("SEVERE", "CrashDetector", hang.getMessage(), hang));
                 } else {
-                    SWException.logError("Server thread already dead, unclean server stop", "Core enabled: " + Core.getInstance().isEnabled());
+                    ErrorLog.reportNow(new ErrorReport("SEVERE", "CrashDetector", "Server thread already dead, unclean server stop, core enabled: " + Core.getInstance().isEnabled(), null));
                     hardStop();
                 }
                 lastMessage.set(curTime);
@@ -77,6 +78,13 @@ public class CrashDetector {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+        }
+    }
+
+    private static class ServerHangException extends RuntimeException {
+
+        private ServerHangException(long hangNanos) {
+            super("Server hung for " + (hangNanos / 1000000.0) + "ms");
         }
     }
 

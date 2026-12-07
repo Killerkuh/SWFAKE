@@ -22,12 +22,13 @@ package de.steamwar.routes
 import de.steamwar.ResponseError
 import de.steamwar.plugins.SWAuthPrincipal
 import de.steamwar.plugins.SWPermissionCheck
+import de.steamwar.sql.AuditLog
 import de.steamwar.sql.NodeData
 import de.steamwar.sql.NodeData.SchematicFormat
 import de.steamwar.sql.NodeDownload
-import de.steamwar.sql.SWException
 import de.steamwar.sql.SchematicNode
 import de.steamwar.sql.SchematicType
+import de.steamwar.sql.WEBSITE_SERVER_NAME
 import dev.dewy.nbt.Nbt
 import dev.dewy.nbt.tags.collection.CompoundTag
 import io.ktor.http.*
@@ -81,7 +82,7 @@ fun Route.configureSchematic() {
             val user = call.principal<SWAuthPrincipal>()?.user
             if (user != null && !node.accessibleByUser(user)) {
                 call.respond(HttpStatusCode.Forbidden)
-                SWException.log("User ${user.userName} tried to download schematic ${node.name} without permission", user.id.toString())
+                AuditLog.createSchematicDownloadDenied(WEBSITE_SERVER_NAME, user, "${node.name} (${node.id.value})")
                 return@get
             }
 
@@ -161,13 +162,7 @@ fun Route.configureSchematic() {
                             .value
 
                         if (fawe.equals("2.12.3-SNAPSHOT")) {
-                            SWException.log(
-                                "Schematic with Bugged Version Uploaded", """
-                            Schematic=$schemName
-                            User=${user.userName}
-                            Id=${user.id}
-                        """.trimIndent()
-                            )
+                            AuditLog.createBuggedSchematicUpload(WEBSITE_SERVER_NAME, user, schemName)
                         }
                     } catch (_: Exception) {
                     }

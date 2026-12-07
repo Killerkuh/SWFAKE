@@ -21,6 +21,8 @@ package de.steamwar.sql
 
 import java.io.File
 
+const val WEBSITE_SERVER_NAME = "WebsiteApi"
+
 class SQLWrapperImpl : SQLWrapper<String> {
     override fun getSchemTypesFolder(): File {
         return File("/configs/GameModes")
@@ -30,7 +32,6 @@ class SQLWrapperImpl : SQLWrapper<String> {
         return GameModeConfig(file, GameModeConfig.ToString, GameModeConfig.ToString, GameModeConfig.ToStaticWarGear, true)
     }
 
-    override fun additionalExceptionMetadata(builder: StringBuilder) {
-        builder.append("\n\nWebsiteApi")
-    }
+    override fun errorEnvironment() =
+        ErrorEnvironment(ErrorSource.WEBSITE, WEBSITE_SERVER_NAME, null, null, null, emptyMap())
 }
