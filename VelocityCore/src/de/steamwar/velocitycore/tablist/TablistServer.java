@@ -27,6 +27,7 @@ import de.steamwar.messages.Chatter;
 import de.steamwar.network.packets.common.FightInfoPacket;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.SteamwarUser;
+import de.steamwar.velocitycore.LobbyManager;
 import de.steamwar.velocitycore.VelocityCore;
 
 import java.util.ArrayList;
@@ -63,7 +64,7 @@ public class TablistServer implements TablistPart {
 
     @Override
     public String sortKey() {
-        return server.getServerInfo().getName();
+        return LobbyManager.displayName(server.getServerInfo());
     }
 
     @Override
@@ -73,7 +74,7 @@ public class TablistServer implements TablistPart {
 
         if (!onServer) {
             items.add(new Item(null, "", GRAY));
-            items.add(new Item(null, "§7§l" + server.getServerInfo().getName(), LIGHT_GRAY));
+            items.add(new Item(null, "§7§l" + LobbyManager.displayName(server.getServerInfo()), LIGHT_GRAY));
         }
 
         teamify(players, player).forEach(items::add);
