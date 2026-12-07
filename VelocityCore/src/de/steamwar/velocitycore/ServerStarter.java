@@ -125,6 +125,7 @@ public class ServerStarter {
         buildWithTemp(owner);
         portrange = BAU_PORTS;
         arguments.put("fightID", String.valueOf(-1));
+        arguments.put("bauOwner", owner.getUniqueId().toString());
         return send(owner);
     }
 
@@ -160,7 +161,7 @@ public class ServerStarter {
         worldName = String.valueOf(SteamwarUser.get(owner).getId());
         checkpoint = true;
 
-        build(owner);
+        build(owner, false);
 
         worldSetup = () -> {
             File world = new File(worldDir, worldName);
@@ -180,6 +181,10 @@ public class ServerStarter {
             Bauserver subserver = Bauserver.get(owner);
             if (subserver != null) {
                 for (Player p : playersToSend) {
+                    if (SubserverSystem.isTestArenaDenied(subserver, p.getUniqueId())) {
+                        Chatter.of(p).system("BAU_TESTARENA_NOT_ALLOWED");
+                        continue;
+                    }
                     SubserverSystem.sendPlayer(subserver, p);
                 }
                 return false;
@@ -210,7 +215,7 @@ public class ServerStarter {
     }
 
     private void buildWithTemp(Player owner) {
-        build(owner.getUniqueId());
+        build(owner.getUniqueId(), true);
 
         // Stop existing build server
         startCondition = () -> {
@@ -223,8 +228,8 @@ public class ServerStarter {
         };
     }
 
-    private void build(UUID owner) {
-        constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Bauserver(serverName, owner, port, builder, shutdownCallback, failureCallback);
+    private void build(UUID owner, boolean testArena) {
+        constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Bauserver(serverName, owner, testArena, port, builder, shutdownCallback, failureCallback);
         serverNameProvider = port -> bauServerName(SteamwarUser.get(owner));
     }
 

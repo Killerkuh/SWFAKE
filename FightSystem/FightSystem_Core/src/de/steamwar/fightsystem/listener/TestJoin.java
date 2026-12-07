@@ -25,6 +25,7 @@ import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependentListener;
 import de.steamwar.linkage.Linked;
+import de.steamwar.sql.BauweltMember;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
 import org.bukkit.entity.Player;
@@ -49,11 +50,25 @@ public class TestJoin implements Listener {
             return;
         }
 
+        if (isBauSpectator(player)) {
+            FightSystem.getMessage().send("TEST_JOIN_DENIED", player);
+            player.kickPlayer("");
+            return;
+        }
+
         player.setOp(true);
 
         if (FightState.getFightState() == FightState.PRE_LEADER_SETUP) {
             FightState.setFightState(FightState.PRE_SCHEM_SETUP);
             FightState.setFightState(FightState.POST_SCHEM_SETUP);
         }
+    }
+
+    private boolean isBauSpectator(Player player) {
+        // Reviewers and moderators join foreign check arenas and replays without being build members
+        if (Config.BauOwner == null || Config.mode == ArenaMode.CHECK || Config.ReplayID != 0 || Config.BauOwner.equals(player.getUniqueId())) return false;
+
+        BauweltMember member = BauweltMember.getBauMember(SteamwarUser.get(Config.BauOwner).getId(), SteamwarUser.get(player.getUniqueId()).getId());
+        return member == null || !member.isBuild();
     }
 }

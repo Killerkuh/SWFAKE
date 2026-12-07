@@ -129,6 +129,9 @@ public class TpCommand extends SWCommand {
                 SubserverSystem.sendDeniedMessage(sender, bauserver.getOwner());
                 sender.system("JOIN_PLAYER_BLOCK");
                 return;
+            } else if (SubserverSystem.isTestArenaDenied(bauserver, sender.user().getUUID())) {
+                sender.system("BAU_TESTARENA_NOT_ALLOWED");
+                return;
             }
         } else if (Subserver.isBuilder(subserver)) {
             if (!sender.user().hasPerm(UserPerm.BUILD)) {
