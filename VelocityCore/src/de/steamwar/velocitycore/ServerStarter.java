@@ -403,6 +403,10 @@ public class ServerStarter {
         if (node.execute("cp", "-r", template, target) != 0) {
             throw new SecurityException("Could not copy world " + template + " to " + target);
         }
+        // cp keeps the permission bits of read-only templates, the server has to write into its world
+        if (node.execute("chmod", "-R", "u+w", target) != 0) {
+            throw new SecurityException("Could not make world " + target + " writable");
+        }
     }
 
     private interface ServerConstructor {
