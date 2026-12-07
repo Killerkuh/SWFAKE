@@ -29,8 +29,13 @@ import de.steamwar.linkage.api.Enable;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenCustomHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -70,6 +75,12 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
 
     /** Tick rate of regions that only run at the server's tick rate because another region runs faster */
     private static final float SERVER_TICK_RATE = -1;
+    private static final EntityDataAccessor<Integer> FUSE_DATA = new EntityDataAccessor<>(8, EntityDataSerializers.INT);
+    /**
+     * Lowest fuse sent to clients for frozen TNT. Clients count down the fuse themselves and remove the TNT at 0, so
+     * a few ticks of margin keep it visible if packets arrive late. Below 5 the TNT flashes the same.
+     */
+    private static final int MIN_CLIENT_FUSE = 4;
 
     private final Map<Region, FrozenRegion> regions = new HashMap<>();
     private final Map<Entity, FrozenEntity> frozenEntities = new HashMap<>();
@@ -225,11 +236,18 @@ public class RegionTickFreeze extends RegionTickFreezeHook implements Enable, Di
         boolean frozen = isFrozen(entity.level(), entity.blockPosition()) && !(entity instanceof Player) && entity.countPlayerPassengers() == 0;
         if (frozen) {
             frozenEntities.computeIfAbsent(entity, FrozenEntity::stop);
+            if (entity instanceof PrimedTnt tnt) syncFuse(tnt);
         } else if (!frozenEntities.isEmpty()) {
             FrozenEntity stopped = frozenEntities.remove(entity);
             if (stopped != null) stopped.resume(entity);
         }
         return frozen;
+    }
+
+    /** Clients keep counting down the fuse of frozen TNT and hide it once it runs out, so it is resent every tick */
+    private void syncFuse(PrimedTnt tnt) {
+        SynchedEntityData.DataValue<Integer> fuse = SynchedEntityData.DataValue.create(FUSE_DATA, Math.max(tnt.getFuse(), MIN_CLIENT_FUSE));
+        level.getChunkSource().broadcast(tnt, new ClientboundSetEntityDataPacket(tnt.getId(), List.of(fuse)));
     }
 
     @Override
