@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /**
@@ -89,6 +90,8 @@ public class MixinAgent {
         String export = System.getProperty(MixinTransformer.EXPORT_PROPERTY);
         if (export != null) LOG.info("[Mixin] Exporting changed classes to " + Path.of(export).toAbsolutePath());
 
-        inst.addTransformer(new MixinTransformer(mixins, serverTypes), false);
+        // Required classes of plugins, server classes are looked up through the class loader once it exists
+        Set<String> pluginClasses = mixins == null ? Set.of() : MixinLoader.classesIn(pluginJars, mixins.requirements().values().stream().flatMap(List::stream).toList());
+        inst.addTransformer(new MixinTransformer(mixins, serverTypes, pluginClasses), false);
     }
 }

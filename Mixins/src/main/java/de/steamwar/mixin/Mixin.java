@@ -56,12 +56,11 @@ public @interface Mixin {
     String[] target() default {};
 
     /**
-     * For targets in plugins (e.g. FAWE) that may run in another version than the build compiled against: if the
-     * mixin cannot be applied on the server (outdated fingerprint, missing member), the agent logs a warning and loads
-     * the target without it instead of halting the server. The build still checks it like any other mixin.
+     * Binary names of classes (e.g. "com.fastasyncworldedit.core.Fawe") that have to exist on the server, otherwise
+     * the agent does not apply this mixin. Plugin code using what the mixin adds has to check the same classes first.
      * <p>
-     * Plugin code cannot rely on an optional mixin, so it may only change behaviour: no {@link Accessible},
-     * {@link Mutable}, {@link Extendable}, non-private {@link Add}s or implemented interfaces.
+     * The build always applies the mixin, so plugin code compiles against it, and does not fail if its target is
+     * missing from the library jars.
      */
-    boolean optional() default false;
+    String[] requires() default {};
 }

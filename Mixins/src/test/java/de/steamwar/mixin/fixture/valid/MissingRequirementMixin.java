@@ -17,20 +17,20 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.mixin.fixture.invalid;
+package de.steamwar.mixin.fixture.valid;
 
-import de.steamwar.mixin.Accessible;
-import de.steamwar.mixin.Add;
 import de.steamwar.mixin.Mixin;
-import de.steamwar.mixin.Shadow;
-import de.steamwar.mixin.fixture.target.Secret;
+import de.steamwar.mixin.Original;
+import de.steamwar.mixin.Surround;
+import de.steamwar.mixin.fixture.target.Server;
 
-@Mixin(value = Secret.class, optional = true)
-public abstract class OptionalAccessibleMixin {
-    @Shadow
-    @Accessible
-    private int hidden;
+@Mixin(value = Server.class, requires = "de.steamwar.mixin.fixture.missing.Plugin")
+public abstract class MissingRequirementMixin {
+    @Surround
+    public int compute(int x) {
+        return original(x) * 2;
+    }
 
-    @Add
-    public static int steamwar$counter;
+    @Original("compute")
+    private native int original(int x);
 }

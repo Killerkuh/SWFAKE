@@ -37,7 +37,7 @@ import java.util.List;
  * directions, so flipped double chests break. Like vanilla ChestBlock#mirror, keep the type on rotations and swap left
  * and right on horizontal mirroring.
  */
-@Mixin(value = BlockTransformExtent.class, optional = true)
+@Mixin(BlockTransformExtent.class)
 public abstract class BlockTransformExtentMixin {
 
     @Surround(since = "97e6a408")

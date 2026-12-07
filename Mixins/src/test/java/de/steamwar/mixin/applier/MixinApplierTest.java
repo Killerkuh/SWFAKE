@@ -32,7 +32,6 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntSupplier;
@@ -465,27 +464,6 @@ public class MixinApplierTest {
         MixinException e = assertThrows(MixinException.class, () -> applier.apply(bytes(Server.class)));
         assertTrue(e.getMessage(), e.getMessage().contains("is not the one the mixin was built against"));
         assertTrue(e.getMessage(), e.getMessage().contains("The server runs a different jar than the build"));
-    }
-
-    @Test
-    public void agentSkipsFailingOptionalMixin() {
-        MixinApplier applier = new MixinApplier(nodes(FingerprintedMixin.class, OptionalOutdatedMixin.class), false, MixinApplier.Fingerprints.ENFORCE);
-        List<String> skipped = new ArrayList<>();
-        byte[] result = applier.applyOrSkipOptional(bytes(Server.class), (mixin, e) -> skipped.add(mixin));
-        assertEquals(List.of(name(OptionalOutdatedMixin.class)), skipped);
-        assertNotNull(result);
-        assertNotNull(define(Server.class, result));
-    }
-
-    @Test
-    public void agentStillFailsOnRequiredMixin() {
-        MixinApplier applier = new MixinApplier(nodes(OutdatedMixin.class, OptionalOutdatedMixin.class), false, MixinApplier.Fingerprints.ENFORCE);
-        assertThrows(MixinException.class, () -> applier.applyOrSkipOptional(bytes(Server.class), (mixin, e) -> {}));
-    }
-
-    @Test
-    public void optionalMixinMayNotChangeWhatPluginsCompileAgainst() {
-        assertMessage("Not allowed: @Accessible/@Mutable field hidden, non-private @Add field steamwar$counter", Secret.class, OptionalAccessibleMixin.class);
     }
 
     @Test

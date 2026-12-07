@@ -104,6 +104,25 @@ public final class MixinLoader {
         return read(jars, SERVER_TYPE_INDEX, "server type", new HashMap<>());
     }
 
+    /**
+     * @param names internal class names
+     * @return the names that are in one of the jars
+     */
+    public static Set<String> classesIn(List<Path> jars, Collection<String> names) {
+        Set<String> found = new HashSet<>();
+        if (names.isEmpty()) return found;
+        for (Path jar : jars) {
+            try (ZipFile zip = new ZipFile(jar.toFile())) {
+                for (String name : names) {
+                    if (zip.getEntry(name + ".class") != null) found.add(name);
+                }
+            } catch (IOException e) {
+                LOG.warning("[Mixin] Failed to read " + jar.toAbsolutePath() + ": " + e.getMessage());
+            }
+        }
+        return found;
+    }
+
     /** @param levels filled with class -> level of its module */
     private static Map<String, byte[]> read(List<Path> jars, String indexSuffix, String kind, Map<String, Integer> levels) {
         Map<String, byte[]> classes = new TreeMap<>();

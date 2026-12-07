@@ -17,18 +17,18 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.mixin.fixture.fingerprint;
+package de.steamwar.mixin.fixture.valid;
 
 import de.steamwar.mixin.Mixin;
 import de.steamwar.mixin.Original;
 import de.steamwar.mixin.Surround;
 import de.steamwar.mixin.fixture.target.Server;
 
-@Mixin(value = Server.class, optional = true)
-public abstract class OptionalOutdatedMixin {
-    @Surround(since = "00000000")
+@Mixin(value = Server.class, requires = "de.steamwar.mixin.fixture.target.Packet")
+public abstract class PresentRequirementMixin {
+    @Surround
     public int compute(int x) {
-        return original(x);
+        return original(x) * 2;
     }
 
     @Original("compute")
