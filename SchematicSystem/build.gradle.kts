@@ -40,4 +40,5 @@ dependencies {
 
     compileOnly(libs.paperapi)
     compileOnly(libs.fawe)
+    testCompileOnly(libs.fawe)
 }
