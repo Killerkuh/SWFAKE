@@ -23,8 +23,6 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import de.steamwar.core.ProtocolWrapper;
 import de.steamwar.network.CoreNetworkHandler;
-import de.steamwar.network.NetworkSender;
-import de.steamwar.network.packets.common.PlayerSkinRequestPacket;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -62,10 +60,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
     }
 
     private GameProfile getGameProfile() {
-        Property skinData = CoreNetworkHandler.SKIN_DATA_PROMISES.computeIfAbsent(actualUUID, __ -> {
-            NetworkSender.sendOrQueue(new PlayerSkinRequestPacket(actualUUID));
-            return new Property("textures", null, null);
-        });
+        Property skinData = CoreNetworkHandler.getSkin(actualUUID);
         if (skinData.value() != null) {
             GameProfile gameProfile = new GameProfile(uuid, name);
             gameProfile.getProperties().put("textures", skinData);

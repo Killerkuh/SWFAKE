@@ -24,6 +24,7 @@ import de.steamwar.core.BountifulWrapper;
 import de.steamwar.core.Core;
 import de.steamwar.network.handlers.InventoryHandler;
 import de.steamwar.network.packets.PacketHandler;
+import de.steamwar.network.packets.common.PlayerSkinRequestPacket;
 import de.steamwar.network.packets.common.PlayerSkinResponsePacket;
 import de.steamwar.network.packets.server.*;
 import de.steamwar.sql.BauweltMember;
@@ -90,6 +91,34 @@ public class CoreNetworkHandler extends PacketHandler {
     };
 
     private static final Map<UUID, List<Runnable>> SKIN_LISTENERS = new ConcurrentHashMap<>();
+    private static final int SKIN_REQUEST_RETRIES = 3;
+    private static final long SKIN_REQUEST_RETRY_DELAY = 400;
+
+    /**
+     * Returns the cached skin of the given player and requests it from the proxy if it is not known yet.
+     * Until the skin has been received, the returned property has no value.
+     */
+    public static Property getSkin(UUID uuid) {
+        return SKIN_DATA_PROMISES.computeIfAbsent(uuid, __ -> {
+            requestSkin(uuid, SKIN_REQUEST_RETRIES);
+            return new Property("textures", null, null);
+        });
+    }
+
+    private static void requestSkin(UUID uuid, int retries) {
+        NetworkSender.sendOrQueue(new PlayerSkinRequestPacket(uuid));
+        if (retries <= 0) return;
+
+        // The proxy does not answer if the skin could not be fetched (e.g. rate limited), so retry while someone still waits for it
+        Bukkit.getScheduler().runTaskLater(Core.getInstance(), () -> {
+            Property skin = SKIN_DATA_PROMISES.get(uuid);
+            if (skin != null && skin.value() != null) return;
+            if (!SKIN_LISTENERS.containsKey(uuid)) return;
+
+            SKIN_DATA_PROMISES.putIfAbsent(uuid, new Property("textures", null, null));
+            requestSkin(uuid, retries - 1);
+        }, SKIN_REQUEST_RETRY_DELAY);
+    }
 
     /**
      * Runs the given callback on the main thread once the skin of the given player has been received.
@@ -100,7 +129,7 @@ public class CoreNetworkHandler extends PacketHandler {
 
     @Handler
     public void handlePlayerSkinResponse(PlayerSkinResponsePacket packet) {
-        if (!SKIN_DATA_PROMISES.containsKey(packet.getUuid())) return;
+        if (!SKIN_DATA_PROMISES.containsKey(packet.getUuid()) && !SKIN_LISTENERS.containsKey(packet.getUuid())) return;
         SKIN_DATA_PROMISES.put(packet.getUuid(), new Property("textures", packet.getSkin(), packet.getSignature()));
 
         Bukkit.getScheduler().runTask(Core.getInstance(), () -> {
