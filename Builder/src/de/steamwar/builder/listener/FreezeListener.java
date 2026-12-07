@@ -17,11 +17,11 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver.listener;
+package de.steamwar.builder.listener;
 
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedTimer;
-import de.steamwar.teamserver.Builder;
+import de.steamwar.builder.Builder;
 import net.md_5.bungee.api.ChatMessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;

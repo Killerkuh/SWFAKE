@@ -1,0 +1,8 @@
+name: Builder
+version: 1.0
+main: de.steamwar.builder.Builder
+api-version: 1.15
+prefix: Builder
+depend: [ SpigotCore, WorldEdit ]
+authors: [ YoyoNow ]
+description: BuilderCloud

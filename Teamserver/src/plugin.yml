@@ -1,8 +1,0 @@
-name: Teamserver
-version: 1.0
-main: de.steamwar.teamserver.Builder
-api-version: 1.15
-prefix: Teamserver
-depend: [ SpigotCore, WorldEdit ]
-authors: [ YoyoNow ]
-description: Teamserver

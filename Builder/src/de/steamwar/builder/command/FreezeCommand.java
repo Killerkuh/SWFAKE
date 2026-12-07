@@ -17,12 +17,12 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.teamserver.command;
+package de.steamwar.builder.command;
 
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
-import de.steamwar.teamserver.Builder;
-import de.steamwar.teamserver.listener.FreezeListener;
+import de.steamwar.builder.Builder;
+import de.steamwar.builder.listener.FreezeListener;
 import net.md_5.bungee.api.ChatMessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
