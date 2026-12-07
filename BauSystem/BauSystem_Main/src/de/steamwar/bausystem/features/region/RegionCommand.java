@@ -191,12 +191,16 @@ public class RegionCommand extends SWCommand {
                 break;
         }
 
-        Clipboard clipboard = FlatteningWrapper.impl.copy(minPoint, maxPoint, region.getBuildArea().getCopyPoint());
+        copyToClipboard(p, minPoint, maxPoint, region.getBuildArea().getCopyPoint());
+        BauSystem.MESSAGE.send("REGION_REGION_COPY_DONE", p);
+    }
+
+    static void copyToClipboard(Player p, Point minPoint, Point maxPoint, Point copyPoint) {
+        Clipboard clipboard = FlatteningWrapper.impl.copy(minPoint, maxPoint, copyPoint);
         WorldEdit.getInstance()
                 .getSessionManager()
                 .get(BukkitAdapter.adapt(p))
                 .setClipboard(new ClipboardHolder(clipboard));
-        BauSystem.MESSAGE.send("REGION_REGION_COPY_DONE", p);
     }
 
     @Register(value = "paste", description = "REGION_REGION_HELP_PASTE")
@@ -209,11 +213,6 @@ public class RegionCommand extends SWCommand {
             BauSystem.MESSAGE.send("REGION_REGION_NO_BUILD", p);
             return;
         }
-
-        ClipboardHolder clipboardHolder = WorldEdit.getInstance()
-                .getSessionManager()
-                .get(BukkitAdapter.adapt(p))
-                .getClipboard();
 
         boolean selectPasted = false;
         boolean ignoreAir = false;
@@ -235,21 +234,30 @@ public class RegionCommand extends SWCommand {
                 break;
         }
 
+        pasteFromClipboard(p, region.getBuildArea().getCopyPoint(), ignoreAir, selectPasted);
+        BauSystem.MESSAGE.send("REGION_REGION_PASTE_DONE", p);
+    }
+
+    static void pasteFromClipboard(Player p, Point copyPoint, boolean ignoreAir, boolean selectPasted) {
+        ClipboardHolder clipboardHolder = WorldEdit.getInstance()
+                .getSessionManager()
+                .get(BukkitAdapter.adapt(p))
+                .getClipboard();
+
         try (EditSession e = WorldEditUtils.getEditSession(p)) {
-            Operations.completeBlindly(clipboardHolder.createPaste(e).ignoreAirBlocks(ignoreAir).to(toBlockVector3(region.getBuildArea().getCopyPoint())).build());
+            Operations.completeBlindly(clipboardHolder.createPaste(e).ignoreAirBlocks(ignoreAir).to(toBlockVector3(copyPoint)).build());
             WorldEditUtils.addToPlayer(p, e);
 
             if (selectPasted) {
                 Clipboard clipboard = clipboardHolder.getClipboards().get(0);
-                BlockVector3 minPointSelection = clipboard.getRegion().getMinimumPoint().subtract(clipboard.getOrigin()).add(toBlockVector3(region.getBuildArea().getCopyPoint()));
-                BlockVector3 maxPointSelection = clipboard.getRegion().getMaximumPoint().subtract(clipboard.getOrigin()).add(toBlockVector3(region.getBuildArea().getCopyPoint()));
+                BlockVector3 minPointSelection = clipboard.getRegion().getMinimumPoint().subtract(clipboard.getOrigin()).add(toBlockVector3(copyPoint));
+                BlockVector3 maxPointSelection = clipboard.getRegion().getMaximumPoint().subtract(clipboard.getOrigin()).add(toBlockVector3(copyPoint));
                 FlatteningWrapper.impl.setSelection(p, Point.fromBlockVector3(minPointSelection), Point.fromBlockVector3(maxPointSelection));
             }
-            BauSystem.MESSAGE.send("REGION_REGION_PASTE_DONE", p);
         }
     }
 
-    private BlockVector3 toBlockVector3(Point point) {
+    private static BlockVector3 toBlockVector3(Point point) {
         return BlockVector3.at(point.getX(), point.getY(), point.getZ());
     }
 }
