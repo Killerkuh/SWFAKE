@@ -56,9 +56,9 @@ public class GiteaConfig {
     /**
      * Repository the issues are created in, as {@code owner/name}.
      *
-     * @implSpec defaults to {@code SteamWar/SteamWar}
+     * @implSpec defaults to the private {@code SteamWar/Errors}, as issue bodies contain player data
      */
-    private String repository = "SteamWar/SteamWar";
+    private String repository = "SteamWar/Errors";
 
     /**
      * Name of the label every created issue gets.
