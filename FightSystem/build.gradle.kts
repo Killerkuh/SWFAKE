@@ -28,8 +28,9 @@ deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
+// The specs run the shadow jar, a finalizer of build would run after them
+tasks.assemble {
+    dependsOn(tasks.shadowJar)
 }
 
 dependencies {
