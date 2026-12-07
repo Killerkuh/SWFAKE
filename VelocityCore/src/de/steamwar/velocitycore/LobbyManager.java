@@ -22,6 +22,7 @@ package de.steamwar.velocitycore;
 
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.proxy.server.ServerInfo;
 import de.steamwar.linkage.EventMode;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedTimer;
@@ -60,6 +61,24 @@ public class LobbyManager {
         return VelocityCore.getProxy().getServer(VelocityCore.get().getConfig().getLobbyserver())
                 .filter(server -> Subserver.getSubserver(server.getServerInfo()) == null)
                 .orElse(null);
+    }
+
+    /**
+     * @return the name shown to players, managed lobbies (LobbyA, LobbyB) are shown under the configured lobby name
+     */
+    public static String displayName(ServerInfo info) {
+        if (Subserver.getSubserver(info) instanceof Lobbyserver) {
+            return VelocityCore.get().getConfig().getLobbyserver();
+        }
+
+        return info.getName();
+    }
+
+    /**
+     * @return false for managed lobbies that are not the active one, e.g. the old lobby during a restart
+     */
+    public static boolean isVisible(RegisteredServer server) {
+        return !(Subserver.getSubserver(server.getServerInfo()) instanceof Lobbyserver) || server.equals(getLobby());
     }
 
     /**
