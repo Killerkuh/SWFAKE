@@ -19,11 +19,11 @@
 
 package de.steamwar.bausystem.region;
 
+import de.steamwar.result.Result;
 import lombok.NonNull;
 import org.bukkit.Location;
 
 import javax.annotation.CheckReturnValue;
-import java.lang.reflect.InvocationTargetException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -35,7 +35,7 @@ public interface RegionSystem {
     /**
      * Loads and initializes the Regions and anything that should be loaded on startup.
      */
-    void load();
+    Result<Void, Exception> load();
 
     /**
      * Saves anything that should be written to file on either CRIUSleepEvent or plugin disable.
@@ -75,14 +75,11 @@ public interface RegionSystem {
     Stream<Region> getRegions();
 
     private static RegionSystem init() {
-        try {
-            return (RegionSystem) Class.forName("de.steamwar.bausystem.region.FixedRegionSystem").getConstructor().newInstance();
-        } catch (ClassNotFoundException | NoSuchMethodException | InstantiationException | IllegalAccessException |
-                 InvocationTargetException e) {
-            return new RegionSystem() {
+        return Result.catching(ReflectiveOperationException.class, () -> (RegionSystem) Class.forName("de.steamwar.bausystem.region.FixedRegionSystem").getConstructor().newInstance())
+                .orElseGet(e -> new RegionSystem() {
                 @Override
-                public void load() {
-                    throw new UnsupportedOperationException();
+                public Result<Void, Exception> load() {
+                    return Result.err(new UnsupportedOperationException("No region system available", e));
                 }
 
                 @Override
@@ -114,7 +111,6 @@ public interface RegionSystem {
                 public Stream<Region> getRegions() {
                     throw new UnsupportedOperationException();
                 }
-            };
-        }
+            });
     }
 }

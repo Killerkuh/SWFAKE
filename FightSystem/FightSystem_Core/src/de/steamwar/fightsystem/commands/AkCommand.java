@@ -43,6 +43,6 @@ public class AkCommand extends FightSWCommand {
 
     @Register
     public void run(@Validator Player player, String name) {
-        Kit.createKit(name, player);
+        Kit.createKit(name, player).onErr(e -> player.sendMessage("§cCould not save kits.data: " + e.getMessage()));
     }
 }

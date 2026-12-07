@@ -22,6 +22,7 @@ package de.steamwar.velocitycore.commands;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
+import de.steamwar.result.Result;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.discord.util.AuthManager;
 import net.dv8tion.jda.api.entities.User;
@@ -38,15 +39,7 @@ public class VerifyCommand extends SWCommand {
 
     @Register(description = "VERIFY_USAGE")
     public void genericCommand(Chatter sender, String code) {
-        byte[] bytes;
-        try {
-            bytes = Base64.getDecoder().decode(code);
-        } catch (IllegalArgumentException e) {
-            sender.system("VERIFY_INVALID");
-            return;
-        }
-
-        if (bytes.length != 16) {
+        if (!(Result.catching(IllegalArgumentException.class, () -> Base64.getDecoder().decode(code)) instanceof Result.Ok(var bytes)) || bytes.length != 16) {
             sender.system("VERIFY_INVALID");
             return;
         }

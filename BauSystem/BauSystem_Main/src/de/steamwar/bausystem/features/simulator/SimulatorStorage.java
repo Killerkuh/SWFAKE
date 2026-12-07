@@ -26,6 +26,7 @@ import de.steamwar.bausystem.features.simulator.data.Simulator;
 import de.steamwar.bausystem.features.simulator.gui.base.SimulatorPageGui;
 import de.steamwar.bausystem.features.simulator.storage.SimFormatSimulatorLoader;
 import de.steamwar.bausystem.features.simulator.storage.SimulatorFormatSimulatorLoader;
+import de.steamwar.bausystem.features.simulator.storage.SimulatorLoader;
 import de.steamwar.bausystem.features.simulator.storage.SimulatorSaver;
 import de.steamwar.bausystem.features.simulator.storage.YAPIONFormatSimulatorLoader;
 import de.steamwar.bausystem.utils.ItemUtils;
@@ -33,6 +34,7 @@ import de.steamwar.inventory.SWAnvilInv;
 import de.steamwar.inventory.SWItem;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.api.Enable;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -43,6 +45,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Linked
@@ -86,46 +89,25 @@ public class SimulatorStorage implements Enable {
         File[] files = simulatorsDir.listFiles();
         if (files == null) return;
         for (File file : files) {
-            try {
-                List<Simulator> simulators = simFormatSimulatorLoader.load(file)
-                        .orElse(null);
-                if (simulators != null) {
-                    simulators.forEach(simulator -> {
-                        simulatorMap.put(simulator.getName(), simulator);
-                    });
-                    continue;
-                }
-            } catch (Exception e) {
-                // Ignore
+            Optional<List<Simulator>> current = loadWith(simFormatSimulatorLoader, file);
+            if (current.isPresent()) {
+                current.get().forEach(simulator -> simulatorMap.put(simulator.getName(), simulator));
+                continue;
             }
 
-            try {
-                List<Simulator> simulators = simulatorFormatSimulatorLoader.load(file)
-                        .orElse(null);
-                if (simulators != null) {
-                    simulators.forEach(simulator -> {
+            // Older formats are converted to the current one
+            loadWith(simulatorFormatSimulatorLoader, file)
+                    .or(() -> loadWith(yapionFormatSimulatorLoader, file))
+                    .ifPresent(simulators -> simulators.forEach(simulator -> {
                         simulatorMap.put(simulator.getName(), simulator);
                         SimulatorSaver.saveSimulator(simulatorsDir, simulator);
-                    });
-                    continue;
-                }
-            } catch (Exception e) {
-                // Ignore
-            }
-
-            try {
-                List<Simulator> simulators = yapionFormatSimulatorLoader.load(file)
-                        .orElse(null);
-                if (simulators != null) {
-                    simulators.forEach(simulator -> {
-                        simulatorMap.put(simulator.getName(), simulator);
-                        SimulatorSaver.saveSimulator(simulatorsDir, simulator);
-                    });
-                }
-            } catch (Exception e) {
-                // Ignore
-            }
+                    }));
         }
+    }
+
+    /** Empty if the loader does not understand the file, whether it says so or throws. */
+    private static Optional<List<Simulator>> loadWith(SimulatorLoader loader, File file) {
+        return Result.catching(Exception.class, () -> loader.load(file)).toOptional().flatMap(Function.identity());
     }
 
     public static void openSimulatorSelector(Player player) {
@@ -208,7 +190,7 @@ public class SimulatorStorage implements Enable {
     }
 
     public static boolean copy(Simulator simulator, String name) {
-        try {
+        return Result.catchingVoid(IOException.class, () -> {
             File file = new File(simulatorsDir, name + ".sim");
             Files.copy(new File(simulatorsDir, simulator.getName() + ".sim"), file);
             new SimFormatSimulatorLoader().load(file).ifPresent(simulators -> {
@@ -216,9 +198,6 @@ public class SimulatorStorage implements Enable {
                     simulatorMap.put(sim.getName(), sim);
                 });
             });
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
+        }).isOk();
     }
 }

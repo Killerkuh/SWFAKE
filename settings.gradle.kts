@@ -180,6 +180,8 @@ include(
 
 include("CommandFramework")
 
+include("Result")
+
 include("CLI")
 
 include(

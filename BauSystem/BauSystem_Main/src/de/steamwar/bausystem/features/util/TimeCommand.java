@@ -24,6 +24,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.command.SWCommandUtils;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Parse;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -58,13 +59,7 @@ public class TimeCommand extends SWCommand {
 
     @ClassMapper(value = int.class, local = true)
     public TypeMapper<Integer> intTypeMapper() {
-        return SWCommandUtils.createMapper(s -> {
-            try {
-                return Integer.parseInt(s);
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }, s -> tabCompletions);
+        return SWCommandUtils.createMapper(s -> Parse.integer(s).orElse(null), s -> tabCompletions);
     }
 
     public enum Time {

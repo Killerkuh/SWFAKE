@@ -41,10 +41,10 @@ import de.steamwar.core.CRIUSleepEvent;
 import de.steamwar.core.Core;
 import de.steamwar.core.WorldIdentifier;
 import de.steamwar.core.worldedit.SteamEdit;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.message.Message;
 import de.steamwar.providers.BauServerInfo;
+import de.steamwar.result.Result;
 import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
@@ -85,7 +85,11 @@ public class BauSystem extends JavaPlugin implements Listener {
         instance = this;
         SWUtils.setBausystem(instance);
 
-        RegionSystem.INSTANCE.load();
+        if (RegionSystem.INSTANCE.load() instanceof Result.Err(var e)) {
+            getLogger().log(Level.SEVERE, "Could not load the regions.", e);
+            Bukkit.shutdown();
+            return;
+        }
 
         SWCommandUtils.addValidator(Player.class, validator(Permission.BUILD));
         SWCommandUtils.addValidator(CommandSender.class, validator(Permission.BUILD));
@@ -113,10 +117,8 @@ public class BauSystem extends JavaPlugin implements Listener {
                 // }
             }
         };
-        try {
-            linker.addLinkableInstance(BauServer.getInstance());
-            linker.link();
-        } catch (AbstractLinker.LinkException e) {
+        linker.addLinkableInstance(BauServer.getInstance());
+        if (linker.link() instanceof Result.Err(var e)) {
             getLogger().log(Level.SEVERE, "Could not link a class.", e);
             Bukkit.shutdown();
             return;

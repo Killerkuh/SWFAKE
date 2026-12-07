@@ -32,7 +32,6 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
-import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -242,13 +241,8 @@ public class GUI {
     }
 
     static void changeType(Player p, SchematicNode schem) {
-        Clipboard clipboard = null;
-        try {
-            clipboard = new SchematicData(schem).load();
-        } catch (IOException ignored) {
-        }
-
-        Clipboard finalClipboard = clipboard;
+        // An unloadable schematic is offered every type
+        Clipboard finalClipboard = SchematicData.loadLatest(schem).orElse(null);
         List<SchematicType> types = SchematicType.values().parallelStream()
                 .filter(SchematicType::isAssignable)
                 .filter(type -> finalClipboard == null || SchematicSystem.getGameModeConfig(type) == null || AutoChecker.impl.sizeCheck(finalClipboard, SchematicSystem.getGameModeConfig(type)).fastOk())

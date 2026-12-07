@@ -43,6 +43,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.io.File
 import java.net.InetSocketAddress
 import java.util.*
+import kotlin.coroutines.cancellation.CancellationException
 
 @Serializable
 data class ResponseSchematicType(val name: String, val db: String)
@@ -144,19 +145,18 @@ fun Route.configureDataRoutes() {
             }
         }
         get("/server") {
-            try {
-                val server = fetchData(InetSocketAddress("steamwar.de", 25565), 100)
-                call.respond(server)
-            } catch (e: Exception) {
-                e.printStackTrace()
-                call.respond(
-                    HttpStatusCode.InternalServerError, ResponseError(
-                        e.message
-                            ?: "Unknown error"
+            runCatchingCancellable { fetchData(InetSocketAddress("steamwar.de", 25565), 100) }.fold(
+                onSuccess = { call.respond(it) },
+                onFailure = { e ->
+                    e.printStackTrace()
+                    call.respond(
+                        HttpStatusCode.InternalServerError, ResponseError(
+                            e.message
+                                ?: "Unknown error"
+                        )
                     )
-                )
-                return@get
-            }
+                },
+            )
         }
         get("/team") {
             call.respond(
@@ -192,9 +192,10 @@ fun Route.configureDataRoutes() {
 }
 
 inline fun <T> catchException(yield: () -> T): T? =
-    try {
-        yield()
-    } catch (e: Exception) {
-        e.printStackTrace()
-        null
-    }
+    runCatchingCancellable(yield).onFailure { it.printStackTrace() }.getOrNull()
+
+/**
+ * [runCatching] that lets coroutine cancellation through instead of turning it into a failure.
+ */
+inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    runCatching(block).onFailure { if (it is CancellationException) throw it }

@@ -24,6 +24,7 @@ import de.steamwar.bausystem.features.simulator.data.Simulator;
 import de.steamwar.bausystem.features.simulator.data.SimulatorGroup;
 import de.steamwar.bausystem.features.simulator.data.tnt.TNTElement;
 import de.steamwar.bausystem.features.simulator.data.tnt.TNTPhase;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import org.bukkit.Material;
 import org.bukkit.util.Vector;
@@ -52,10 +53,7 @@ public class YAPIONFormatSimulatorLoader implements SimulatorLoader {
             return Optional.empty();
         }
 
-        Map<String, Object> yapionObject;
-        try {
-            yapionObject = YapionReader.parse(Files.readString(file.toPath(), StandardCharsets.UTF_8));
-        } catch (IllegalArgumentException | IOException e) {
+        if (!(Result.<Map<String, Object>, Exception>catching(IllegalArgumentException.class, IOException.class, () -> YapionReader.parse(Files.readString(file.toPath(), StandardCharsets.UTF_8))) instanceof Result.Ok(var yapionObject))) {
             return Optional.empty();
         }
 

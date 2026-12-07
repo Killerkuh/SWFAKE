@@ -19,9 +19,9 @@
 
 package de.steamwar.schematicsystem;
 
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import de.steamwar.sql.GameModeConfig;
 import de.steamwar.sql.SchematicType;
 import org.bukkit.Bukkit;
@@ -45,12 +45,10 @@ public class SchematicSystem extends JavaPlugin {
         instance = this;
 
         SpigotLinker spigotLinker = new SpigotLinker(this, MESSAGE);
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        spigotLinker.link().onErr(e -> {
             e.printStackTrace();
             Bukkit.shutdown();
-        }
+        });
     }
 
     public static SchematicSystem getInstance() {

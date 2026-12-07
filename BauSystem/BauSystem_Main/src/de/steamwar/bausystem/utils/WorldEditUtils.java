@@ -37,6 +37,7 @@ import com.sk89q.worldedit.regions.selector.*;
 import com.sk89q.worldedit.regions.selector.limit.SelectorLimits;
 import com.sk89q.worldedit.world.World;
 import de.steamwar.bausystem.shared.Pair;
+import de.steamwar.result.Result;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 import org.bukkit.Location;
@@ -147,12 +148,10 @@ public class WorldEditUtils {
                 .get(BukkitAdapter.adapt(player))
                 .getRegionSelector(BukkitAdapter.adapt(player.getWorld()));
 
-        try {
+        return Result.catching(IncompleteRegionException.class, () -> {
             BlockVector3 min = regionSelector.getRegion().getMinimumPoint();
             BlockVector3 max = regionSelector.getRegion().getMaximumPoint();
             return new Pair<>(BukkitAdapter.adapt(player.getWorld(), min), BukkitAdapter.adapt(player.getWorld(), max));
-        } catch (IncompleteRegionException e) {
-            return null;
-        }
+        }).orElse(null);
     }
 }

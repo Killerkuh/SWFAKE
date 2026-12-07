@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -47,10 +48,7 @@ public enum WaterDestroyMode implements Flag.Value<WaterDestroyMode> {
 
     @Override
     public WaterDestroyMode getValueOf(final String name) {
-        try {
-            return WaterDestroyMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return ALLOW;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> WaterDestroyMode.valueOf(name.toUpperCase()))
+                .orElse(ALLOW);
     }
 }

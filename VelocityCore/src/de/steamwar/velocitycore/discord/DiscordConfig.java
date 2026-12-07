@@ -19,6 +19,7 @@
 
 package de.steamwar.velocitycore.discord;
 
+import de.steamwar.result.Result;
 import de.steamwar.velocitycore.Config;
 import de.steamwar.velocitycore.VelocityCore;
 import lombok.Getter;
@@ -28,17 +29,21 @@ import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonStyle;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Getter
 public class DiscordConfig {
 
-    public static DiscordConfig load() {
+    /** Empty if this proxy runs without the discord bot. */
+    public static Result<Optional<DiscordConfig>, IOException> load() {
         File file = new File(System.getProperty("user.home"), "discord.yml");
-        if (!file.exists() || VelocityCore.get().getConfig().isEventmode()) return null;
+        if (!file.exists() || VelocityCore.get().getConfig().isEventmode()) return Result.ok(Optional.empty());
 
-        return Config.load(DiscordConfig.class, file, description -> description.addPropertyParameters("roles", String.class, DiscordRole.class));
+        return Config.load(DiscordConfig.class, file, description -> description.addPropertyParameters("roles", String.class, DiscordRole.class))
+                .map(Optional::of);
     }
 
     public String channel(String type) {

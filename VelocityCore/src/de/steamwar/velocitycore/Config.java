@@ -20,6 +20,7 @@
 package de.steamwar.velocitycore;
 
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import de.steamwar.result.Result;
 import lombok.Getter;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -40,7 +41,7 @@ import java.util.function.Consumer;
 @Getter
 public class Config {
 
-    public static <T> T load(Class<T> clazz, File file, Consumer<TypeDescription> description) {
+    public static <T> Result<T, IOException> load(Class<T> clazz, File file, Consumer<TypeDescription> description) {
         TypeDescription typeDescription = new TypeDescription(Config.class);
         description.accept(typeDescription);
 
@@ -53,15 +54,10 @@ public class Config {
         Yaml yaml = new Yaml(constructor, representer);
         yaml.setBeanAccess(BeanAccess.FIELD);
 
-        try {
-            return yaml.load(new FileInputStream(file));
-        } catch (IOException e) {
-            VelocityCore.getProxy().shutdown();
-            throw new SecurityException("Could not load config", e);
-        }
+        return Result.<FileInputStream, T, IOException>using(IOException.class, () -> new FileInputStream(file), yaml::load);
     }
 
-    public static Config load() {
+    public static Result<Config, IOException> load() {
         return load(Config.class, new File(VelocityCore.get().getDataDirectory().toFile(), "config.yml"), description -> description.addPropertyParameters("servers", String.class, Config.Server.class));
     }
 

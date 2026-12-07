@@ -23,6 +23,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
 import de.steamwar.messages.PlayerChatter;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.sql.internal.Statement;
@@ -47,11 +48,7 @@ public class GDPRQuery extends SWCommand {
     @Register
     public void generate(Chatter sender, SteamwarUser user) {
         VelocityCore.schedule(() -> {
-            try {
-                createZip(sender, user);
-            } catch (IOException e) {
-                throw new SecurityException("Could not create zip", e);
-            }
+            Result.catchingVoid(IOException.class, () -> createZip(sender, user)).orElseThrow(e -> new SecurityException("Could not create zip", e));
         }).schedule();
     }
 
@@ -118,7 +115,7 @@ public class GDPRQuery extends SWCommand {
 
     private void sqlCSV(SteamwarUser user, ZipOutputStream out, Statement statement, String path) throws IOException {
         write(stream -> statement.select(rs -> {
-            try {
+            Result.catchingVoid(IOException.class, () -> {
                 OutputStreamWriter writer = new OutputStreamWriter(stream);
                 int columns = rs.getMetaData().getColumnCount();
 
@@ -130,19 +127,16 @@ public class GDPRQuery extends SWCommand {
 
                 while (rs.next()) {
                     for (int i = 1; i <= columns; i++) {
-                        try {
-                            writer.write(rs.getString(i));
-                        } catch (NullPointerException e) {
-                            // ignored
+                        String value = rs.getString(i);
+                        if (value != null) {
+                            writer.write(value);
                         }
                         writer.write(";");
                     }
                     writer.write("\n");
                 }
                 writer.flush();
-            } catch (IOException e) {
-                throw new SecurityException("Could not write file", e);
-            }
+            }).orElseThrow(e -> new SecurityException("Could not write file", e));
             return null;
         }, user.getId()), out, path);
     }
@@ -150,7 +144,7 @@ public class GDPRQuery extends SWCommand {
     private void personalKits(SteamwarUser user, ZipOutputStream out) {
         personalKitData.select(rs -> {
             while (rs.next()) {
-                try {
+                Result.catchingVoid(IOException.class, () -> {
                     String path = "PersonalKit/" + rs.getString("GameMode") + "/" + rs.getString("Name");
                     try (InputStream data = rs.getBinaryStream("Inventory")) {
                         copy(data, out, path + ".Inventory.yml");
@@ -158,9 +152,7 @@ public class GDPRQuery extends SWCommand {
                     try (InputStream data = rs.getBinaryStream("Armor")) {
                         copy(data, out, path + ".Armor.yml");
                     }
-                } catch (IOException e) {
-                    throw new SecurityException("Could not export PersonalKits", e);
-                }
+                }).orElseThrow(e -> new SecurityException("Could not export PersonalKits", e));
             }
             return null;
         }, user.getId());
@@ -171,11 +163,10 @@ public class GDPRQuery extends SWCommand {
             while (rs.next()) {
                 String name = (rs.getString("ParentNode") != null ? rs.getString("ParentNode") : "") + ":" + rs.getString("NodeName");
                 boolean format = rs.getBoolean("NodeFormat");
-                try (InputStream data = rs.getBinaryStream("NodeData")) {
+                Result.<InputStream, Void, IOException>using(IOException.class, () -> rs.getBinaryStream("NodeData"), data -> {
                     copy(data, out, "Schematics/" + name + (format ? ".schem" : ".schematic"));
-                } catch (IOException e) {
-                    throw new SecurityException("Could not export Schematic", e);
-                }
+                    return null;
+                }).orElseThrow(e -> new SecurityException("Could not export Schematic", e));
             }
             return null;
         }, user.getId());
@@ -185,11 +176,10 @@ public class GDPRQuery extends SWCommand {
         userConfig.select(rs -> {
             while (rs.next()) {
                 String name = rs.getString("Config");
-                try (InputStream data = rs.getBinaryStream("Value")) {
+                Result.<InputStream, Void, IOException>using(IOException.class, () -> rs.getBinaryStream("Value"), data -> {
                     copy(data, out, name + ".yapion");
-                } catch (IOException e) {
-                    throw new SecurityException("Could not export UserConfig", e);
-                }
+                    return null;
+                }).orElseThrow(e -> new SecurityException("Could not export UserConfig", e));
             }
             return null;
         }, user.getId());

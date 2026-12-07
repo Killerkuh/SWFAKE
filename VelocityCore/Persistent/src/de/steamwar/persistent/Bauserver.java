@@ -38,17 +38,23 @@ public class Bauserver extends Subserver {
 
     private final UUID owner;
 
-    public Bauserver(String serverName, UUID owner, int port, ProcessBuilder processBuilder, Runnable shutdownCallback) {
-        this(serverName, owner, port, processBuilder, shutdownCallback, null);
+    public Bauserver(String serverName, UUID owner, int port, Process process, boolean checkpoint, Runnable shutdownCallback) {
+        this(serverName, owner, port, process, checkpoint, shutdownCallback, null);
     }
 
-    public Bauserver(String serverName, UUID owner, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
-        super(serverName, port, processBuilder, shutdownCallback, failureCallback);
+    public Bauserver(String serverName, UUID owner, int port, Process process, boolean checkpoint, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
+        super(serverName, port, process, checkpoint, shutdownCallback, failureCallback);
         this.owner = owner;
+    }
+
+    @Override
+    protected boolean register() {
+        if (!super.register()) return false;
 
         synchronized (servers) {
             servers.put(owner, this);
         }
+        return true;
     }
 
     @Override

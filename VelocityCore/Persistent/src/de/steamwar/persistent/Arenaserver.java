@@ -28,8 +28,8 @@ public class Arenaserver extends Subserver {
     private final String map;
     private final boolean allowMerge;
 
-    public Arenaserver(String serverName, String mode, String map, boolean allowMerge, int port, ProcessBuilder processBuilder, Runnable shutdownCallback) {
-        super(serverName, port, processBuilder, shutdownCallback, null);
+    public Arenaserver(String serverName, String mode, String map, boolean allowMerge, int port, Process process, boolean checkpoint, Runnable shutdownCallback) {
+        super(serverName, port, process, checkpoint, shutdownCallback, null);
         this.mode = mode;
         this.map = map;
         this.allowMerge = allowMerge;

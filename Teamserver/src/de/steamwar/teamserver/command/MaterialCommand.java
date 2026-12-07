@@ -26,6 +26,7 @@ import de.steamwar.inventory.SWInventory;
 import de.steamwar.inventory.SWItem;
 import de.steamwar.inventory.SWListInv;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.teamserver.Builder;
 import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
@@ -255,16 +256,15 @@ public class MaterialCommand extends SWCommand implements Listener {
         swInventory.setItem(30, new SWItem(Material.FIRE_CHARGE, Builder.MESSAGE.parse("MATERIAL_SEARCH_BLASTRESISTANCE_MIN", p) + Builder.MESSAGE.parse("MATERIAL_SEARCH_VALUE", p, search.blastResistanceMin), clickType -> {
             SWAnvilInv swAnvilInv = new SWAnvilInv(p, Builder.MESSAGE.parse("MATERIAL_SEARCH_BLASTRESISTANCE", p), search.blastResistanceMin + "");
             swAnvilInv.setCallback(s -> {
-                try {
+                // Ignored
+                Result.catchingVoid(NumberFormatException.class, () -> {
                     search.blastResistanceMin = Double.parseDouble(s);
                     if (search.blastResistanceMin < 0) search.blastResistanceMin = 0;
                     if (search.blastResistanceMin > 5000000) search.blastResistanceMin = 5000000;
                     if (search.blastResistanceMin > search.blastResistanceMax) {
                         search.blastResistanceMin = search.blastResistanceMax;
                     }
-                } catch (NumberFormatException e) {
-                    // Ignored
-                }
+                });
                 searchGUI(p);
             });
             swAnvilInv.open();
@@ -272,16 +272,15 @@ public class MaterialCommand extends SWCommand implements Listener {
         swInventory.setItem(31, new SWItem(Material.TNT, Builder.MESSAGE.parse("MATERIAL_SEARCH_BLASTRESISTANCE_MAX", p) + Builder.MESSAGE.parse("MATERIAL_SEARCH_VALUE", p, search.blastResistanceMax), clickType -> {
             SWAnvilInv swAnvilInv = new SWAnvilInv(p, Builder.MESSAGE.parse("MATERIAL_SEARCH_BLASTRESISTANCE", p), search.blastResistanceMax + "");
             swAnvilInv.setCallback(s -> {
-                try {
+                // Ignored
+                Result.catchingVoid(NumberFormatException.class, () -> {
                     search.blastResistanceMax = Double.parseDouble(s);
                     if (search.blastResistanceMax > 5000000) search.blastResistanceMax = 5000000;
                     if (search.blastResistanceMax < 0) search.blastResistanceMax = 0;
                     if (search.blastResistanceMax < search.blastResistanceMin) {
                         search.blastResistanceMax = search.blastResistanceMin;
                     }
-                } catch (NumberFormatException e) {
-                    // Ignored
-                }
+                });
                 searchGUI(p);
             });
             swAnvilInv.open();
@@ -289,14 +288,13 @@ public class MaterialCommand extends SWCommand implements Listener {
         swInventory.setItem(32, new SWItem(Material.NETHER_BRICK, Builder.MESSAGE.parse("MATERIAL_SEARCH_BLASTRESISTANCE_EXACT", p) + Builder.MESSAGE.parse("MATERIAL_SEARCH_VALUE", p, search.blastResistanceMin + "-" + search.blastResistanceMax), clickType -> {
             SWAnvilInv swAnvilInv = new SWAnvilInv(p, Builder.MESSAGE.parse("MATERIAL_SEARCH_BLASTRESISTANCE", p), search.blastResistanceMax + "");
             swAnvilInv.setCallback(s -> {
-                try {
+                // Ignored
+                Result.catchingVoid(NumberFormatException.class, () -> {
                     search.blastResistanceMax = Double.parseDouble(s);
                     if (search.blastResistanceMax > 5000000) search.blastResistanceMax = 5000000;
                     if (search.blastResistanceMax < 0) search.blastResistanceMax = 0;
                     search.blastResistanceMin = search.blastResistanceMax;
-                } catch (NumberFormatException e) {
-                    // Ignored
-                }
+                });
                 searchGUI(p);
             });
             swAnvilInv.open();

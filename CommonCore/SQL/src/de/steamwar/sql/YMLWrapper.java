@@ -19,6 +19,7 @@
 
 package de.steamwar.sql;
 
+import de.steamwar.result.Result;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.File;
@@ -41,18 +42,11 @@ final class YMLWrapper<M, W> {
         this.winconditionMapper = winconditionMapper;
 
         Yaml yaml = new Yaml();
-        Map<String, Object> document = Collections.emptyMap();
-        boolean canLoad = false;
-        if (file != null && file.exists() && file.isFile()) {
-            try {
-                document = yaml.load(new FileReader(file));
-                canLoad = true;
-            } catch (IOException e) {
-                // Ignore
-            }
-        }
-        this.document = document;
-        this.canLoad = canLoad;
+        Optional<Map<String, Object>> loaded = Optional.ofNullable(file)
+                .filter(File::isFile)
+                .flatMap(f -> Result.using(IOException.class, () -> new FileReader(f), reader -> yaml.<Map<String, Object>>load(reader)).toOptional());
+        this.document = loaded.orElse(Collections.emptyMap());
+        this.canLoad = loaded.isPresent();
     }
 
     private YMLWrapper(boolean canLoad, Map<String, Object> document, Function<String, M> materialMapper, Function<String, W> winconditionMapper) {
@@ -98,13 +92,7 @@ final class YMLWrapper<M, W> {
     public <T> T get(String path, T defaultValue, Function<Object, T> mapper) {
         Object value = this.document.get(path);
         if (value == null) return defaultValue;
-        try {
-            T mapped = mapper.apply(value);
-            if (mapped != null) return mapped;
-        } catch (ClassCastException e) {
-            // Ignore exception
-        }
-        return defaultValue;
+        return Result.catching(ClassCastException.class, () -> mapper.apply(value)).toOptional().orElse(defaultValue);
     }
 
     public String getString(String path, String defaultValue) {
@@ -143,11 +131,7 @@ final class YMLWrapper<M, W> {
     public <T> List<T> get(String path, Function<Object, List<T>> mapper) {
         Object value = this.document.get(path);
         if (value == null) return Collections.emptyList();
-        try {
-            return Collections.unmodifiableList(mapper.apply(value));
-        } catch (ClassCastException e) {
-            return Collections.emptyList();
-        }
+        return Result.catching(ClassCastException.class, () -> Collections.unmodifiableList(mapper.apply(value))).orElse(Collections.emptyList());
     }
 
     public List<String> getStringList(String path) {

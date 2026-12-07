@@ -32,6 +32,7 @@ import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.OneShotStateDependent;
 import de.steamwar.fightsystem.winconditions.Wincondition;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.sql.EventFight;
 import de.steamwar.sql.EventRelation;
 import de.steamwar.sql.SchematicNode;
@@ -88,33 +89,22 @@ public class FightStatistics {
         int blueLeader = getLeader(Fight.getBlueTeam());
         int redLeader = getLeader(Fight.getRedTeam());
 
-        int win = 0;
+        int win;
         if (winner == Fight.getBlueTeam()) {
             win = 1;
         } else if (winner == Fight.getRedTeam()) {
             win = 2;
+        } else {
+            win = 0;
         }
 
-        Integer blueSchem;
-        Integer redSchem;
-        try {
-            blueSchem = SchematicNode.getSchematicNode(Fight.getBlueTeam().getSchematic()).getId();
-        } catch (NullPointerException e) {
-            blueSchem = null;
-        }
-        try {
-            redSchem = SchematicNode.getSchematicNode(Fight.getRedTeam().getSchematic()).getId();
-        } catch (NullPointerException e) {
-            redSchem = null;
-        }
+        Integer blueSchem = schematicId(Fight.getBlueTeam());
+        Integer redSchem = schematicId(Fight.getRedTeam());
 
-        int remainingTime = 0;
         Countdown timeOverCountdown = Wincondition.getTimeOverCountdown();
-        if (timeOverCountdown != null) {
-            remainingTime = timeOverCountdown.getTimeLeft();
-        }
+        int remainingTime = timeOverCountdown != null ? timeOverCountdown.getTimeLeft() : 0;
 
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             int fightId = create(gameMode, Config.world.getName(), starttime, remainingTime,
                     blueLeader, redLeader, blueSchem, redSchem, win, windescription);
 
@@ -132,9 +122,13 @@ public class FightStatistics {
             Files.move(FileRecorder.getFile().toPath(), FileSource.replayFile(fightId).toPath());
 
             markReplayAvailable(fightId);
-        } catch (Exception e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Failed to save statistics", e);
-        }
+        }).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Failed to save statistics", e));
+    }
+
+    /** {@code null} if the team has no schematic. */
+    private static Integer schematicId(FightTeam team) {
+        SchematicNode node = SchematicNode.getSchematicNode(team.getSchematic());
+        return node != null ? node.getId() : null;
     }
 
     private int getLeader(FightTeam team) {

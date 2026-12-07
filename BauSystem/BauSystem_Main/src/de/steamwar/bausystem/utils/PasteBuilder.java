@@ -20,6 +20,7 @@
 package de.steamwar.bausystem.utils;
 
 import com.sk89q.worldedit.EditSession;
+import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.function.pattern.WaterloggedRemover;
 import com.sk89q.worldedit.math.BlockVector3;
@@ -28,6 +29,7 @@ import com.sk89q.worldedit.world.block.BlockType;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import de.steamwar.bausystem.region.Point;
 import de.steamwar.bausystem.region.flags.ColorMode;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicData;
 import de.steamwar.sql.SchematicNode;
 import lombok.Getter;
@@ -181,11 +183,33 @@ public class PasteBuilder {
         return clipboardProvider.getClipboard();
     }
 
-    public EditSession run() {
+    public Result<EditSession, PasteError> run() {
         if (pastPoint == null) {
             throw new IllegalStateException("pastePoint is null");
         }
-        return FlatteningWrapper.impl.paste(this);
+        return FlatteningWrapper.impl.paste(this).mapErr(PasteError.Failed::new);
+    }
+
+    /** Why a paste did not happen. */
+    public sealed interface PasteError {
+        /** The schematic file could not be read. */
+        record FileUnloadable(IOException cause) implements PasteError {
+        }
+
+        /** The schematic in the database could not be read. */
+        record SchematicUnloadable(SchematicData.ClipboardError error) implements PasteError {
+            @Override
+            public Exception cause() {
+                return error.toException();
+            }
+        }
+
+        /** WorldEdit failed while pasting. */
+        record Failed(WorldEditException cause) implements PasteError {
+        }
+
+        /** For logging. */
+        Exception cause();
     }
 
     public interface ClipboardProvider {
@@ -205,9 +229,15 @@ public class PasteBuilder {
         private final File file;
         private final Clipboard clipboard;
 
-        public FileProvider(File file) {
+        private FileProvider(File file, Clipboard clipboard) {
             this.file = file;
-            this.clipboard = FlatteningWrapper.impl.loadSchematic(file);
+            this.clipboard = clipboard;
+        }
+
+        public static Result<ClipboardProvider, PasteError> load(File file) {
+            return FlatteningWrapper.impl.loadSchematic(file)
+                    .<ClipboardProvider>map(clipboard -> new FileProvider(file, clipboard))
+                    .mapErr(PasteError.FileUnloadable::new);
         }
 
         @Override
@@ -221,13 +251,15 @@ public class PasteBuilder {
         private final SchematicNode schematic;
         private final Clipboard clipboard;
 
-        public SchematicProvider(SchematicNode schematic) {
+        private SchematicProvider(SchematicNode schematic, Clipboard clipboard) {
             this.schematic = schematic;
-            try {
-                this.clipboard = new SchematicData(schematic).load();
-            } catch (IOException e) {
-                throw new SecurityException(e);
-            }
+            this.clipboard = clipboard;
+        }
+
+        public static Result<ClipboardProvider, PasteError> load(SchematicNode schematic) {
+            return SchematicData.loadLatest(schematic)
+                    .<ClipboardProvider>map(clipboard -> new SchematicProvider(schematic, clipboard))
+                    .mapErr(PasteError.SchematicUnloadable::new);
         }
 
         @Override

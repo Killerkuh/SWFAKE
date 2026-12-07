@@ -21,11 +21,11 @@ package de.steamwar.lobby;
 
 import de.steamwar.core.Core;
 import de.steamwar.entity.REntityServer;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.lobby.listener.AlphaWall;
 import de.steamwar.lobby.map.CustomMap;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -56,9 +56,7 @@ public class LobbySystem extends JavaPlugin {
 
         config = new Config(getConfig());
         spigotLinker = new SpigotLinker(this, message);
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (spigotLinker.link() instanceof Result.Err(var e)) {
             e.printStackTrace();
             Bukkit.shutdown();
             return;

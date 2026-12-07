@@ -19,6 +19,7 @@
 
 package de.steamwar.core;
 
+import de.steamwar.result.Result;
 import de.steamwar.sql.SWException;
 import de.steamwar.sql.internal.Statement;
 import org.bukkit.Bukkit;
@@ -72,11 +73,7 @@ public class CrashDetector {
                 }
                 lastMessage.set(curTime);
             }
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+            Result.catchingVoid(InterruptedException.class, () -> Thread.sleep(1000)); // re-sets the interrupt flag
         }
     }
 

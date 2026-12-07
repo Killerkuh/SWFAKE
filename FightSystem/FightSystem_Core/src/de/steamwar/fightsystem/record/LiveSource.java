@@ -19,29 +19,32 @@
 
 package de.steamwar.fightsystem.record;
 
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.Socket;
 import java.util.logging.Level;
 
 public class LiveSource extends PacketSource {
     private final Socket socket;
 
-    protected LiveSource(Socket socket) throws IOException {
-        super(socket.getInputStream());
+    private LiveSource(Socket socket, InputStream inputStream) {
+        super(inputStream);
         this.socket = socket;
         new PacketProcessor(this);
+    }
+
+    /** Replays the packets sent over the socket. */
+    static Result<LiveSource, IOException> accept(Socket socket) {
+        return Result.catching(IOException.class, socket::getInputStream).map(inputStream -> new LiveSource(socket, inputStream));
     }
 
     @Override
     public void close() {
         super.close();
-        try {
-            socket.close();
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "IOException on close", e);
-        }
+        Result.catchingVoid(IOException.class, () -> socket.close()).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "IOException on close", e));
     }
 
     @Override

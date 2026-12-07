@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.config.legacy;
 
+import de.steamwar.result.Result;
 import lombok.experimental.UtilityClass;
 import org.bukkit.configuration.serialization.ConfigurationSerialization;
 import org.bukkit.inventory.ItemStack;
@@ -86,10 +87,7 @@ public class YapionItemDeserializer {
 
     private Class<?> javaUtilClass(String type) {
         if (!type.startsWith("java.util.")) return null;
-        try {
-            return Class.forName(type);
-        } catch (ClassNotFoundException e) {
-            return null;
-        }
+        return Result.catching(ClassNotFoundException.class, () -> Class.forName(type))
+                .orElse(null);
     }
 }

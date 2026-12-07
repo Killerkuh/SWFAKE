@@ -25,6 +25,7 @@ import de.steamwar.bausystem.region.RegionSystem;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.api.Disable;
 import de.steamwar.linkage.api.Enable;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -57,18 +58,17 @@ public class StorageLib implements LuaLib, Enable, Disable {
     public void enable() {
         if (!storageDirectory.exists()) storageDirectory.mkdirs();
 
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             JsonObject jsonObject = JsonParser.parseReader(new FileReader(new File(storageDirectory, "global.json"))).getAsJsonObject();
             jsonObject.keySet().forEach(key -> {
                 GLOBAL_STORAGE.put(key, fromJson(jsonObject.get(key)));
             });
-        } catch (Exception e) {
-        }
+        });
 
         File regionStorageDirectory = new File(storageDirectory, "region");
         regionStorageDirectory.mkdirs();
         for (File regionStorage : regionStorageDirectory.listFiles()) {
-            try {
+            Result.catchingVoid(Exception.class, () -> {
                 JsonObject jsonObject = JsonParser.parseReader(new FileReader(regionStorage)).getAsJsonObject();
                 HashMap<String, LuaValue> map = new HashMap<>();
                 jsonObject.keySet().forEach(key -> {
@@ -76,14 +76,13 @@ public class StorageLib implements LuaLib, Enable, Disable {
                 });
                 Region region = RegionSystem.INSTANCE.getRegion(UUID.fromString(regionStorage.getName().substring(0, regionStorage.getName().length() - ".json".length()))).orElse(null);
                 REGION_STORAGE.put(region, map);
-            } catch (Exception e) {
-            }
+            });
         }
 
         File playerStorageDirectory = new File(storageDirectory, "player");
         playerStorageDirectory.mkdirs();
         for (File playerStorage : playerStorageDirectory.listFiles()) {
-            try {
+            Result.catchingVoid(Exception.class, () -> {
                 JsonObject jsonObject = JsonParser.parseReader(new FileReader(playerStorage)).getAsJsonObject();
                 HashMap<String, LuaValue> map = new HashMap<>();
                 jsonObject.keySet().forEach(key -> {
@@ -91,8 +90,7 @@ public class StorageLib implements LuaLib, Enable, Disable {
                 });
                 SteamwarUser steamwarUser = SteamwarUser.byId(Integer.parseInt(playerStorage.getName().substring(0, playerStorage.getName().length() - ".json".length())));
                 PLAYER_STORAGE.put(steamwarUser.getUUID(), map);
-            } catch (Exception e) {
-            }
+            });
         }
     }
 
@@ -105,15 +103,10 @@ public class StorageLib implements LuaLib, Enable, Disable {
             if (jsonPrimitive.isBoolean()) {
                 return LuaValue.valueOf(jsonPrimitive.getAsBoolean());
             }
-            if (jsonPrimitive.isNumber()) {
-                try {
-                    return LuaValue.valueOf(jsonPrimitive.getAsInt());
-                } catch (NumberFormatException e) {
-                }
-                try {
-                    return LuaValue.valueOf(jsonPrimitive.getAsDouble());
-                } catch (NumberFormatException e) {
-                }
+            if (jsonPrimitive.isNumber()
+                    && Result.<LuaValue, NumberFormatException>catching(NumberFormatException.class, () -> LuaValue.valueOf(jsonPrimitive.getAsInt()))
+                    .recover(e -> Result.catching(NumberFormatException.class, () -> LuaValue.valueOf(jsonPrimitive.getAsDouble()))) instanceof Result.Ok(var number)) {
+                return number;
             }
             if (jsonPrimitive.isString()) {
                 return LuaValue.valueOf(jsonPrimitive.getAsString());
@@ -136,33 +129,30 @@ public class StorageLib implements LuaLib, Enable, Disable {
     @Override
     public void disable() {
         if (!storageDirectory.exists()) storageDirectory.mkdirs();
-        try {
+        Result.catchingVoid(IOException.class, () -> {
             FileWriter fileWriter = new FileWriter(new File(storageDirectory, "global.json"));
             gson.toJson(toJson(GLOBAL_STORAGE), fileWriter);
             fileWriter.close();
-        } catch (IOException e) {
-        }
+        });
 
         File regionStorageDirectory = new File(storageDirectory, "region");
         regionStorageDirectory.mkdirs();
         for (Map.Entry<Region, HashMap<String, LuaValue>> entry : REGION_STORAGE.entrySet()) {
-            try {
+            Result.catchingVoid(IOException.class, () -> {
                 FileWriter fileWriter = new FileWriter(new File(regionStorageDirectory, entry.getKey().getID().toString() + ".json"));
                 gson.toJson(toJson(entry.getValue()), fileWriter);
                 fileWriter.close();
-            } catch (IOException e) {
-            }
+            });
         }
 
         File playerStorageDirectory = new File(storageDirectory, "player");
         playerStorageDirectory.mkdirs();
         for (Map.Entry<UUID, HashMap<String, LuaValue>> entry : PLAYER_STORAGE.entrySet()) {
-            try {
+            Result.catchingVoid(IOException.class, () -> {
                 FileWriter fileWriter = new FileWriter(new File(playerStorageDirectory, SteamwarUser.get(entry.getKey()).getId() + ".json"));
                 gson.toJson(toJson(entry.getValue()), fileWriter);
                 fileWriter.close();
-            } catch (IOException e) {
-            }
+            });
         }
     }
 
@@ -180,17 +170,11 @@ public class StorageLib implements LuaLib, Enable, Disable {
         if (luaValue.isnil()) {
             return JsonNull.INSTANCE;
         }
-        try {
-            return new JsonPrimitive(luaValue.checkboolean());
-        } catch (Exception e) {
-        }
-        try {
-            return new JsonPrimitive(luaValue.checkint());
-        } catch (Exception e) {
-        }
-        try {
-            return new JsonPrimitive(luaValue.checkdouble());
-        } catch (Exception e) {
+        // The first of boolean, int and double the value converts to
+        if (Result.catching(Exception.class, () -> new JsonPrimitive(luaValue.checkboolean()))
+                .recover(e -> Result.catching(Exception.class, () -> new JsonPrimitive(luaValue.checkint())))
+                .recover(e -> Result.catching(Exception.class, () -> new JsonPrimitive(luaValue.checkdouble()))) instanceof Result.Ok(var primitive)) {
+            return primitive;
         }
 
         if (luaValue.isstring()) {
@@ -202,10 +186,7 @@ public class StorageLib implements LuaLib, Enable, Disable {
             for (LuaValue key : luaTable.keys()) {
                 JsonElement value = toJson(luaTable.get(key));
                 if (value == null) continue;
-                try {
-                    jsonObject.add(key.checkjstring(), value);
-                } catch (Exception e) {
-                }
+                Result.catchingVoid(Exception.class, () -> jsonObject.add(key.checkjstring(), value));
             }
             return jsonObject;
         }

@@ -19,9 +19,11 @@
 
 package de.steamwar.bausystem.region.fixed;
 
+import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import de.steamwar.bausystem.region.*;
 import de.steamwar.bausystem.utils.PasteBuilder;
+import de.steamwar.result.Result;
 import de.steamwar.sql.GameModeConfig;
 import lombok.NonNull;
 import lombok.Setter;
@@ -68,8 +70,8 @@ public final class FixedGlobalRegion implements Region {
 
         @Nullable
         @Override
-        public Clipboard copy(boolean extension) {
-            return null;
+        public Result<Clipboard, WorldEditException> copy(boolean extension) {
+            return Result.ok(null); // The global region has nothing to copy
         }
 
         @Nullable
@@ -79,7 +81,8 @@ public final class FixedGlobalRegion implements Region {
         }
 
         @Override
-        public void reset(PasteBuilder pasteBuilder, boolean extension) {
+        public Result<Void, PasteBuilder.PasteError> reset(PasteBuilder pasteBuilder, boolean extension) {
+            return Result.ok();
         }
 
         @Override

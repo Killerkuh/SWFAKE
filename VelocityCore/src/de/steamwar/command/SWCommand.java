@@ -23,6 +23,7 @@ import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.command.SimpleCommand.Invocation;
 import de.steamwar.messages.Chatter;
 import de.steamwar.messages.Message;
+import de.steamwar.result.Result;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.discord.DiscordBot;
@@ -139,10 +140,10 @@ public class SWCommand extends AbstractSWCommand<Chatter> {
 
     @Register(noTabComplete = true)
     public void internalHelp(Chatter sender, String... args) {
-        try {
+        if (Result.catchingVoid(Exception.class, () -> {
             sender.prefixless("COMMAND_HELP_HEAD", name);
             defaultHelpMessages.forEach(sender::prefixless);
-        } catch (Exception e) {
+        }) instanceof Result.Err(var e)) {
             VelocityCore.getLogger().log(Level.WARNING, "Failed to send help message", e);
             return;
         }
@@ -174,13 +175,11 @@ public class SWCommand extends AbstractSWCommand<Chatter> {
     }
 
     private void send(Chatter chatter, SubCommand<Chatter> subCommand) {
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             for (String s : subCommand.description) {
                 String hover = "§8/§e" + name + " " + String.join(" ", subCommand.subCommand);
                 chatter.prefixless(s, new Message("PLAIN_STRING", hover), ClickEvent.suggestCommand("/" + name + " " + String.join(" ", subCommand.subCommand)));
             }
-        } catch (Exception e) {
-            VelocityCore.getLogger().log(Level.WARNING, "Failed to send description of registered method '%s' with description '%s'".formatted(subCommand.method, Arrays.toString(subCommand.description)), e);
-        }
+        }).onErr(e -> VelocityCore.getLogger().log(Level.WARNING, "Failed to send description of registered method '%s' with description '%s'".formatted(subCommand.method, Arrays.toString(subCommand.description)), e));
     }
 }

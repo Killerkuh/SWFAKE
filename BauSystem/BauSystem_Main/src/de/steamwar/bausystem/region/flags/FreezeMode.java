@@ -20,6 +20,7 @@
 package de.steamwar.bausystem.region.flags;
 
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -51,13 +52,7 @@ public enum FreezeMode implements Flag.Value<FreezeMode> {
 
     @Override
     public FreezeMode getValueOf(final String name) {
-        try {
-            return FreezeMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            if (name.equalsIgnoreCase("false")) {
-                return FreezeMode.INACTIVE;
-            }
-            return FreezeMode.INACTIVE;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> FreezeMode.valueOf(name.toUpperCase()))
+                .orElseGet(e -> FreezeMode.INACTIVE);
     }
 }

@@ -20,6 +20,7 @@
 package de.steamwar.bausystem.features.simulator.storage;
 
 import de.steamwar.bausystem.features.simulator.data.Simulator;
+import de.steamwar.result.Result;
 import lombok.experimental.UtilityClass;
 
 import java.io.File;
@@ -67,10 +68,7 @@ public class SimulatorSaver {
         });
 
         File file = new File(directory, simulator.getName() + ".sim");
-        try {
-            SimulatorConfig.STORE.save(file, config);
-        } catch (IOException e) {
-            // Ignore
-        }
+        // Ignore
+        Result.catchingVoid(IOException.class, () -> SimulatorConfig.STORE.save(file, config));
     }
 }

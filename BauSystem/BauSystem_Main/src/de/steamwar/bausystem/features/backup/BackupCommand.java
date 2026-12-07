@@ -30,6 +30,7 @@ import de.steamwar.command.TypeMapper;
 import de.steamwar.inventory.SWItem;
 import de.steamwar.inventory.SWListInv;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import net.md_5.bungee.api.chat.ClickEvent;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -136,10 +137,7 @@ public class BackupCommand extends SWCommand {
         if (checkGlobalRegion(region, p)) {
             return Collections.emptyList();
         }
-        try {
-            return region.getBackups().list();
-        } catch (NullPointerException e) {
-            return Collections.emptyList();
-        }
+        return Result.catching(NullPointerException.class, () -> region.getBackups().list())
+                .orElse(Collections.emptyList());
     }
 }

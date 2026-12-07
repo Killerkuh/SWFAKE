@@ -21,6 +21,7 @@ package de.steamwar.bausystem.features.simulator.gui.base;
 
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.inventory.SWAnvilInv;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -50,20 +51,16 @@ public class SimulatorAnvilGui<T extends Number> {
             }, 0);
         });
         anvilInv.setCallback(s -> {
-            T t;
-            try {
-                t = mapper.apply(s);
-            } catch (NumberFormatException e) {
+            if (!(Result.catching(NumberFormatException.class, () -> mapper.apply(s)) instanceof Result.Ok(var t))) {
                 error.set(true);
                 return;
             }
-            try {
+            // Ignore
+            Result.catchingVoid(Exception.class, () -> {
                 if (!value.apply(t)) {
                     error.set(true);
                 }
-            } catch (Exception e) {
-                // Ignore
-            }
+            });
         });
     }
 

@@ -30,6 +30,7 @@ import de.steamwar.bausystem.features.simulator.data.redstone.RedstoneElement;
 import de.steamwar.bausystem.features.simulator.data.redstone.RedstonePhase;
 import de.steamwar.bausystem.features.simulator.data.tnt.TNTElement;
 import de.steamwar.bausystem.features.simulator.data.tnt.TNTPhase;
+import de.steamwar.result.Result;
 import org.bukkit.util.Vector;
 
 import java.io.File;
@@ -47,10 +48,7 @@ public class SimFormatSimulatorLoader implements SimulatorLoader {
             return Optional.empty();
         }
 
-        SimulatorConfig config;
-        try {
-            config = SimulatorConfig.STORE.load(file);
-        } catch (JsonParseException | IllegalStateException | IOException e) {
+        if (!(Result.<SimulatorConfig, Exception>catching(JsonParseException.class, IllegalStateException.class, IOException.class, () -> SimulatorConfig.STORE.load(file)) instanceof Result.Ok(var config))) {
             return Optional.empty();
         }
 

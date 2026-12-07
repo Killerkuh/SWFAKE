@@ -24,10 +24,12 @@ import de.steamwar.inventory.SWInventory;
 import de.steamwar.network.NetworkSender;
 import de.steamwar.network.packets.client.PrepareSchemPacket;
 import de.steamwar.providers.BauServerInfo;
+import de.steamwar.result.Result;
 import de.steamwar.schematicsystem.SchematicSystem;
 import de.steamwar.schematicsystem.autocheck.AutoChecker;
 import de.steamwar.schematicsystem.autocheck.AutoCheckerResult;
 import de.steamwar.sql.*;
+import de.steamwar.sql.SchematicData.ClipboardError;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -41,7 +43,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-import java.io.IOException;
 import java.util.*;
 import java.util.function.IntFunction;
 import java.util.function.UnaryOperator;
@@ -379,17 +380,18 @@ public class SchematicCommandUtils {
             return;
         }
 
-        try {
-            new SchematicData(node, revision).loadToPlayer(player);
-            SchematicSystem.MESSAGE.send("UTIL_LOAD_DONE", player, node.getName());
-            Bukkit.getLogger().log(Level.INFO, "{0} has loaded Schematic {1} {2}", new Object[]{player.getName(), node.getId(), node.getName()});
-        } catch (NoClipboardException e) {
-            SchematicSystem.MESSAGE.send("UTIL_LOAD_NO_DATA", player);
-        } catch (IllegalArgumentException e) {
-            SchematicSystem.MESSAGE.send("UTIL_LOAD_ILLEGAL_REVISION", player, revision);
-        } catch (Exception e) {
-            SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
-            Bukkit.getLogger().log(Level.INFO, e.getMessage(), e);
+        switch (SchematicData.of(node, revision).flatMap(data -> data.loadToPlayer(player))) {
+            case Result.Ok(var ignored) -> {
+                SchematicSystem.MESSAGE.send("UTIL_LOAD_DONE", player, node.getName());
+                Bukkit.getLogger().log(Level.INFO, "{0} has loaded Schematic {1} {2}", new Object[]{player.getName(), node.getId(), node.getName()});
+            }
+            case Result.Err(ClipboardError.MissingRevision(var missing)) -> SchematicSystem.MESSAGE.send("UTIL_LOAD_ILLEGAL_REVISION", player, missing);
+            case Result.Err(ClipboardError.Directory()) -> SchematicSystem.MESSAGE.send("UTIL_LOAD_DIR", player);
+            case Result.Err(ClipboardError.NoClipboard()) -> SchematicSystem.MESSAGE.send("UTIL_LOAD_NO_DATA", player);
+            case Result.Err(ClipboardError.Failed(var e)) -> {
+                SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
+                Bukkit.getLogger().log(Level.INFO, e.getMessage(), e);
+            }
         }
     }
 
@@ -479,12 +481,13 @@ public class SchematicCommandUtils {
 
     private static boolean autoCheckSchem(Player player, SchematicNode node, GameModeConfig<Material, String> checkSchemType) {
         AutoCheckerResult result;
-        try {
-            result = AutoChecker.impl.check(new SchematicData(node).load(), checkSchemType);
-        } catch (IOException e) {
-            SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
-            SchematicSystem.getInstance().getLogger().throwing(SchematicCommandUtils.class.getName(), "changeType", e);
-            return false;
+        switch (SchematicData.loadLatest(node)) {
+            case Result.Ok(var clipboard) -> result = AutoChecker.impl.check(clipboard, checkSchemType);
+            case Result.Err(var error) -> {
+                SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
+                SchematicSystem.getInstance().getLogger().throwing(SchematicCommandUtils.class.getName(), "changeType", error.toException());
+                return false;
+            }
         }
         if (!result.isOk()) {
             SchematicSystem.MESSAGE.send("UTIL_TYPE_ERROR", player);

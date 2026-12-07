@@ -39,7 +39,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 public class SWInventory implements Listener {
 
@@ -60,13 +59,9 @@ public class SWInventory implements Listener {
         open();
     }
 
-    public SWInventory(Player p, Supplier<Inventory> inventoryConstructor) {
+    public SWInventory(Player p, Inventory inventory) {
         player = p;
-        try {
-            inventory = inventoryConstructor.get();
-        } catch (Exception e) {
-            throw new SecurityException("Could not construct inventory", e);
-        }
+        this.inventory = inventory;
     }
 
     public void addCloseCallback(InvCallback c) {

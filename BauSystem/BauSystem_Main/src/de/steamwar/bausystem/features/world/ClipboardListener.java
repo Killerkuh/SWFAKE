@@ -21,6 +21,7 @@ package de.steamwar.bausystem.features.world;
 
 import de.steamwar.bausystem.Permission;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.sql.NodeData;
 import de.steamwar.sql.SchematicData;
 import de.steamwar.sql.SchematicNode;
@@ -39,39 +40,29 @@ public class ClipboardListener implements Listener {
     public void onLogin(PlayerJoinEvent e) {
         if (!Permission.SUPERVISOR.hasPermission(e.getPlayer())) return;
 
-        SchematicNode schematic;
-        try {
-            schematic = SchematicNode.getSchematicNode(SteamwarUser.get(e.getPlayer().getUniqueId()).getId(), CLIPBOARD_SCHEMNAME, (Integer) null);
-        } catch (Exception ex) {
-            return;
-        }
-        if (schematic == null) return;
-        try {
-            new SchematicData(schematic).loadToPlayer(e.getPlayer());
-        } catch (Exception ex) {
-            // ignore cause players do all kind of stuff with schematics.... like massively oversized schems
-            schematic.delete();
-        }
+        Result<SchematicNode, Exception> stored = Result.catching(Exception.class, () -> SchematicNode.getSchematicNode(SteamwarUser.get(e.getPlayer().getUniqueId()).getId(), CLIPBOARD_SCHEMNAME, (Integer) null));
+        if (!(stored instanceof Result.Ok(var schematic)) || schematic == null) return;
+
+        // Delete what cannot be loaded, players do all kind of stuff with schematics.... like massively oversized schems
+        SchematicData.of(schematic)
+                .flatMap(data -> data.loadToPlayer(e.getPlayer()))
+                .onErr(error -> schematic.delete());
     }
 
     @EventHandler
     public void onLogout(PlayerQuitEvent e) {
         if (!Permission.SUPERVISOR.hasPermission(e.getPlayer())) return;
 
-        SchematicNode schematic = SchematicNode.getSchematicNode(SteamwarUser.get(e.getPlayer().getUniqueId()).getId(), CLIPBOARD_SCHEMNAME, (Integer) null);
-        boolean newSchem = false;
-        if (schematic == null) {
-            schematic = SchematicNode.createSchematic(SteamwarUser.get(e.getPlayer().getUniqueId()).getId(), CLIPBOARD_SCHEMNAME, null);
-            newSchem = true;
-        }
+        SchematicNode existing = SchematicNode.getSchematicNode(SteamwarUser.get(e.getPlayer().getUniqueId()).getId(), CLIPBOARD_SCHEMNAME, (Integer) null);
+        boolean newSchem = existing == null;
+        SchematicNode schematic = newSchem ? SchematicNode.createSchematic(SteamwarUser.get(e.getPlayer().getUniqueId()).getId(), CLIPBOARD_SCHEMNAME, null) : existing;
 
-        try {
-            NodeData.get(schematic).forEach(NodeData::delete);
-            SchematicData.saveFromPlayer(e.getPlayer(), schematic);
-        } catch (Exception ex) {
-            if (newSchem) {
-                schematic.delete();
-            }
-        }
+        // Errors are dropped on purpose, as before: a player leaving with no clipboard is normal.
+        Result.catchingVoid(Exception.class, () -> NodeData.get(schematic).forEach(NodeData::delete))
+                .<SchematicData.ClipboardError>mapErr(SchematicData.ClipboardError.Failed::new)
+                .flatMap(ignored -> SchematicData.saveFromPlayer(e.getPlayer(), schematic))
+                .onErr(error -> {
+                    if (newSchem) schematic.delete();
+                });
     }
 }

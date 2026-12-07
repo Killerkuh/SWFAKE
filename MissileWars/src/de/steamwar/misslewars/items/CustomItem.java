@@ -24,6 +24,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import de.steamwar.misslewars.MissileWars;
 import de.steamwar.misslewars.scripts.ScriptedItem;
+import de.steamwar.result.Result;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -62,22 +63,24 @@ public class CustomItem extends SpecialItem {
         scriptedItem.execute(ScriptedItem.EventType.onHit, e, l);
     }
 
-    public static void init() {
+    public static Result<Void, Exception> init() {
         File itemsFolder = new File(MissileWars.getPlugin().getDataFolder(), "items");
         if (!itemsFolder.exists() || !itemsFolder.canRead() || !itemsFolder.isDirectory()) {
-            throw new SecurityException("Items could not be loaded");
+            return Result.err(new IllegalStateException("Items could not be loaded"));
         }
         for (File itemFile : Objects.requireNonNull(itemsFolder.listFiles())) {
             if (!itemFile.canRead() || !itemFile.isFile()) continue;
             if (!itemFile.getName().endsWith(".json")) continue;
-            try {
-                JsonObject jsonObject = new JsonParser().parse(new FileReader(itemFile)).getAsJsonObject();
-                new CustomItem(new ScriptedItem(jsonObject));
-            } catch (JsonSyntaxException | IOException e) {
-                e.printStackTrace();
-                throw new SecurityException("Item JSON error " + itemFile, e);
+            Result<ScriptedItem, Exception> item = Result.<JsonObject, Exception>catching(JsonSyntaxException.class, IOException.class, () -> new JsonParser().parse(new FileReader(itemFile)).getAsJsonObject())
+                    .flatMap(ScriptedItem::load);
+            switch (item) {
+                case Result.Ok(var scriptedItem) -> new CustomItem(scriptedItem);
+                case Result.Err(var e) -> {
+                    return Result.err(new IllegalArgumentException("Item JSON error " + itemFile, e));
+                }
             }
         }
+        return Result.ok();
     }
 
     public ScriptedItem getScriptedItem() {

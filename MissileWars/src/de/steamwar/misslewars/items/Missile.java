@@ -25,6 +25,7 @@ import com.sk89q.worldedit.bukkit.BukkitWorld;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.mask.BlockTypeMask;
 import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
@@ -35,6 +36,8 @@ import com.sk89q.worldedit.util.SideEffectSet;
 import com.sk89q.worldedit.world.World;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import de.steamwar.misslewars.MissileWars;
+import de.steamwar.result.Parse;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -55,38 +58,44 @@ public class Missile extends SpecialItem {
     private final Clipboard clipboard;
     private final ItemStack item;
 
-    private Missile(File missileFile) {
-        String[] strings = missileFile.getName().split("\\.");
-        String name = strings[0];
-        String material = strings[1];
-        if (!material.endsWith("_SPAWN_EGG")) material += "_SPAWN_EGG";
-        Material itemType = Material.valueOf(material);
-
-        ClipboardFormat format = ClipboardFormats.findByFile(missileFile);
-        try {
-            assert format != null;
-            clipboard = format.getReader(new FileInputStream(missileFile)).read();
-        } catch (IOException e) {
-            throw new SecurityException("Corrupt missile");
-        }
-
-        List<String> lore = new ArrayList<>();
-        lore(lore, strings, 2, "§7Speed");
-        lore(lore, strings, 3, "§7Size");
-
-        EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(world, -1);
-        BlockTypeMask blockTypeMask = new BlockTypeMask(clipboard, BlockTypes.TNT);
-        lore.add("§7TNT §8: §e" + e.countBlocks(clipboard.getRegion(), blockTypeMask));
-
+    private Missile(Clipboard clipboard, Material itemType, String name, List<String> lore) {
+        this.clipboard = clipboard;
         item = createItem(itemType, "§c" + name, 1, lore);
     }
 
-    private void lore(List<String> lore, String[] args, int index, String tag) {
-        if (args.length > index) {
-            lore.add(tag + " §8: §e" + Integer.parseInt(args[index]) + "§8/§77");
-        } else {
-            lore.add(tag + " §8: §e0§8/§77");
-        }
+    /** The file is named {@code name.material[.speed[.size]].schem}. */
+    public static Result<Missile, Exception> load(File missileFile) {
+        String[] strings = missileFile.getName().split("\\.");
+        String material = strings[1].endsWith("_SPAWN_EGG") ? strings[1] : strings[1] + "_SPAWN_EGG";
+        return Result.catching(IllegalArgumentException.class, () -> Material.valueOf(material))
+                .<Exception>mapErr(e -> e)
+                .flatMap(itemType -> readClipboard(missileFile)
+                        .<Exception>mapErr(e -> e)
+                        .flatMap(clipboard -> lore(strings, clipboard)
+                                .<Exception>mapErr(e -> e)
+                                .map(lore -> new Missile(clipboard, itemType, strings[0], lore))));
+    }
+
+    private static Result<Clipboard, IOException> readClipboard(File missileFile) {
+        ClipboardFormat format = ClipboardFormats.findByFile(missileFile);
+        if (format == null) return Result.err(new IOException("Unknown schematic format of " + missileFile));
+        return Result.using(IOException.class, () -> format.getReader(new FileInputStream(missileFile)), ClipboardReader::read);
+    }
+
+    private static Result<List<String>, NumberFormatException> lore(String[] strings, Clipboard clipboard) {
+        return level(strings, 2).flatMap(speed -> level(strings, 3).map(size -> {
+            EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(world, -1);
+            BlockTypeMask blockTypeMask = new BlockTypeMask(clipboard, BlockTypes.TNT);
+            List<String> lore = new ArrayList<>();
+            lore.add("§7Speed §8: §e" + speed + "§8/§77");
+            lore.add("§7Size §8: §e" + size + "§8/§77");
+            lore.add("§7TNT §8: §e" + e.countBlocks(clipboard.getRegion(), blockTypeMask));
+            return lore;
+        }));
+    }
+
+    private static Result<Integer, NumberFormatException> level(String[] strings, int index) {
+        return strings.length > index ? Parse.integer(strings[index]) : Result.ok(0);
     }
 
     @Override
@@ -130,16 +139,20 @@ public class Missile extends SpecialItem {
         return true;
     }
 
-    public static void init() {
+    public static Result<Void, Exception> init() {
         File missileFolder = new File(MissileWars.getPlugin().getDataFolder(), "missiles");
         if (!missileFolder.exists() || !missileFolder.canRead() || !missileFolder.isDirectory()) {
-            throw new SecurityException("Missiles could not be loaded");
+            return Result.err(new IllegalStateException("Missiles could not be loaded"));
         }
         for (File missileFile : Objects.requireNonNull(missileFolder.listFiles())) {
             if (!missileFile.canRead() || !missileFile.isFile()) continue;
             if (!missileFile.getName().endsWith(".schem")) continue;
-            new Missile(missileFile);
+            // A loaded missile registers itself as a special item
+            if (load(missileFile) instanceof Result.Err(var e)) {
+                return Result.err(new IllegalArgumentException("Corrupt missile " + missileFile, e));
+            }
         }
+        return Result.ok();
     }
 
 }

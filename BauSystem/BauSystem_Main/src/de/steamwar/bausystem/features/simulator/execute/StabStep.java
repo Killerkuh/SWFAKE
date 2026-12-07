@@ -23,6 +23,7 @@ import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.features.simulator.SimulatorWatcher;
 import de.steamwar.bausystem.utils.bossbar.BauSystemBossbar;
 import de.steamwar.bausystem.utils.bossbar.BossBarService;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
@@ -81,14 +82,9 @@ public abstract class StabStep {
             bossbar(bossbar, true);
         }
         new Thread(() -> {
-            try {
-                Thread.sleep(4000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } finally {
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    BossBarService.instance.remove(player, data.region, "simulator_stab_generator");
-                }
+            Result.catchingVoid(InterruptedException.class, () -> Thread.sleep(4000)); // re-sets the interrupt flag
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                BossBarService.instance.remove(player, data.region, "simulator_stab_generator");
             }
         }).start();
     }

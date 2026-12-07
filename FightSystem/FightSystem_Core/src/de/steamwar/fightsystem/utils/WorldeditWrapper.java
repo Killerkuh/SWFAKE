@@ -42,6 +42,7 @@ import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.FightSystem;
+import de.steamwar.result.Result;
 import de.steamwar.sql.NodeData;
 import de.steamwar.sql.SchematicData;
 import de.steamwar.sql.SchematicNode;
@@ -113,16 +114,12 @@ public class WorldeditWrapper {
         return new Vector(dims.x(), dims.y(), dims.z());
     }
 
-    public Clipboard loadChar(String charName) throws IOException {
+    public Result<Clipboard, IOException> loadChar(String charName) {
         File file = new File(FightSystem.getPlugin().getDataFolder(), "text/" + charName + ".schem");
-        Clipboard clipboard;
-        try (ClipboardReader reader = Objects.requireNonNull(ClipboardFormats.findByFile(file)).getReader(new FileInputStream(file))) {
-            clipboard = reader.read();
-        }
-        return clipboard;
+        return Result.using(IOException.class, () -> Objects.requireNonNull(ClipboardFormats.findByFile(file)).getReader(new FileInputStream(file)), ClipboardReader::read);
     }
 
-    public void saveSchem(SchematicNode schem, Region region, int minY) throws WorldEditException {
+    public Result<Void, Exception> saveSchem(SchematicNode schem, Region region, int minY) {
         World w = new BukkitWorld(Config.world);
         BlockVector3 min = BlockVector3.at(region.getMinX(), minY, region.getMinZ());
         CuboidRegion cuboidRegion = new CuboidRegion(w, min, BlockVector3.at(region.getMaxX(), region.getMaxY(), region.getMaxZ()).subtract(BlockVector3.ONE));
@@ -132,17 +129,15 @@ public class WorldeditWrapper {
                 WorldEdit.getInstance().getEditSessionFactory().getEditSession(w, -1), cuboidRegion, clipboard, min
         );
         forwardExtentCopy.setCopyingEntities(false);
-        Operations.complete(forwardExtentCopy);
 
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try {
-            ClipboardWriter writer = BuiltInClipboardFormat.SPONGE_SCHEMATIC.getWriter(outputStream);
-            writer.write(clipboard);
-            writer.close();
-        } catch (IOException e) {
-            throw new SecurityException(e);
-        }
+        return Result.<Exception>catchingVoid(WorldEditException.class, IOException.class, () -> {
+            Operations.complete(forwardExtentCopy);
 
-        SchematicData.saveFromBytes(schem, outputStream.toByteArray(), NodeData.SchematicFormat.SPONGE_V2);
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (ClipboardWriter writer = BuiltInClipboardFormat.SPONGE_SCHEMATIC.getWriter(outputStream)) {
+                writer.write(clipboard);
+            }
+            SchematicData.saveFromBytes(schem, outputStream.toByteArray(), NodeData.SchematicFormat.SPONGE_V2);
+        });
     }
 }

@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -50,13 +51,7 @@ public enum NoGravityMode implements Flag.Value<NoGravityMode> {
 
     @Override
     public NoGravityMode getValueOf(final String name) {
-        try {
-            return NoGravityMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            if (name.equalsIgnoreCase("false")) {
-                return NoGravityMode.INACTIVE;
-            }
-            return NoGravityMode.ACTIVE;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> NoGravityMode.valueOf(name.toUpperCase()))
+                .orElseGet(e -> name.equalsIgnoreCase("false") ? NoGravityMode.INACTIVE : NoGravityMode.ACTIVE);
     }
 }

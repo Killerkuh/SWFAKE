@@ -33,6 +33,7 @@ import de.steamwar.messages.Message;
 import de.steamwar.messages.PlayerChatter;
 import de.steamwar.network.packets.server.BaumemberUpdatePacket;
 import de.steamwar.persistent.Bauserver;
+import de.steamwar.result.Result;
 import de.steamwar.sql.BauweltMember;
 import de.steamwar.sql.GameModeConfig;
 import de.steamwar.sql.SteamwarUser;
@@ -46,9 +47,11 @@ import de.steamwar.velocitycore.network.NetworkSender;
 import de.steamwar.velocitycore.util.BauLock;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Collection;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 
 @Linked
 @EventMode(false)
@@ -186,11 +189,8 @@ public class BauCommand extends SWCommand {
 
             sendBaumemberUpdate(owner.user().getUUID());
 
-            try {
-                deletePlayerData(owner, user);
-            } catch (Exception e) {
-                // Ignore this silently since it does not matter in any way if the data is not deleted properly.
-            }
+            // Ignore this silently since it does not matter in any way if the data is not deleted properly.
+            Result.catchingVoid(Exception.class, () -> deletePlayerData(owner, user));
 
             member.system("BAU_DELMEMBER_DELETED_TARGET", owner);
             owner.system("BAU_DELMEMBER_DELETED");
@@ -258,9 +258,15 @@ public class BauCommand extends SWCommand {
                     subserver.stop();
                 }
 
-                SubserverSystem.deleteFolder(VelocityCore.local, world);
-                SubserverSystem.deleteFolder(VelocityCore.local, ServerStarter.checkpointDir(version.getServerDirectory("Bau"), String.valueOf(sender.user().getId())).getPath());
-                sender.system("BAU_DELETE_DELETED");
+                Result<Void, IOException> deleted = SubserverSystem.deleteFolder(VelocityCore.local, world)
+                        .flatMap(ignored -> SubserverSystem.deleteFolder(VelocityCore.local, ServerStarter.checkpointDir(version.getServerDirectory("Bau"), String.valueOf(sender.user().getId())).getPath()));
+                switch (deleted) {
+                    case Result.Ok(var ignored) -> sender.system("BAU_DELETE_DELETED");
+                    case Result.Err(var e) -> {
+                        VelocityCore.getLogger().log(Level.SEVERE, "Could not delete the world of " + sender.user().getUserName(), e);
+                        sender.system("BAU_DELETE_FAILED");
+                    }
+                }
             }).schedule();
 
             inventory.close();

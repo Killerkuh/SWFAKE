@@ -21,12 +21,12 @@ package de.steamwar.schematicsystem.commands;
 
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.schematicsystem.SchematicSystem;
 import de.steamwar.schematicsystem.commands.schematiccommand.SchematicCommandUtils;
 import de.steamwar.sql.*;
+import de.steamwar.sql.SchematicData.ClipboardError;
 import org.bukkit.entity.Player;
-
-import java.io.IOException;
 
 @Linked
 public class DownloadCommand extends SWCommand {
@@ -37,29 +37,21 @@ public class DownloadCommand extends SWCommand {
     @Register(help = true)
     public void genericCommand(Player player, String... args) {
         SteamwarUser user = SteamwarUser.get(player.getUniqueId());
-        SchematicNode copyNode = SchematicNode.getSchematicNode(user.getId(), "//copy", (Integer) null);
-        boolean newSchem = false;
-        if (copyNode == null) {
-            copyNode = SchematicNode.createSchematicNode(user.getId(), "//copy", null, SchematicType.Normal.toDB(), "");
-            newSchem = true;
-        }
+        SchematicNode existing = SchematicNode.getSchematicNode(user.getId(), "//copy", (Integer) null);
+        boolean newSchem = existing == null;
+        SchematicNode copyNode = newSchem ? SchematicNode.createSchematicNode(user.getId(), "//copy", null, SchematicType.Normal.toDB(), "") : existing;
 
-        try {
-            SchematicData.saveFromPlayer(player, copyNode);
-        } catch (IOException e) {
-            SchematicSystem.MESSAGE.send("DOWNLOAD_ERROR", player);
-            if (newSchem) {
-                copyNode.delete();
-            }
-            throw new SecurityException(e);
-        } catch (NoClipboardException e) {
-            SchematicSystem.MESSAGE.send("COMMAND_SAVE_CLIPBOARD_EMPTY", player);
-            if (newSchem) {
-                copyNode.delete();
-            }
-            return;
-        }
+        Result<Void, ClipboardError> saved = SchematicData.saveFromPlayer(player, copyNode).onErr(error -> {
+            if (newSchem) copyNode.delete();
+        });
 
-        SchematicCommandUtils.download(player, copyNode);
+        switch (saved) {
+            case Result.Ok(var ignored) -> SchematicCommandUtils.download(player, copyNode);
+            case Result.Err(ClipboardError.NoClipboard()) -> SchematicSystem.MESSAGE.send("COMMAND_SAVE_CLIPBOARD_EMPTY", player);
+            case Result.Err(var error) -> {
+                SchematicSystem.MESSAGE.send("DOWNLOAD_ERROR", player);
+                throw error.toException();
+            }
+        }
     }
 }

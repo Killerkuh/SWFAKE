@@ -20,13 +20,13 @@
 package de.steamwar.misslewars;
 
 import de.steamwar.core.WorldIdentifier;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.misslewars.items.CustomItem;
 import de.steamwar.misslewars.items.Missile;
 import de.steamwar.misslewars.slowmo.SlowMoRunner;
 import de.steamwar.network.NetworkSender;
 import de.steamwar.network.packets.common.FightEndsPacket;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import org.bukkit.*;
 import org.bukkit.entity.Entity;
@@ -68,16 +68,17 @@ public class MissileWars extends JavaPlugin {
                 // No Init needed for MissileWars!
             }
         };
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (spigotLinker.link() instanceof Result.Err(var e)) {
             e.printStackTrace();
             Bukkit.shutdown();
             return;
         }
 
-        Missile.init();
-        CustomItem.init();
+        if (Missile.init().flatMap(ignored -> CustomItem.init()) instanceof Result.Err(var e)) {
+            e.printStackTrace();
+            Bukkit.shutdown();
+            return;
+        }
 
         StateDependent.setupState(fightState);
 

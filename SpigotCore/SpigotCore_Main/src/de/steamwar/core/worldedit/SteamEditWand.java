@@ -30,6 +30,7 @@ import com.sk89q.worldedit.regions.selector.CuboidRegionSelector;
 import com.sk89q.worldedit.regions.selector.limit.PermissiveSelectorLimits;
 import de.steamwar.core.Core;
 import de.steamwar.inventory.SWItem;
+import de.steamwar.result.Result;
 import io.papermc.paper.event.player.PlayerPickBlockEvent;
 import net.minecraft.server.level.ServerLevel;
 import org.bukkit.*;
@@ -183,16 +184,11 @@ public class SteamEditWand implements Listener {
         int x = origin.getX(), y = origin.getY(), z = origin.getZ();
 
         TaskManager.taskManager().async(() -> {
-            BlockVector3[] bounds = null;
-            try {
-                bounds = new ConnectedSearch(weWorld, level, x, y, z, filter)
-                        .run(System.nanoTime() + MAX_CONNECTED_NANOS)
-                        .bounds();
-            } catch (Exception e) {
-                Core.getInstance().getLogger().log(Level.SEVERE, "Could not select connected blocks", e);
-            }
-
-            BlockVector3[] result = bounds;
+            BlockVector3[] result = Result.catching(Exception.class, () -> new ConnectedSearch(weWorld, level, x, y, z, filter)
+                            .run(System.nanoTime() + MAX_CONNECTED_NANOS)
+                            .bounds())
+                    .onErr(e -> Core.getInstance().getLogger().log(Level.SEVERE, "Could not select connected blocks", e))
+                    .orElse(null);
             TaskManager.taskManager().task(() -> {
                 selectingConnected.remove(player.getUniqueId());
                 if (result != null && player.isOnline()) selectConnected(player, result);

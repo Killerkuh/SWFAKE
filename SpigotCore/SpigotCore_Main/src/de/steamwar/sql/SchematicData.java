@@ -21,43 +21,81 @@ package de.steamwar.sql;
 
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import de.steamwar.core.worldedit.WorldEditWrapper;
+import de.steamwar.result.Result;
 import org.bukkit.entity.Player;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 
 public class SchematicData {
 
-    private final NodeData data;
+    /** Why a schematic could not be moved between the database and a clipboard. */
+    public sealed interface ClipboardError {
+        /** The player has no clipboard, or the schematic has no data. */
+        record NoClipboard() implements ClipboardError {
+        }
 
-    public SchematicData(SchematicNode node) {
-        this.data = NodeData.getLatest(node);
-        if (node.isDir()) throw new SecurityException("Node is Directory");
-    }
+        record Failed(Exception cause) implements ClipboardError {
+        }
 
-    public SchematicData(SchematicNode node, int revision) {
-        if (node.isDir()) throw new SecurityException("Node is Directory");
+        /** The node is a directory and has no schematic data. */
+        record Directory() implements ClipboardError {
+        }
 
-        if (revision < 1) {
-            this.data = NodeData.getLatest(node);
-        } else {
-            if (NodeData.getRevisions(node) < revision) {
-                throw new IllegalArgumentException("Revision " + revision + " does not exist");
-            }
-            this.data = NodeData.get(node, revision);
+        record MissingRevision(int revision) implements ClipboardError {
+        }
+
+        /** For callers that cannot handle the error and treat it as a bug. */
+        default RuntimeException toException() {
+            return switch (this) {
+                case NoClipboard() -> new IllegalStateException("No clipboard");
+                case Directory() -> new IllegalArgumentException("Node is a directory");
+                case MissingRevision(int revision) -> new IllegalArgumentException("Revision " + revision + " does not exist");
+                case Failed(RuntimeException cause) -> cause;
+                case Failed(var cause) -> new SecurityException(cause);
+            };
         }
     }
 
-    public Clipboard load() throws IOException, NoClipboardException {
-        return WorldEditWrapper.impl.getClipboard(data);
+    private final NodeData data;
+
+    private SchematicData(NodeData data) {
+        this.data = data;
     }
 
-    public void loadToPlayer(Player player) throws IOException, NoClipboardException {
-        WorldEditWrapper.impl.setPlayerClipboard(player, WorldEditWrapper.impl.getClipboard(data));
+    /** The latest revision of the node. */
+    public static Result<SchematicData, ClipboardError> of(SchematicNode node) {
+        return of(node, 0);
     }
 
-    public static void saveFromPlayer(Player player, SchematicNode node) throws IOException, NoClipboardException {
-        NodeData.saveFromStream(node, WorldEditWrapper.impl.getPlayerClipboard(player), WorldEditWrapper.impl.getNativeFormat());
+    /**
+     * @param revision the revision to use, the latest one if below 1
+     */
+    public static Result<SchematicData, ClipboardError> of(SchematicNode node, int revision) {
+        if (node.isDir()) return Result.err(new ClipboardError.Directory());
+        if (revision < 1) return Result.ok(new SchematicData(NodeData.getLatest(node)));
+        if (NodeData.getRevisions(node) < revision) return Result.err(new ClipboardError.MissingRevision(revision));
+        return Result.ok(new SchematicData(NodeData.get(node, revision)));
+    }
+
+    /** Loads the latest revision of the node. */
+    public static Result<Clipboard, ClipboardError> loadLatest(SchematicNode node) {
+        return of(node).flatMap(data -> data.load());
+    }
+
+    public Result<Clipboard, ClipboardError> load() {
+        return Result.catching(Exception.class, () -> WorldEditWrapper.impl.getClipboard(data))
+                .mapErr(ClipboardError.Failed::new);
+    }
+
+    public Result<Void, ClipboardError> loadToPlayer(Player player) {
+        return load().flatMap(clipboard -> Result.catchingVoid(Exception.class, () -> WorldEditWrapper.impl.setPlayerClipboard(player, clipboard))
+                .mapErr(ClipboardError.Failed::new));
+    }
+
+    public static Result<Void, ClipboardError> saveFromPlayer(Player player, SchematicNode node) {
+        return WorldEditWrapper.impl.getPlayerClipboard(player)
+                .flatMap(clipboard -> Result.catchingVoid(Exception.class, () -> NodeData.saveFromStream(node, clipboard, WorldEditWrapper.impl.getNativeFormat()))
+                        .mapErr(ClipboardError.Failed::new));
     }
 
     @Deprecated

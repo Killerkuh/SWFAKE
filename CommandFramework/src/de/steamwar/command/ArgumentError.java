@@ -1,7 +1,7 @@
 /*
  *   This file is a part of the SteamWar software.
  *
- *   Copyright (C) 2025 SteamWar.de-Serverteam
+ *   Copyright (C) 2026 SteamWar.de-Serverteam
  *
  *   This program is free software: you can redistribute it and/or modify
  *   it under the terms of the GNU Affero General Public License as published by
@@ -17,7 +17,14 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.sql;
+package de.steamwar.command;
 
-public class NoClipboardException extends RuntimeException {
+/** Why the arguments of a command did not match one of its subcommands. Replaces {@code CommandParseException}. */
+enum ArgumentError {
+    /** The type mapper could not map an argument, or it is missing. */
+    UNMAPPABLE,
+    /** A validator rejected an argument. */
+    REJECTED,
+    /** More arguments were given than the subcommand takes. */
+    TOO_MANY
 }

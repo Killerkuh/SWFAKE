@@ -31,6 +31,7 @@ import de.steamwar.fightsystem.record.GlobalRecorder;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.OneShotStateDependent;
 import de.steamwar.fightsystem.utils.Region;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
 import lombok.Getter;
@@ -299,13 +300,9 @@ public abstract class AI {
     }
 
     private void run() {
-        if (queue.isEmpty()) {
-            try {
-                plan();
-            } catch (Throwable t) {
-                stop();
-                throw t;
-            }
+        if (queue.isEmpty() && Result.catchingVoid(Throwable.class, this::plan) instanceof Result.Err(var t)) {
+            stop();
+            throw Result.rethrow(t);
         }
 
         if (!queue.isEmpty() && --queue.peek().delay == 0) queue.poll().run();

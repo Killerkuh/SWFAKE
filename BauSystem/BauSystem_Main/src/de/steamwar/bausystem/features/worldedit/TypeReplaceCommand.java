@@ -34,6 +34,7 @@ import de.steamwar.command.PreviousArguments;
 import de.steamwar.command.SWCommand;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.SneakyThrows;
 import org.bukkit.Material;
@@ -71,7 +72,7 @@ public class TypeReplaceCommand extends SWCommand {
             return;
         }
 
-        try {
+        Result.catchingVoid(IncompleteRegionException.class, () -> {
             Region region = WorldEditUtils.getRegion(player);
             EditSession editSession = WorldEditUtils.getEditSession(player);
 
@@ -99,9 +100,7 @@ public class TypeReplaceCommand extends SWCommand {
             editSession.flushSession();
             WorldEditUtils.addToPlayer(player, editSession);
             BukkitAdapter.adapt(player).printInfo(TranslatableComponent.of("worldedit.replace.replaced", new Component[]{TextComponent.of(affected)}));
-        } catch (IncompleteRegionException e) {
-            BukkitAdapter.adapt(player).printError(TranslatableComponent.of("worldedit.error.incomplete-region"));
-        }
+        }).onErr(e -> BukkitAdapter.adapt(player).printError(TranslatableComponent.of("worldedit.error.incomplete-region")));
     }
 
     @ClassMapper(value = Pair.class, local = true)
@@ -115,11 +114,8 @@ public class TypeReplaceCommand extends SWCommand {
                         return null;
                     }
                     Type type = Type.valueOf(split[1].toUpperCase());
-                    try {
-                        return new Pair<>(Integer.parseInt(split[0]), type);
-                    } catch (NumberFormatException e) {
-                        return null;
-                    }
+                    return Result.catching(NumberFormatException.class, () -> new Pair<>(Integer.parseInt(split[0]), type))
+                            .orElse(null);
                 }
                 return new Pair<>(100, Type.valueOf(s.toUpperCase()));
             }

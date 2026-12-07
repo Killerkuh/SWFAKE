@@ -23,6 +23,7 @@ import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependent;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import lombok.Getter;
 
 import java.io.*;
@@ -47,7 +48,7 @@ public class FileRecorder extends StateDependent implements Recorder {
 
     @Override
     public void enable() {
-        try {
+        Result.catchingVoid(IOException.class, () -> {
             outputStream = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(new FileOutputStream(file), 4096)) {
                 @Override
                 public synchronized void flush() {
@@ -56,17 +57,11 @@ public class FileRecorder extends StateDependent implements Recorder {
 
                 @Override
                 public void close() throws IOException {
-                    try {
-                        super.flush();
-                    } catch (IOException e) {
-                        //do nothing
-                    }
+                    Result.catchingVoid(IOException.class, super::flush); // Closing goes on if the last flush fails
                     super.close();
                 }
             });
-        } catch (IOException e) {
-            throw new SecurityException("Could not open file", e);
-        }
+        }).orElseThrow(e -> new SecurityException("Could not open file", e));
         Recorder.super.enable();
     }
 

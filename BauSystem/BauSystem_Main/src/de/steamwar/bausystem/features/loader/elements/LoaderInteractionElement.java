@@ -25,6 +25,7 @@ import de.steamwar.inventory.SWAnvilInv;
 import de.steamwar.inventory.SWInventory;
 import de.steamwar.inventory.SWItem;
 import de.steamwar.inventory.SWListInv;
+import de.steamwar.result.Result;
 import lombok.Getter;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -159,7 +160,7 @@ public abstract class LoaderInteractionElement<T extends Enum<T> & LoaderSetting
         swInventory.setItem(guiSize - 5, new SWItem(Material.WOODEN_AXE, BauSystem.MESSAGE.parse("LOADER_GUI_SETTINGS_COPY", player)).getItemStack(), clickType -> {
             SWAnvilInv swAnvilInv = new SWAnvilInv(player, BauSystem.MESSAGE.parse("LOADER_GUI_COPY_TITLE", player), "1");
             swAnvilInv.setCallback(s -> {
-                try {
+                Result.catchingVoid(NumberFormatException.class, () -> {
                     int count = Integer.parseInt(s);
                     if (count < 1) count = 1;
                     if (count > 65536) count = 65536;
@@ -177,9 +178,7 @@ public abstract class LoaderInteractionElement<T extends Enum<T> & LoaderSetting
                     } else {
                         back.run();
                     }
-                } catch (NumberFormatException e) {
-                    back.run();
-                }
+                }).onErr(e -> back.run());
             });
             swAnvilInv.open();
         });
@@ -230,12 +229,11 @@ public abstract class LoaderInteractionElement<T extends Enum<T> & LoaderSetting
             swInventory.setItem(ticksStart + 4, ticksItem.getItemStack(), clickType -> {
                 SWAnvilInv swAnvilInv = new SWAnvilInv(player, BauSystem.MESSAGE.parse("LOADER_SETTING_TICKS_NAME", player), extraTicks.get(index) + "");
                 swAnvilInv.setCallback(s -> {
-                    try {
+                    Result.catchingVoid(NumberFormatException.class, () -> {
                         long ticks = Long.parseLong(s);
                         if (ticks < 1) ticks = 1;
                         extraTicks.set(index, ticks);
-                    } catch (NumberFormatException ignored) {
-                    }
+                    });
                     openIndividualSettingsMenu(player, index, back, delete);
                 });
                 swAnvilInv.open();

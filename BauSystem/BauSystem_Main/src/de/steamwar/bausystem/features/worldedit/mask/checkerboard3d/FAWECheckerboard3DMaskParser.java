@@ -26,6 +26,7 @@ import com.sk89q.worldedit.function.mask.Mask;
 import de.steamwar.bausystem.features.worldedit.utils.FAWEMaskParser;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.PluginCheck;
+import de.steamwar.result.Parse;
 
 import javax.annotation.Nonnull;
 import java.util.stream.Stream;
@@ -49,22 +50,15 @@ public class FAWECheckerboard3DMaskParser extends FAWEMaskParser {
     @Override
     protected Mask parseFromInput(@Nonnull String[] arguments, ParserContext context) throws InputParseException {
         if (arguments.length == 1) {
-            try {
-                int size = Integer.parseInt(arguments[0]);
-                return new Checkerboard3DMask(size, size, size);
-            } catch (NumberFormatException e) {
-                throw new InputParseException("Invalid number: " + arguments[0]);
-            }
+            int size = Parse.integer(arguments[0]).orElseThrow(e -> new InputParseException("Invalid number: " + arguments[0]));
+            return new Checkerboard3DMask(size, size, size);
         }
         if (arguments.length == 3) {
-            try {
-                int sizeX = Integer.parseInt(arguments[0]);
-                int sizeY = Integer.parseInt(arguments[1]);
-                int sizeZ = Integer.parseInt(arguments[2]);
-                return new Checkerboard3DMask(sizeX, sizeY, sizeZ);
-            } catch (NumberFormatException e) {
-                throw new InputParseException("Invalid numbers: " + arguments[0] + ", " + arguments[1] + ", " + arguments[2]);
+            int[] sizes = new int[3];
+            for (int i = 0; i < 3; i++) {
+                sizes[i] = Parse.integer(arguments[i]).orElseThrow(e -> new InputParseException("Invalid numbers: " + arguments[0] + ", " + arguments[1] + ", " + arguments[2]));
             }
+            return new Checkerboard3DMask(sizes[0], sizes[1], sizes[2]);
         }
         throw new InputParseException("Invalid number of arguments");
     }

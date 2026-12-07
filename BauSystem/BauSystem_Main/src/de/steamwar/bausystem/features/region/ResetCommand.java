@@ -29,6 +29,7 @@ import de.steamwar.bausystem.utils.PasteBuilder;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedInstance;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Punishment;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
@@ -51,15 +52,17 @@ public class ResetCommand extends SWCommand {
     public void genericResetCommand(@Validator Player p) {
         Region region = regionCheck(p);
         if (region == null) return;
-        try {
-            PasteBuilder pasteBuilder = new PasteBuilder(new PasteBuilder.FileProvider(region.getArea().getResetFile()))
-                    .color(region.getRegionData().get(Flag.COLOR).getWithDefault());
-            region.getArea().reset(pasteBuilder, false);
-            region.getRegionData().clear();
-            RegionUtils.message(region, "REGION_RESET_RESETED");
-        } catch (SecurityException e) {
-            BauSystem.MESSAGE.send("REGION_RESET_ERROR", p);
-            Bukkit.getLogger().log(Level.WARNING, "Failed testblock", e);
+        switch (PasteBuilder.FileProvider.load(region.getArea().getResetFile())
+                .flatMap(provider -> region.getArea().reset(new PasteBuilder(provider)
+                        .color(region.getRegionData().get(Flag.COLOR).getWithDefault()), false))) {
+            case Result.Ok(var ignored) -> {
+                region.getRegionData().clear();
+                RegionUtils.message(region, "REGION_RESET_RESETED");
+            }
+            case Result.Err(var error) -> {
+                BauSystem.MESSAGE.send("REGION_RESET_ERROR", p);
+                Bukkit.getLogger().log(Level.WARNING, "Failed reset", error.cause());
+            }
         }
     }
 
@@ -81,14 +84,14 @@ public class ResetCommand extends SWCommand {
             BauSystem.MESSAGE.send("ONLY_SCHEMS", p);
             return;
         }
-        try {
-            PasteBuilder pasteBuilder = new PasteBuilder(new PasteBuilder.SchematicProvider(node))
-                    .color(region.getRegionData().get(Flag.COLOR).getWithDefault());
-            region.getArea().reset(pasteBuilder, true);
-            RegionUtils.message(region, "REGION_RESET_RESETED");
-        } catch (SecurityException e) {
-            BauSystem.MESSAGE.send("REGION_RESET_ERROR", p);
-            Bukkit.getLogger().log(Level.WARNING, "Failed reset", e);
+        switch (PasteBuilder.SchematicProvider.load(node)
+                .flatMap(provider -> region.getArea().reset(new PasteBuilder(provider)
+                        .color(region.getRegionData().get(Flag.COLOR).getWithDefault()), true))) {
+            case Result.Ok(var ignored) -> RegionUtils.message(region, "REGION_RESET_RESETED");
+            case Result.Err(var error) -> {
+                BauSystem.MESSAGE.send("REGION_RESET_ERROR", p);
+                Bukkit.getLogger().log(Level.WARNING, "Failed reset", error.cause());
+            }
         }
     }
 

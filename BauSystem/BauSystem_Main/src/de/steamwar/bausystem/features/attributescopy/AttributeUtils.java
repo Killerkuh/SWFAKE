@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.features.attributescopy;
 
+import de.steamwar.result.Result;
 import lombok.experimental.UtilityClass;
 import org.bukkit.block.data.BlockData;
 
@@ -67,14 +68,13 @@ public class AttributeUtils {
         generate(blockData);
 
         getters.getOrDefault(blockData.getClass(), new ArrayList<>()).forEach(method -> {
-            try {
+            // ignore
+            Result.catchingVoid(Exception.class, () -> {
                 Object invoke = method.invoke(blockData);
                 if (invoke != null) {
                     attributes.add("§8-§7 " + names.get(method) + "§8:§7 " + convert(invoke));
                 }
-            } catch (Exception e) {
-                // ignore
-            }
+            });
         });
     }
 
@@ -88,11 +88,8 @@ public class AttributeUtils {
             String value = split[1];
             Method method = setters.getOrDefault(blockData.getClass(), new HashMap<>()).get(name);
             if (method == null) continue;
-            try {
-                method.invoke(blockData, convert(value, method.getParameterTypes()[0]));
-            } catch (Exception e) {
-                // ignore
-            }
+            // ignore
+            Result.catchingVoid(Exception.class, () -> method.invoke(blockData, convert(value, method.getParameterTypes()[0])));
         }
     }
 

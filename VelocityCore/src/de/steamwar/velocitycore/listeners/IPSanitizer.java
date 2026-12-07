@@ -48,7 +48,7 @@ public class IPSanitizer extends BasicListener {
         return trueAddress.getOrDefault(player.getUniqueId(), ((InetSocketAddress) ((ConnectedPlayer) player).getConnection().getChannel().remoteAddress()).getAddress());
     }
 
-    private static final Reflection.Field<MinecraftConnection, SocketAddress> remoteAddress = new Reflection.Field<>(MinecraftConnection.class, "remoteAddress");
+    private static final Reflection.Field<MinecraftConnection, SocketAddress> remoteAddress = Reflection.Field.of(MinecraftConnection.class, "remoteAddress");
     private static final InetSocketAddress sanitized = new InetSocketAddress("127.127.127.127", 25565);
 
     @Subscribe

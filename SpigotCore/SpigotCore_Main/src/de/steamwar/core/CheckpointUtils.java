@@ -19,23 +19,20 @@
 
 package de.steamwar.core;
 
+import de.steamwar.result.Result;
+
+
 public class CheckpointUtils {
     private CheckpointUtils() {
     }
 
+    // NoClassDefFoundError: not running on OpenJ9, so there is no CRIU support
+
     public static void signalHandler() {
-        try {
-            CheckpointUtilsJ9.signalHandler();
-        } catch (NoClassDefFoundError e) {
-            //ignore
-        }
+        Result.catchingVoid(NoClassDefFoundError.class, CheckpointUtilsJ9::signalHandler);
     }
 
     public static void freeze() {
-        try {
-            CheckpointUtilsJ9.freeze();
-        } catch (NoClassDefFoundError e) {
-            //ignore
-        }
+        Result.catchingVoid(NoClassDefFoundError.class, CheckpointUtilsJ9::freeze);
     }
 }

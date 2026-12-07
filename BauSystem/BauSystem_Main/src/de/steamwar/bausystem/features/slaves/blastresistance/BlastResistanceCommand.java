@@ -29,6 +29,7 @@ import com.sk89q.worldedit.world.block.BlockState;
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -44,10 +45,7 @@ public class BlastResistanceCommand extends SWCommand {
     @Register(description = "BLASTRESISTANCE_HELP")
     public void command(@Validator Player player) {
         LocalSession localSession = WorldEdit.getInstance().getSessionManager().get(BukkitAdapter.adapt(player));
-        Clipboard clipboard;
-        try {
-            clipboard = localSession.getClipboard().getClipboards().getFirst();
-        } catch (WorldEditException e) {
+        if (!(Result.catching(WorldEditException.class, () -> localSession.getClipboard().getClipboards().getFirst()) instanceof Result.Ok(var clipboard))) {
             BauSystem.MESSAGE.send("BLASTRESISTANCE_NO_CLIPBOARD", player);
             return;
         }

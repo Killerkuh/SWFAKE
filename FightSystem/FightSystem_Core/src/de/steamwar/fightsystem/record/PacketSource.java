@@ -19,6 +19,7 @@
 
 package de.steamwar.fightsystem.record;
 
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 
 import java.io.DataInputStream;
@@ -34,11 +35,7 @@ public abstract class PacketSource extends DataInputStream {
 
     @Override
     public void close() {
-        try {
-            super.close();
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "IOException on disable", e);
-        }
+        Result.catchingVoid(IOException.class, () -> super.close()).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "IOException on disable", e));
     }
 
     abstract boolean isClosed();

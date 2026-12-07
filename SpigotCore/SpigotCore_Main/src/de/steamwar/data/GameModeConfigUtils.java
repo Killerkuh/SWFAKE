@@ -19,6 +19,7 @@
 
 package de.steamwar.data;
 
+import de.steamwar.result.Result;
 import lombok.experimental.UtilityClass;
 import org.bukkit.Material;
 
@@ -29,13 +30,6 @@ public class GameModeConfigUtils {
 
     public static final Function<String, Material> ToMaterial = material -> {
         Material mat = Material.getMaterial(material);
-        if (mat == null) {
-            try {
-                mat = Material.valueOf(material);
-            } catch (IllegalArgumentException e) {
-                // Ignore
-            }
-        }
-        return mat;
+        return mat != null ? mat : Result.catching(IllegalArgumentException.class, () -> Material.valueOf(material)).orElse(null);
     };
 }

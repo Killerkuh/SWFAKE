@@ -26,6 +26,7 @@ import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitWorld;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
@@ -33,6 +34,7 @@ import com.sk89q.worldedit.world.World;
 import de.steamwar.misslewars.MissileWars;
 import de.steamwar.misslewars.scripts.RunnableScript;
 import de.steamwar.misslewars.scripts.RunnableScriptEvent;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
@@ -53,16 +55,15 @@ public class PasteScript implements RunnableScript {
     private boolean centered, ignoreAir;
     private int xOffset, yOffset, zOffset = 0;
 
-    public PasteScript(JsonObject paste) {
+    public static Result<PasteScript, IOException> load(JsonObject paste) {
         String schemFileName = paste.getAsJsonPrimitive("schem").getAsString();
-        if (!schemFileName.endsWith(".schem")) schemFileName += ".schem";
+        File schemFile = new File(MissileWars.getPlugin().getDataFolder(), schemFileName.endsWith(".schem") ? schemFileName : schemFileName + ".schem");
+        return Result.<ClipboardReader, Clipboard, IOException>using(IOException.class, () -> Objects.requireNonNull(ClipboardFormats.findByFile(schemFile)).getReader(new FileInputStream(schemFile)), ClipboardReader::read)
+                .map(clipboard -> new PasteScript(paste, clipboard));
+    }
 
-        File schemFile = new File(MissileWars.getPlugin().getDataFolder(), schemFileName);
-        try {
-            clipboard = Objects.requireNonNull(ClipboardFormats.findByFile(schemFile)).getReader(new FileInputStream(schemFile)).read();
-        } catch (IOException e) {
-            throw new SecurityException("Could not load " + schemFileName, e);
-        }
+    private PasteScript(JsonObject paste, Clipboard clipboard) {
+        this.clipboard = clipboard;
         centeredOffset = clipboard.getRegion().getMinimumPoint().subtract(clipboard.getOrigin()).add(clipboard.getDimensions().divide(2));
 
         centered = getBoolean(paste, "centered", false);

@@ -22,6 +22,7 @@ package de.steamwar.velocitycore.commands;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
+import de.steamwar.result.Result;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.velocitycore.Node;
 
@@ -40,7 +41,7 @@ public class StatCommand extends SWCommand {
     @Register
     public void genericCommand(Chatter sender) {
         Map<String, Integer> serverCount = new HashMap<>();
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             Process process = new ProcessBuilder("ps", "x").start();
             new BufferedReader(new InputStreamReader(process.getInputStream())).lines().forEach(s -> {
                 if (!s.contains("--port")) return;
@@ -49,9 +50,7 @@ public class StatCommand extends SWCommand {
                         (server, count) -> (count != null ? count : 0) + 1
                 );
             });
-        } catch (Exception e) {
-            throw new SecurityException(e.getMessage(), e);
-        }
+        }).orElseThrow(e -> new SecurityException(e.getMessage(), e));
 
         Node.forEach(node -> sender.prefixless("STAT_SERVER", node.getName(), node.belowLoadLimit(), serverCount.getOrDefault(node.getName(), 0)));
     }

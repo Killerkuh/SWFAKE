@@ -22,6 +22,7 @@ package de.steamwar.bausystem.features.attributescopy;
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.Permission;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -63,11 +64,8 @@ public class AttributesPlaceListener implements Listener {
                     .map(s -> s.replace("§8-§7 Material§8:§7 ", ""))
                     .map(String::toUpperCase)
                     .map(s -> {
-                        try {
-                            return Material.valueOf(s);
-                        } catch (Exception e) {
-                            return null;
-                        }
+                        return Result.catching(Exception.class, () -> Material.valueOf(s))
+                                .orElse(null);
                     })
                     .findFirst()
                     .orElse(type);

@@ -23,6 +23,7 @@ import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependent;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 
 import java.io.BufferedOutputStream;
@@ -44,26 +45,22 @@ public class LiveRecorder extends StateDependent implements Recorder {
 
     @Override
     public void enable() {
-        try {
+        Result.catchingVoid(IOException.class, () -> {
             socket = new Socket(Config.spectateIP, Config.SpectatePort);
             socket.setSoTimeout(1); // Wait a maximum of 1ms on a blocking operation (flush)
             socket.setSoLinger(true, 1); // Wait a maximum of 1ms on disable
             socket.setTcpNoDelay(true); // Don't wait on ack
             outputStream = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream(), 1024));
-        } catch (IOException e) {
+        }).onErr(e -> {
             Bukkit.getLogger().log(Level.WARNING, "Could not init connection to spectate server", e);
             disable();
-        }
+        });
         Recorder.super.enable();
     }
 
     @Override
     public void disable() {
-        try {
-            socket.close();
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.WARNING, "IOException on socket close", e);
-        }
+        Result.catchingVoid(IOException.class, () -> socket.close()).onErr(e -> Bukkit.getLogger().log(Level.WARNING, "IOException on socket close", e));
         Recorder.super.disable();
     }
 

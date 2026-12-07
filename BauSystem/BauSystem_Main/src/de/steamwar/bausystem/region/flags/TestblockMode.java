@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -52,10 +53,7 @@ public enum TestblockMode implements Flag.Value<TestblockMode> {
 
     @Override
     public TestblockMode getValueOf(final String name) {
-        try {
-            return TestblockMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return NO_VALUE;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> TestblockMode.valueOf(name.toUpperCase()))
+                .orElse(NO_VALUE);
     }
 }

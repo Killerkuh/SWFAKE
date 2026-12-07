@@ -21,6 +21,7 @@ package de.steamwar.bausystem.region.fixed;
 
 import de.steamwar.bausystem.region.FixedRegionSystem;
 import de.steamwar.bausystem.worlddata.WorldData;
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import yapion.hierarchy.types.YAPIONObject;
@@ -210,7 +211,7 @@ public class Prototype {
         }
     }
 
-    public static void generateRegion(String name, YAPIONObject regionConfig, WorldData.RegionEntry regionData) {
+    public static Result<Void, String> generateRegion(String name, YAPIONObject regionConfig, WorldData.RegionEntry regionData) {
         Prototype prototype;
         if (regionData.getPrototype() != null) {
             prototype = PROTOTYPE_MAP.get(regionData.getPrototype());
@@ -218,6 +219,8 @@ public class Prototype {
             prototype = PROTOTYPE_MAP.get(regionConfig.getPlainValue("prototype"));
         }
         FixedRegionData flagStorage = new FixedRegionData(regionData, WorldData.STORE::save);
-        FixedRegionSystem.addRegion(new FixedRegion(name, flagStorage, prototype, regionConfig, regionData));
+        return FixedRegion.create(name, flagStorage, prototype, regionConfig)
+                .onOk(FixedRegionSystem::addRegion)
+                .asVoid();
     }
 }

@@ -38,17 +38,23 @@ public class Builderserver extends Subserver {
 
     private final String map;
 
-    public Builderserver(String serverName, String map, int port, ProcessBuilder processBuilder, Runnable shutdownCallback) {
-        this(serverName, map, port, processBuilder, shutdownCallback, null);
+    public Builderserver(String serverName, String map, int port, Process process, boolean checkpoint, Runnable shutdownCallback) {
+        this(serverName, map, port, process, checkpoint, shutdownCallback, null);
     }
 
-    public Builderserver(String serverName, String map, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
-        super(serverName, port, processBuilder, shutdownCallback, failureCallback);
+    public Builderserver(String serverName, String map, int port, Process process, boolean checkpoint, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
+        super(serverName, port, process, checkpoint, shutdownCallback, failureCallback);
         this.map = map;
+    }
+
+    @Override
+    protected boolean register() {
+        if (!super.register()) return false;
 
         synchronized (servers) {
             servers.put(map, this);
         }
+        return true;
     }
 
     @Override

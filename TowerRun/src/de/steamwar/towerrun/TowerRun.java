@@ -21,16 +21,18 @@ package de.steamwar.towerrun;
 
 import de.steamwar.command.SWCommand;
 import de.steamwar.core.WorldIdentifier;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.LinkedInstance;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import de.steamwar.towerrun.config.WorldConfig;
 import de.steamwar.towerrun.countdowns.GameCountdown;
 import de.steamwar.towerrun.generator.TowerGenerator;
 import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.logging.Level;
 
 public class TowerRun extends JavaPlugin {
 
@@ -54,7 +56,14 @@ public class TowerRun extends JavaPlugin {
         message = new Message("TowerRun", getClassLoader());
 
         if (WorldConfig.TOWER_GENERATOR_CONFIG != null) {
-            towerGenerator = new TowerGenerator(WorldConfig.TOWER_GENERATOR_CONFIG);
+            switch (TowerGenerator.load(WorldConfig.TOWER_GENERATOR_CONFIG)) {
+                case Result.Ok(var generator) -> towerGenerator = generator;
+                case Result.Err(var e) -> {
+                    getLogger().log(Level.SEVERE, "Could not load the tower generator", e);
+                    Bukkit.shutdown();
+                    return;
+                }
+            }
         }
 
         String arenaMap = System.getProperty("arenaMap");
@@ -71,9 +80,7 @@ public class TowerRun extends JavaPlugin {
             }
         };
 
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (spigotLinker.link() instanceof Result.Err(var e)) {
             e.printStackTrace();
             Bukkit.shutdown();
             return;

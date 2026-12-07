@@ -32,6 +32,7 @@ import de.steamwar.core.Core;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.PluginCheck;
 import de.steamwar.linkage.api.Enable;
+import de.steamwar.result.Result;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.datafix.fixes.References;
 import org.bukkit.Bukkit;
@@ -65,29 +66,34 @@ public class FastDataFixer implements Enable {
         private static final int LEGACY_VERSION = 1343; // 1.12.2 Last version pre "flattening"
 
         public static boolean install() {
-            try {
-                // Fail here instead of during a schematic load if this server has no Paper converter
-                Class.forName(MCDataConverter.class.getName());
-                Class.forName(MCTypeRegistry.class.getName());
+            return switch (Result.catching(Throwable.class, Wrapper::tryInstall)) {
+                case Result.Ok(var installed) -> installed;
+                case Result.Err(NoCapablePlatformException e) -> false; // FAWE has not registered its platform. try again on the next call
+                case Result.Err(var e) when e instanceof Exception || e instanceof LinkageError -> {
+                    Core.getInstance().getLogger().log(Level.WARNING, "Could not install fast schematic data fixer, old schematics will load slowly", e);
+                    yield true;
+                }
+                case Result.Err(var e) -> throw Result.rethrow(e);
+            };
+        }
 
-                Object converters = WorldEdit.getInstance().getPlatformManager().queryCapability(Capability.WORLD_EDITING).getDataFixer();
-                if (converters == null) return false; // FAWE has not loaded its adapter. try again on the next call
-                Field field = getField(converters);
-                DataFixer original = (DataFixer) field.get(converters);
-                if (original == null) {
-                    throw new IllegalStateException("DataFixer of " + converters.getClass().getName() + " not initialized");
-                }
-                if (!(original instanceof Wrapper)) {
-                    field.set(converters, new Wrapper(original));
-                }
-                return true;
-            } catch (NoCapablePlatformException e) {
-                // FAWE has not registered its platform. try again on the next call
-                return false;
-            } catch (Exception | LinkageError e) {
-                Core.getInstance().getLogger().log(Level.WARNING, "Could not install fast schematic data fixer, old schematics will load slowly", e);
-                return true;
+        /** {@code false} if FAWE is not ready yet and this should be tried again. */
+        private static boolean tryInstall() throws Exception {
+            // Fail here instead of during a schematic load if this server has no Paper converter
+            Class.forName(MCDataConverter.class.getName());
+            Class.forName(MCTypeRegistry.class.getName());
+
+            Object converters = WorldEdit.getInstance().getPlatformManager().queryCapability(Capability.WORLD_EDITING).getDataFixer();
+            if (converters == null) return false; // FAWE has not loaded its adapter. try again on the next call
+            Field field = getField(converters);
+            DataFixer original = (DataFixer) field.get(converters);
+            if (original == null) {
+                throw new IllegalStateException("DataFixer of " + converters.getClass().getName() + " not initialized");
             }
+            if (!(original instanceof Wrapper)) {
+                field.set(converters, new Wrapper(original));
+            }
+            return true;
         }
 
         private static @NonNull Field getField(Object converters) {

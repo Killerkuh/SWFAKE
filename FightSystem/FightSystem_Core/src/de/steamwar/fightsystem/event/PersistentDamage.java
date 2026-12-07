@@ -29,6 +29,7 @@ import de.steamwar.fightsystem.states.OneShotStateDependent;
 import de.steamwar.fightsystem.utils.WorldeditWrapper;
 import de.steamwar.fightsystem.winconditions.Winconditions;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 
 import java.util.logging.Level;
@@ -40,11 +41,7 @@ public class PersistentDamage {
         if (!ArenaMode.SeriousFight.contains(Config.mode)) return;
 
         new OneShotStateDependent(Winconditions.PERSISTENT_DAMAGE, FightState.Spectate, () -> Fight.teams().forEach(team -> {
-            try {
-                WorldeditWrapper.impl.saveSchem(SchematicNode.getSchematicNode(team.getSchematic()), team.getExtendRegion(), team.getSchemRegion().getMinY());
-            } catch (WorldEditException e) {
-                FightSystem.getPlugin().getLogger().log(Level.SEVERE, "Could not persist schematic state", e);
-            }
+            WorldeditWrapper.impl.saveSchem(SchematicNode.getSchematicNode(team.getSchematic()), team.getExtendRegion(), team.getSchemRegion().getMinY()).onErr(e -> FightSystem.getPlugin().getLogger().log(Level.SEVERE, "Could not persist schematic state", e));
         }));
     }
 }

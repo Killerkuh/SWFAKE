@@ -22,6 +22,7 @@ package de.steamwar.bausystem.features.dev;
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
@@ -52,12 +53,9 @@ public class CreateKitCommand extends SWCommand {
 
         kits.set("Kits." + name, yaml);
 
-        try {
-            kits.save(new File("new.kits.yaml"));
-
-            player.sendMessage("Kit created!");
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        switch (Result.catchingVoid(IOException.class, () -> kits.save(new File("new.kits.yaml")))) {
+            case Result.Ok(var ignored) -> player.sendMessage("Kit created!");
+            case Result.Err(var e) -> player.sendMessage("Could not save new.kits.yaml: " + e.getMessage());
         }
     }
 }

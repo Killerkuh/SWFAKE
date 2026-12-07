@@ -25,6 +25,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.command.SWCommandUtils;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Parse;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -67,12 +68,6 @@ public class SlotCommand extends SWCommand {
 
     @ClassMapper(value = Integer.class, local = true)
     private TypeMapper<Integer> integerTypeMapper() {
-        return SWCommandUtils.createMapper(s -> {
-            try {
-                return Integer.parseInt(s);
-            } catch (NumberFormatException e) {
-                return null;
-            }
-        }, (commandSender, s) -> Arrays.asList("1", "2", "3", "4", "5", "6", "7", "8", "9"));
+        return SWCommandUtils.createMapper(s -> Parse.integer(s).orElse(null), (commandSender, s) -> Arrays.asList("1", "2", "3", "4", "5", "6", "7", "8", "9"));
     }
 }

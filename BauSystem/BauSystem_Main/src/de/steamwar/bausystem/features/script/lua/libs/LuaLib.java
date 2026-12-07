@@ -20,6 +20,7 @@
 package de.steamwar.bausystem.features.script.lua.libs;
 
 import de.steamwar.bausystem.region.Point;
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import org.bukkit.entity.Player;
 import org.luaj.vm2.*;
@@ -101,41 +102,17 @@ public interface LuaLib {
             } else {
                 if (args.narg() == 1) {
                     LuaValue luaValue = args.arg(1);
-                    try {
-                        try {
-                            consumer.accept(luaValue.toboolean());
-                            return NIL;
-                        } catch (Exception ingored) {
-                        }
-                        try {
-                            consumer.accept((long) luaValue.toint());
-                            return NIL;
-                        } catch (Exception ignored) {
-                        }
-                        try {
-                            consumer.accept(luaValue.toint());
-                            return NIL;
-                        } catch (Exception ignored) {
-                        }
-                        try {
-                            consumer.accept(luaValue.todouble());
-                            return NIL;
-                        } catch (Exception ignored) {
-                        }
-                        try {
-                            consumer.accept((float) luaValue.todouble());
-                            return NIL;
-                        } catch (Exception ignored) {
-                        }
-                        try {
-                            consumer.accept(luaValue.toString());
-                            return NIL;
-                        } catch (Exception ignored) {
-                        }
-                        throw new LuaError("Invalid lua type: " + luaValue.typename());
-                    } catch (Throwable throwable) {
-                        throw new LuaError("Error in '" + name + "' " + throwable.getMessage());
-                    }
+                    // The setter takes the first Java type the Lua value converts to
+                    Result.catchingVoid(Throwable.class, () -> {
+                        Result<Void, Exception> accepted = Result.catchingVoid(Exception.class, () -> consumer.accept(luaValue.toboolean()))
+                                .recover(e -> Result.catchingVoid(Exception.class, () -> consumer.accept((long) luaValue.toint())))
+                                .recover(e -> Result.catchingVoid(Exception.class, () -> consumer.accept(luaValue.toint())))
+                                .recover(e -> Result.catchingVoid(Exception.class, () -> consumer.accept(luaValue.todouble())))
+                                .recover(e -> Result.catchingVoid(Exception.class, () -> consumer.accept((float) luaValue.todouble())))
+                                .recover(e -> Result.catchingVoid(Exception.class, () -> consumer.accept(luaValue.toString())));
+                        if (accepted.isErr()) throw new LuaError("Invalid lua type: " + luaValue.typename());
+                    }).orElseThrow(throwable -> new LuaError("Error in '" + name + "' " + throwable.getMessage()));
+                    return NIL;
                 }
                 return NIL;
             }

@@ -19,18 +19,15 @@
 
 package de.steamwar;
 
-import java.lang.reflect.InvocationTargetException;
+import de.steamwar.result.Result;
+
 
 public class ImplementationProvider {
     private ImplementationProvider() {
     }
 
     public static <T> T getImpl(String className) {
-        try {
-            return (T) Class.forName(className).getDeclaredConstructor().newInstance();
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException |
-                 ClassNotFoundException e) {
-            throw new SecurityException("Could not load implementation", e);
-        }
+        return Result.<T, ReflectiveOperationException>catching(ReflectiveOperationException.class, () -> (T) Class.forName(className).getDeclaredConstructor().newInstance())
+                .orElseThrow(e -> new SecurityException("Could not load implementation", e));
     }
 }

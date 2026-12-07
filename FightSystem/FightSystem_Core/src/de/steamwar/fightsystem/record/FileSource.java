@@ -20,9 +20,11 @@
 package de.steamwar.fightsystem.record;
 
 import de.steamwar.fightsystem.Config;
+import de.steamwar.result.Result;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.zip.GZIPInputStream;
 
@@ -32,37 +34,31 @@ public class FileSource extends PacketSource {
         return new File("/mnt/storage/replays", fightId + ".replay");
     }
 
-    public static void startReplay() {
+    /** Starts the replay server or the replay of this arena, if it has one. */
+    public static Result<Void, IOException> startReplay() {
         if (Config.replayserver()) {
-            try {
-                new LiveServer();
-            } catch (IOException e) {
-                throw new SecurityException("Could not start replayserver", e);
-            }
-            return;
+            return LiveServer.start().asVoid();
         }
 
         if (Config.ReplayID > 0) {
-            try {
-                new FileSource(replayFile(Config.ReplayID));
-            } catch (IOException e) {
-                throw new SecurityException("Could not start replay", e);
-            }
+            return open(replayFile(Config.ReplayID)).asVoid();
         }
+        return Result.ok();
     }
 
-    public FileSource(File fightFile) throws IOException {
-        super(new GZIPInputStream(Files.newInputStream(fightFile.toPath())));
+    private FileSource(InputStream inputStream) {
+        super(inputStream);
         new PacketProcessor(this);
+    }
+
+    public static Result<FileSource, IOException> open(File fightFile) {
+        return Result.catching(IOException.class, () -> new GZIPInputStream(Files.newInputStream(fightFile.toPath()))).map(FileSource::new);
     }
 
     @Override
     boolean isClosed() {
-        try {
-            return available() == 0;
-        } catch (IOException e) {
-            return true;
-        }
+        return Result.catching(IOException.class, () -> available() == 0)
+                .orElse(true);
     }
 
     @Override

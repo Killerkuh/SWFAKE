@@ -19,6 +19,8 @@
 
 package de.steamwar.velocitycore.discord.listeners;
 
+import de.steamwar.result.Parse;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Event;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.discord.DiscordBot;
@@ -41,10 +43,7 @@ public class DiscordTeamEvent extends ListenerAdapter {
         }
 
         InteractionReply.reply(event, reply -> {
-            int eventId;
-            try {
-                eventId = Integer.parseInt(event.getSelectedOptions().get(0).getValue());
-            } catch (NumberFormatException e) {
+            if (!(Parse.integer(event.getSelectedOptions().get(0).getValue()) instanceof Result.Ok(var eventId))) {
                 reply.system("UNKNOWN_EVENT");
                 return;
             }

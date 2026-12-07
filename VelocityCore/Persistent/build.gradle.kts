@@ -19,14 +19,24 @@
 
 plugins {
     steamwar.java
+    alias(libs.plugins.shadow)
     deploy
 }
 
 deploy {
-    artifact(tasks.jar, "PersistentVelocityCore.jar")
+    artifact(tasks.shadowJar, "PersistentVelocityCore.jar")
 }
 
 dependencies {
     compileOnly(libs.velocity)
     annotationProcessor(libs.velocityapi)
+
+    // Shaded, not relocated (shadow 8.1.1 cannot relocate Java 21 classes). VelocityCore ships its own copy:
+    // Velocity's plugin classloaders look in their own jar first, so each plugin uses its own Result.
+    // Result therefore must not appear in Persistent's public API.
+    implementation(project(":Result"))
+}
+
+tasks.build {
+    dependsOn(tasks.shadowJar)
 }

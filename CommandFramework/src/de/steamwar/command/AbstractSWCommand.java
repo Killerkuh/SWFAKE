@@ -19,6 +19,9 @@
 
 package de.steamwar.command;
 
+
+import de.steamwar.result.Result;
+
 import java.lang.annotation.*;
 import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
@@ -87,7 +90,7 @@ public abstract class AbstractSWCommand<T> {
     protected final void execute(T sender, String alias, String[] args) {
         initialize();
         List<Runnable> errors = new ArrayList<>();
-        try {
+        Result.catchingVoid(CommandFrameworkException.class, () -> {
             if (commandList.stream().noneMatch(s -> s.invoke(errors::add, sender, alias, args))) {
                 errors.forEach(Runnable::run);
             } else return;
@@ -98,10 +101,7 @@ public abstract class AbstractSWCommand<T> {
                 if (help.invoke(errors::add, sender, alias, args)) return;
             }
             errors.forEach(Runnable::run);
-        } catch (CommandFrameworkException e) {
-            commandSystemError(sender, e);
-            throw e;
-        }
+        }).onErr(e -> commandSystemError(sender, e)).orElseThrow(e -> e);
     }
 
     protected final List<String> tabComplete(T sender, String alias, String[] args) throws IllegalArgumentException {
@@ -156,7 +156,9 @@ public abstract class AbstractSWCommand<T> {
                         return;
                     }
                 }
-                commandList.add(new SubCommand<>(this, method, anno.value(), localTypeMapper, localValidators, anno.description(), anno.noTabComplete()));
+                SubCommand.create(this, method, anno.value(), localTypeMapper, localValidators, anno.description(), anno.noTabComplete())
+                        .onOk(commandList::add)
+                        .onErr(error -> commandSystemWarning(() -> "The method '" + method + "' is skipped: " + error));
             });
         }
 
@@ -204,12 +206,9 @@ public abstract class AbstractSWCommand<T> {
                 CommandMetaData.Parameter parameterMetaData = annotation.annotationType().getAnnotation(CommandMetaData.Parameter.class);
                 if (parameterMetaData == null) return (aClass, varArg) -> true;
                 Class<?> handler = parameterMetaData.handler();
-                if (BiPredicate.class.isAssignableFrom(handler)) {
-                    try {
-                        return (BiPredicate<Class<?>, Boolean>) handler.getConstructor().newInstance();
-                    } catch (InstantiationException | IllegalAccessException | InvocationTargetException |
-                             NoSuchMethodException e) {
-                    }
+                if (BiPredicate.class.isAssignableFrom(handler)
+                        && Result.catching(ReflectiveOperationException.class, () -> (BiPredicate<Class<?>, Boolean>) handler.getConstructor().newInstance()) instanceof Result.Ok(var predicate)) {
+                    return predicate;
                 }
                 return (aClass, varArg) -> {
                     if (varArg) aClass = aClass.getComponentType();
@@ -251,12 +250,10 @@ public abstract class AbstractSWCommand<T> {
 
     private <T extends Annotation, K> void add(Class<T> annotation, Method method, BiConsumer<T, K> consumer) {
         add(annotation, method, false, (anno, parameters) -> {
-            try {
+            Result.catchingVoid(Exception.class, () -> {
                 method.setAccessible(true);
                 consumer.accept(anno, (K) method.invoke(this));
-            } catch (Exception e) {
-                throw new SecurityException(e.getMessage(), e);
-            }
+            }).orElseThrow(e -> new SecurityException(e.getMessage(), e));
         });
     }
 
@@ -325,10 +322,15 @@ public abstract class AbstractSWCommand<T> {
 
         class Handler<T> implements AbstractTypeMapper<T, Object> {
 
-            private AbstractTypeMapper<T, Object> inner;
+            private final AbstractTypeMapper<T, Object> inner;
 
-            public Handler(AbstractSWCommand.Mapper mapper, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
-                inner = (AbstractTypeMapper<T, Object>) SWCommandUtils.getTypeMapper(mapper.value(), localTypeMapper);
+            private Handler(AbstractTypeMapper<T, Object> inner) {
+                this.inner = inner;
+            }
+
+            public static <T> Result<Handler<T>, String> create(AbstractSWCommand.Mapper mapper, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
+                return SWCommandUtils.getTypeMapper(mapper.value(), localTypeMapper)
+                        .map(inner -> new Handler<>((AbstractTypeMapper<T, Object>) inner));
             }
 
             @Override
@@ -381,12 +383,17 @@ public abstract class AbstractSWCommand<T> {
 
         class Handler<T> implements AbstractValidator<T, Object> {
 
-            private AbstractValidator<T, Object> inner;
-            private boolean invert;
+            private final AbstractValidator<T, Object> inner;
+            private final boolean invert;
 
-            public Handler(AbstractSWCommand.Validator validator, Class<?> clazz, Map<String, AbstractValidator<T, ?>> localValidator) {
-                inner = (AbstractValidator<T, Object>) SWCommandUtils.getValidator(validator, clazz, localValidator);
-                invert = validator.invert();
+            private Handler(AbstractValidator<T, Object> inner, boolean invert) {
+                this.inner = inner;
+                this.invert = invert;
+            }
+
+            public static <T> Result<Handler<T>, String> create(AbstractSWCommand.Validator validator, Class<?> clazz, Map<String, AbstractValidator<T, ?>> localValidator) {
+                return SWCommandUtils.getValidator(validator, clazz, localValidator)
+                        .map(inner -> new Handler<>((AbstractValidator<T, Object>) inner, validator.invert()));
             }
 
             @Override
@@ -428,33 +435,36 @@ public abstract class AbstractSWCommand<T> {
 
         class Handler<T> implements AbstractTypeMapper<T, Object> {
 
-            private AbstractTypeMapper inner;
+            private final AbstractTypeMapper inner;
 
-            public Handler(StaticValue staticValue, Class<?> clazz) {
+            private Handler(AbstractTypeMapper inner) {
+                this.inner = inner;
+            }
+
+            public static <T> Result<Handler<T>, String> create(StaticValue staticValue, Class<?> clazz) {
                 if (clazz == String.class) {
-                    inner = SWCommandUtils.createMapper(staticValue.value());
-                    return;
+                    return Result.ok(new Handler<>(SWCommandUtils.createMapper(staticValue.value())));
                 }
                 if (!staticValue.allowISE()) {
-                    throw new IllegalArgumentException("The parameter type '" + clazz.getTypeName() + "' is not supported by the StaticValue annotation");
+                    return Result.err("The parameter type '" + clazz.getTypeName() + "' is not supported by the StaticValue annotation without allowISE");
                 }
                 if (clazz == boolean.class || clazz == Boolean.class) {
                     List<String> tabCompletes = new ArrayList<>(Arrays.asList(staticValue.value()));
                     Set<Integer> falseValues = new HashSet<>();
                     for (int i : staticValue.falseValues()) falseValues.add(i);
-                    inner = SWCommandUtils.createMapper(s -> {
+                    return Result.ok(new Handler<>(SWCommandUtils.createMapper(s -> {
                         int index = tabCompletes.indexOf(s);
                         return index == -1 ? null : !falseValues.contains(index);
-                    }, (commandSender, s) -> tabCompletes);
-                } else if (clazz == int.class || clazz == Integer.class || clazz == long.class || clazz == Long.class) {
+                    }, (commandSender, s) -> tabCompletes)));
+                }
+                if (clazz == int.class || clazz == Integer.class || clazz == long.class || clazz == Long.class) {
                     List<String> tabCompletes = new ArrayList<>(Arrays.asList(staticValue.value()));
-                    inner = SWCommandUtils.createMapper(s -> {
+                    return Result.ok(new Handler<>(SWCommandUtils.createMapper(s -> {
                         Number index = tabCompletes.indexOf(s);
                         return index.longValue() == -1 ? null : index;
-                    }, (commandSender, s) -> tabCompletes);
-                } else {
-                    throw new IllegalArgumentException("The parameter type '" + clazz.getTypeName() + "' is not supported by the StaticValue annotation");
+                    }, (commandSender, s) -> tabCompletes)));
                 }
+                return Result.err("The parameter type '" + clazz.getTypeName() + "' is not supported by the StaticValue annotation");
             }
 
             @Override
@@ -541,12 +551,17 @@ public abstract class AbstractSWCommand<T> {
 
         class Handler<T> implements AbstractValidator<T, Number> {
 
-            private int value;
-            private Function<Number, Number> comparator;
+            private final int value;
+            private final Function<Number, Number> comparator;
 
-            public Handler(AbstractSWCommand.Min min, Class<?> clazz) {
-                this.value = min.inclusive() ? 0 : 1;
-                this.comparator = createComparator("Min", clazz, min.intValue(), min.longValue(), min.floatValue(), min.doubleValue());
+            private Handler(int value, Function<Number, Number> comparator) {
+                this.value = value;
+                this.comparator = comparator;
+            }
+
+            public static <T> Result<Handler<T>, String> create(AbstractSWCommand.Min min, Class<?> clazz) {
+                return createComparator("Min", clazz, min.intValue(), min.longValue(), min.floatValue(), min.doubleValue())
+                        .map(comparator -> new Handler<>(min.inclusive() ? 0 : 1, comparator));
             }
 
             @Override
@@ -574,12 +589,17 @@ public abstract class AbstractSWCommand<T> {
 
         class Handler<T> implements AbstractValidator<T, Number> {
 
-            private int value;
-            private Function<Number, Number> comparator;
+            private final int value;
+            private final Function<Number, Number> comparator;
 
-            public Handler(AbstractSWCommand.Max max, Class<?> clazz) {
-                this.value = max.inclusive() ? 0 : -1;
-                this.comparator = createComparator("Max", clazz, max.intValue(), max.longValue(), max.floatValue(), max.doubleValue());
+            private Handler(int value, Function<Number, Number> comparator) {
+                this.value = value;
+                this.comparator = comparator;
+            }
+
+            public static <T> Result<Handler<T>, String> create(AbstractSWCommand.Max max, Class<?> clazz) {
+                return createComparator("Max", clazz, max.intValue(), max.longValue(), max.floatValue(), max.doubleValue())
+                        .map(comparator -> new Handler<>(max.inclusive() ? 0 : -1, comparator));
             }
 
             @Override
@@ -590,17 +610,17 @@ public abstract class AbstractSWCommand<T> {
         }
     }
 
-    private static Function<Number, Number> createComparator(String type, Class<?> clazz, int iValue, long lValue, float fValue, double dValue) {
+    private static Result<Function<Number, Number>, String> createComparator(String type, Class<?> clazz, int iValue, long lValue, float fValue, double dValue) {
         if (clazz == int.class || clazz == Integer.class) {
-            return number -> Integer.compare(number.intValue(), iValue);
+            return Result.ok(number -> Integer.compare(number.intValue(), iValue));
         } else if (clazz == long.class || clazz == Long.class) {
-            return number -> Long.compare(number.longValue(), lValue);
+            return Result.ok(number -> Long.compare(number.longValue(), lValue));
         } else if (clazz == float.class || clazz == Float.class) {
-            return number -> Float.compare(number.floatValue(), fValue);
+            return Result.ok(number -> Float.compare(number.floatValue(), fValue));
         } else if (clazz == double.class || clazz == Double.class) {
-            return number -> Double.compare(number.doubleValue(), dValue);
+            return Result.ok(number -> Double.compare(number.doubleValue(), dValue));
         } else {
-            throw new IllegalArgumentException(type + " annotation is not supported for " + clazz);
+            return Result.err(type + " annotation is not supported for " + clazz);
         }
     }
 

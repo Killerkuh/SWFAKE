@@ -28,6 +28,7 @@ import de.steamwar.lobby.particle.particles.custom.CustomPlayerParticle;
 import de.steamwar.lobby.particle.particles.custom.CustomTeamParticle;
 import de.steamwar.lobby.special.easter.EggHunt;
 import de.steamwar.lobby.util.LobbyPlayer;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Event;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.TeamTeilnahme;
@@ -66,18 +67,10 @@ public class ParticleInventory {
 
     public ParticleEnum convertFromString(String string) {
         String[] split = string.split("@");
-        Class<?> clazz = null;
-        for (Class<?> aClass : PARTICLES) {
-            if (aClass.getSimpleName().equals(split[0])) {
-                clazz = aClass;
-                break;
-            }
-        }
-        if (clazz != null) {
-            try {
-                return (ParticleEnum) Enum.valueOf((Class<? extends Enum>) clazz, split[1]);
-            } catch (Exception e) {
-                return null;
+        for (Class<?> clazz : PARTICLES) {
+            if (clazz.getSimpleName().equals(split[0])) {
+                return Result.catching(Exception.class, () -> (ParticleEnum) Enum.valueOf((Class<? extends Enum>) clazz, split[1]))
+                        .orElse(null);
             }
         }
         return null;

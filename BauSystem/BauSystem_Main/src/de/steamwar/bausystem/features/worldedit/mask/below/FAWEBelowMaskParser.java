@@ -27,6 +27,7 @@ import com.sk89q.worldedit.function.mask.Mask;
 import de.steamwar.bausystem.features.worldedit.utils.FAWEMaskParser;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.PluginCheck;
+import de.steamwar.result.Parse;
 
 import javax.annotation.Nonnull;
 import java.util.stream.Stream;
@@ -56,12 +57,7 @@ public class FAWEBelowMaskParser extends FAWEMaskParser {
             throw new InputParseException("Expected 2 arguments");
         }
         Mask mask = WorldEdit.getInstance().getMaskFactory().parseFromInput(arguments[0], context);
-        int distance;
-        try {
-            distance = Integer.parseInt(arguments[1]);
-        } catch (NumberFormatException e) {
-            throw new InputParseException("Distance must be a number");
-        }
+        int distance = Parse.integer(arguments[1]).orElseThrow(e -> new InputParseException("Distance must be a number"));
         return new BelowMask(mask, distance);
     }
 }

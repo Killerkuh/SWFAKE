@@ -20,9 +20,12 @@
 package de.steamwar.misslewars.scripts;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.steamwar.misslewars.scripts.implemented.*;
+import de.steamwar.result.Result;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,17 +55,30 @@ public class Script {
         new ScriptExecutor(runnableScriptEvent);
     }
 
-    public static Script parseScript(JsonArray jsonArray) {
+    public static Result<Script, IOException> parseScript(JsonArray jsonArray) {
         Script script = new Script();
-        jsonArray.forEach(jsonElement -> {
-            RunnableScript runnableScript = parseScriptSnippet((JsonObject) jsonElement);
-            if (runnableScript == null) return;
-            script.runnableScriptList.add(runnableScript);
-        });
-        return script;
+        for (JsonElement jsonElement : jsonArray) {
+            switch (parseScriptSnippet((JsonObject) jsonElement)) {
+                case Result.Ok(var runnableScript) -> {
+                    if (runnableScript != null) script.runnableScriptList.add(runnableScript);
+                }
+                case Result.Err(var e) -> {
+                    return Result.err(e);
+                }
+            }
+        }
+        return Result.ok(script);
     }
 
-    private static RunnableScript parseScriptSnippet(JsonObject jsonObject) {
+    /** {@code Ok(null)} for unknown snippets, they are skipped. */
+    private static Result<RunnableScript, IOException> parseScriptSnippet(JsonObject jsonObject) {
+        if (jsonObject.has("type") && jsonObject.getAsJsonPrimitive("type").getAsString().equalsIgnoreCase("paste")) {
+            return PasteScript.load(jsonObject).map(script -> script);
+        }
+        return Result.ok(createSnippet(jsonObject));
+    }
+
+    private static RunnableScript createSnippet(JsonObject jsonObject) {
         if (!jsonObject.has("type")) return null;
         switch (jsonObject.getAsJsonPrimitive("type").getAsString().toLowerCase()) {
             case "delay":
@@ -75,8 +91,6 @@ public class Script {
                 return new LaunchScript(jsonObject);
             case "location":
                 return new LocationScript(jsonObject);
-            case "paste":
-                return new PasteScript(jsonObject);
             case "potion":
                 return new PotionScript(jsonObject);
             case "sound":

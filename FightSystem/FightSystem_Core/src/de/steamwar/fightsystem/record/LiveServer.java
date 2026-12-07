@@ -21,6 +21,7 @@ package de.steamwar.fightsystem.record;
 
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.FightSystem;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 
 import java.io.IOException;
@@ -32,31 +33,30 @@ public class LiveServer {
 
     private final ServerSocket socket;
 
-    public LiveServer() throws IOException {
-        socket = new ServerSocket(Config.SpectatePort);
+    private LiveServer(ServerSocket socket) {
+        this.socket = socket;
         Bukkit.getScheduler().runTaskAsynchronously(FightSystem.getPlugin(), this::acceptConnections);
     }
 
+    /** Opens the spectate port and accepts live sources on it. */
+    public static Result<LiveServer, IOException> start() {
+        return Result.catching(IOException.class, () -> new ServerSocket(Config.SpectatePort)).map(LiveServer::new);
+    }
+
     public void close() {
-        try {
-            socket.close();
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not close socket", e);
-        }
+        Result.catchingVoid(IOException.class, () -> socket.close()).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Could not close socket", e));
     }
 
     private void acceptConnections() {
-        try {
+        Result.catchingVoid(IOException.class, () -> {
             while (!socket.isClosed()) {
                 Socket s = socket.accept();
                 if (PacketProcessor.isReplaying()) {
                     s.close();
                 } else {
-                    new LiveSource(s);
+                    LiveSource.accept(s).onErr(e -> Bukkit.getLogger().log(Level.WARNING, "Could not accept live source", e));
                 }
             }
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.INFO, "Stopping accepting connections", e);
-        }
+        }).onErr(e -> Bukkit.getLogger().log(Level.INFO, "Stopping accepting connections", e));
     }
 }

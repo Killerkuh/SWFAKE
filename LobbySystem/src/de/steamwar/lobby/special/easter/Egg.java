@@ -21,6 +21,7 @@ package de.steamwar.lobby.special.easter;
 
 import de.steamwar.inventory.SWItem;
 import de.steamwar.lobby.LobbySystem;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -111,11 +112,9 @@ public class Egg {
         }
 
         swItem.setLore(Arrays.asList(LobbySystem.getMessage().parse(difficulty.getMessage(), player)));
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             swItem.setName("§f" + LobbySystem.getMessage().parse(message, player));
-        } catch (Exception e) {
-            swItem.setName("§f" + message);
-        }
+        }).onErr(e -> swItem.setName("§f" + message));
         return swItem;
     }
 }

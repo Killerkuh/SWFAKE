@@ -24,6 +24,7 @@ import de.steamwar.bausystem.features.tpslimit.TPSUtils;
 import de.steamwar.bausystem.region.Region;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedInstance;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.entity.TNTPrimed;
@@ -176,16 +177,14 @@ public class TraceRecorder implements Listener {
         int tntID;
 
         if (history.size() == 0) {
-            try {
-                historyMap.put(tntPrimed, history);
-            } catch (NullPointerException e) {
+            Result.catchingVoid(NullPointerException.class, () -> historyMap.put(tntPrimed, history)).orElseThrow(e -> {
                 Logger logger = Bukkit.getLogger();
                 //TODO remove when no longer neccecary
                 logger.log(Level.WARNING, "Nullpointer thrown by historyMap");
                 logger.log(Level.WARNING, "TNT History: " + history);
                 logger.log(Level.WARNING, "History Map: " + historyMap);
-                throw e;
-            }
+                return e;
+            });
             tntID = wrappedTrace.getNextOpenRecordIdAndIncrement();
         } else {
             tntID = history.get(0).getTntId();

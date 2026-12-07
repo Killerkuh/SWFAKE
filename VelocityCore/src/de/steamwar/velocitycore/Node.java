@@ -19,6 +19,8 @@
 
 package de.steamwar.velocitycore;
 
+import de.steamwar.result.Result;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -78,15 +80,17 @@ public abstract class Node {
         VelocityCore.schedule(this::calcLoadLimit).repeat(2, TimeUnit.SECONDS).schedule();
     }
 
-    public void execute(String... command) {
-        try {
-            prepareExecution(command).start().waitFor();
-        } catch (IOException e) {
-            throw new SecurityException("Could not execute command", e);
-        } catch (InterruptedException e) {
-            VelocityCore.getLogger().log(Level.SEVERE, "Interrupted during execution", e);
-            Thread.currentThread().interrupt();
-        }
+    /** Runs the command on this node and waits for it, an interrupted wait is logged and not an error. */
+    public Result<Void, IOException> execute(String... command) {
+        return switch (Result.<Exception>catchingVoid(IOException.class, InterruptedException.class, () -> prepareExecution(command).start().waitFor())) {
+            case Result.Ok(var ignored) -> Result.ok();
+            case Result.Err(IOException e) -> Result.err(e);
+            case Result.Err(InterruptedException e) -> {
+                VelocityCore.getLogger().log(Level.SEVERE, "Interrupted during execution", e);
+                yield Result.ok();
+            }
+            case Result.Err(var e) -> throw Result.rethrow(e);
+        };
     }
 
     public boolean belowLoadLimit() {
@@ -160,12 +164,13 @@ public abstract class Node {
 
         @Override
         protected void calcLoadLimit() {
-            try (BufferedReader meminfo = new BufferedReader(new InputStreamReader(Files.newInputStream(MEMINFO.toPath())))) {
+            Result.<BufferedReader, Void, IOException>using(IOException.class, () -> new BufferedReader(new InputStreamReader(Files.newInputStream(MEMINFO.toPath()))), meminfo -> {
                 calcLoadLimit(meminfo);
-            } catch (IOException e) {
+                return null;
+            }).onErr(e -> {
                 VelocityCore.getLogger().log(Level.SEVERE, "Could not read local load", e);
                 belowLoadLimit = false;
-            }
+            });
         }
 
         @Override
@@ -206,7 +211,7 @@ public abstract class Node {
 
         @Override
         protected void calcLoadLimit() {
-            try {
+            Result.<Exception>catchingVoid(IOException.class, InterruptedException.class, () -> {
                 Process process = prepareExecution("cat /proc/meminfo").start();
                 if (!process.waitFor(1, TimeUnit.SECONDS)) {
                     throw new IOException(hostname + " timeout");
@@ -214,15 +219,12 @@ public abstract class Node {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                     calcLoadLimit(reader);
                 }
-            } catch (IOException e) {
-                if (belowLoadLimit) {
+            }).onErr(e -> {
+                if (e instanceof IOException && belowLoadLimit) {
                     VelocityCore.getLogger().log(Level.SEVERE, "Could read remote load", e);
                 }
                 belowLoadLimit = false;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                belowLoadLimit = false;
-            }
+            });
         }
     }
 }

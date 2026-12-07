@@ -28,6 +28,7 @@ import com.sk89q.worldedit.session.ClipboardHolder;
 import de.steamwar.command.AbstractSWCommand;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.schematicsystem.SchematicSystem;
 import de.steamwar.schematicsystem.autocheck.AutoChecker;
 import de.steamwar.schematicsystem.autocheck.AutoCheckerResult;
@@ -38,7 +39,6 @@ import de.steamwar.sql.SchematicNode;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-import java.io.IOException;
 import java.util.logging.Level;
 
 import static de.steamwar.schematicsystem.commands.schematiccommand.SchematicCommandUtils.check;
@@ -52,44 +52,35 @@ public class CheckPart extends SWCommand {
 
     @Register("check")
     public void checkCommand(Player player, @Validator("isOwnerSchematicValidator") SchematicNode node, GameModeConfig<Material, String> type) {
-        try {
-            check(player, new SchematicData(node).load(), type, node.getName(), false);
-        } catch (IOException e) {
-            SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
+        switch (SchematicData.loadLatest(node)) {
+            case Result.Ok(var clipboard) -> check(player, clipboard, type, node.getName(), false);
+            case Result.Err(var error) -> SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
         }
     }
 
     @Register(value = {"check", "clipboard"})
     public void checkClipboardCommand(Player player, @ErrorMessage("UTIL_CHECK_TYPE_NOT_FOUND") GameModeConfig<Material, String> type) {
-        try {
-            check(player, WorldEdit.getInstance().getSessionManager().findByName(player.getName()).getClipboard().getClipboard(), type, "clipboard", false);
-        } catch (EmptyClipboardException e) {
-            SchematicSystem.MESSAGE.send("COMMAND_CHECK_CLIPBOARD_EMPTY", player);
+        switch (clipboardOf(player)) {
+            case Result.Ok(var clipboard) -> check(player, clipboard, type, "clipboard", false);
+            case Result.Err(var e) -> SchematicSystem.MESSAGE.send("COMMAND_CHECK_CLIPBOARD_EMPTY", player);
         }
     }
 
     @Register(value = {"check", "selection"})
     public void checkSelectionCommand(Player player, @ErrorMessage("UTIL_CHECK_TYPE_NOT_FOUND") GameModeConfig<Material, String> type) {
-        try {
+        Result.catchingVoid(WorldEditException.class, () -> {
             Clipboard clipboard = new BlockArrayClipboard(WorldEdit.getInstance().getSessionManager().findByName(player.getName()).getSelection(new BukkitWorld(player.getWorld())));
             EditSession editSession = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(player.getWorld()), -1);
 
             SchematicCommand.createCopy(editSession, clipboard);
 
             check(player, clipboard, type, "selection", false);
-        } catch (IncompleteRegionException e) {
-            SchematicSystem.MESSAGE.send("COMMAND_CHECK_SELECTION_INCOMPLETE", player);
-        } catch (WorldEditException e) {
-            SchematicSystem.MESSAGE.send("COMMAND_SAVE_ERROR", player);
-        }
+        }).onErr(e -> SchematicSystem.MESSAGE.send(e instanceof IncompleteRegionException ? "COMMAND_CHECK_SELECTION_INCOMPLETE" : "COMMAND_SAVE_ERROR", player));
     }
 
     @Register("fix")
     public void fixSchematicCommand(Player player, @ErrorMessage("UTIL_CHECK_TYPE_NOT_FOUND") GameModeConfig<Material, String> type) {
-        Clipboard clipboard;
-        try {
-            clipboard = WorldEdit.getInstance().getSessionManager().findByName(player.getName()).getClipboard().getClipboard();
-        } catch (EmptyClipboardException e) {
+        if (!(clipboardOf(player) instanceof Result.Ok(var clipboard))) {
             SchematicSystem.MESSAGE.send("COMMAND_CHECK_CLIPBOARD_EMPTY", player);
             return;
         }
@@ -98,19 +89,23 @@ public class CheckPart extends SWCommand {
             SchematicSystem.MESSAGE.send("COMMAND_FIX_OK", player);
             return;
         }
-        try {
-            clipboard = SchematicCommand.fixClipboard(clipboard, result, type);
-            WorldEdit.getInstance().getSessionManager().get(new BukkitPlayer(player)).setClipboard(new ClipboardHolder(clipboard));
-            AutoCheckerResult after = AutoChecker.impl.check(clipboard, type);
+        Result.catchingVoid(Exception.class, () -> {
+            Clipboard fixed = SchematicCommand.fixClipboard(clipboard, result, type);
+            WorldEdit.getInstance().getSessionManager().get(new BukkitPlayer(player)).setClipboard(new ClipboardHolder(fixed));
+            AutoCheckerResult after = AutoChecker.impl.check(fixed, type);
             if (after.isOk()) {
                 SchematicSystem.MESSAGE.send("COMMAND_FIX_DONE", player);
             } else {
                 after.sendErrorMessage(player, SchematicSystem.MESSAGE.parse("COMMAND_FIX_MANUAL", player));
                 SchematicSystem.MESSAGE.send("COMMAND_FIX_COULD_NOT_FIX", player);
             }
-        } catch (Exception e) {
+        }).onErr(e -> {
             SchematicSystem.MESSAGE.send("COMMAND_FIX_ERROR", player);
             SchematicSystem.getInstance().getLogger().log(Level.SEVERE, e.getMessage(), e);
-        }
+        });
+    }
+
+    private static Result<Clipboard, EmptyClipboardException> clipboardOf(Player player) {
+        return Result.catching(EmptyClipboardException.class, () -> WorldEdit.getInstance().getSessionManager().findByName(player.getName()).getClipboard().getClipboard());
     }
 }

@@ -36,19 +36,22 @@ public class SWAnvilInv {
     private static final HashMap<Integer, SWAnvilInv> openInv = new HashMap<>();
 
     public static void handleClick(AnvilAnswerPacket packet) {
-        try {
-            switch (packet.getAction()) {
-                case LEFT_CLICK:
-                    openInv.get(packet.getPlayerId()).leftClickCallback.run();
-                    break;
-                case CLOSE:
-                    openInv.remove(packet.getPlayerId()).closeCallback.run();
-                    break;
-                case ANSWER:
-                    openInv.get(packet.getPlayerId()).callback.accept(packet.getText());
-                    break;
+        // Answers can arrive for inventories that are not open, and inventories can lack callbacks
+        SWAnvilInv inv = switch (packet.getAction()) {
+            case CLOSE -> openInv.remove(packet.getPlayerId());
+            default -> openInv.get(packet.getPlayerId());
+        };
+        if (inv == null) return;
+        switch (packet.getAction()) {
+            case LEFT_CLICK -> {
+                if (inv.leftClickCallback != null) inv.leftClickCallback.run();
             }
-        } catch (NullPointerException ignored) {
+            case CLOSE -> {
+                if (inv.closeCallback != null) inv.closeCallback.run();
+            }
+            case ANSWER -> {
+                if (inv.callback != null) inv.callback.accept(packet.getText());
+            }
         }
     }
 

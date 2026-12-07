@@ -22,6 +22,7 @@ package de.steamwar.bausystem.region;
 import de.steamwar.bausystem.region.fixed.FixedGlobalRegion;
 import de.steamwar.bausystem.region.fixed.loader.PrototypeLoader;
 import de.steamwar.bausystem.region.fixed.loader.RegionLoader;
+import de.steamwar.result.Result;
 import lombok.NonNull;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -41,9 +42,8 @@ public class FixedRegionSystem implements RegionSystem {
     }
 
     @Override
-    public void load() {
-        PrototypeLoader.load();
-        RegionLoader.load();
+    public Result<Void, Exception> load() {
+        return PrototypeLoader.load().flatMap(ignored -> RegionLoader.load());
     }
 
     @Override

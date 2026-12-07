@@ -26,6 +26,7 @@ import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.fight.Fight;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SWException;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -45,7 +46,7 @@ public class TechhiderbugCommand extends FightSWCommand {
     public void execute(Player player, String... args) {
         StringWriter writer = new StringWriter();
 
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             writer.append("ArenaMode: ").append(Config.mode.name()).append('\n');
             writer.append("FightState: ").append(FightState.getFightState().name()).append('\n');
             writer.append("TechHider enabled: ").append(FightState.getStateDependentFeatures().get(FightSystem.getTechHider()).toString()).append('\n');
@@ -68,10 +69,10 @@ public class TechhiderbugCommand extends FightSWCommand {
 
             writer.append('\n').append("Netty pipelines:\n");
             Bukkit.getOnlinePlayers().forEach(p -> writer.append(p.getName()).append(": ").append(String.join(" ", TinyProtocol.instance.getChannel(p).pipeline().names())).append('\n'));
-        } catch (Exception e) {
+        }).onErr(e -> {
             writer.append("Error while generating bug report: ").append(e.getMessage()).append('\n');
             Bukkit.getLogger().log(Level.SEVERE, "Error while generating bug report", e);
-        }
+        });
 
         SWException.log("Techhider-Bug reported by " + player.getName() + ": " + Arrays.toString(args), writer.toString());
     }

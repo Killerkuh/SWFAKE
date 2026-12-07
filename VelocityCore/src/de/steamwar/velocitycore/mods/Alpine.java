@@ -21,6 +21,7 @@ package de.steamwar.velocitycore.mods;
 
 import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.proxy.Player;
+import de.steamwar.result.Result;
 import de.steamwar.velocitycore.listeners.PluginMessage;
 import org.msgpack.core.MessagePack;
 import org.msgpack.core.MessagePacker;
@@ -35,9 +36,9 @@ public class Alpine {
     public static final String PLAY = "ac:play";
 
     private final byte[] magicHandshakeResponse = new byte[]{0x3A, 0x3D}; //https://github.com/alpine-client/alpine-client-api/blob/master/src/main/java/com/alpineclient/plugin/listener/plugin/HandshakeListener.java#L19
-    private final byte[] modulesPacket;
+    private static final byte[] MODULES_PACKET = modulesPacket();
 
-    public Alpine() {
+    private static byte[] modulesPacket() {
         //https://github.com/alpine-client/alpine-client-api/blob/master/MODULES.md
         String[] disabledModules = new String[]{
                 "armor_status", "cannon_playback", "cannon_view", "clear_water", "explosion_boxes", "fullbright",
@@ -46,7 +47,7 @@ public class Alpine {
         };
 
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
-        try (MessagePacker packer = MessagePack.newDefaultPacker(stream)) {
+        Result.<MessagePacker, Void, IOException>using(IOException.class, () -> MessagePack.newDefaultPacker(stream), packer -> {
             //https://github.com/alpine-client/alpine-client-api/blob/master/src/main/java/com/alpineclient/plugin/network/Packet.java#L103
             packer.packInt(0xB0);
 
@@ -56,16 +57,15 @@ public class Alpine {
                 packer.packString(module);
                 packer.packBoolean(false); //https://github.com/alpine-client/alpine-client-api/blob/master/src/main/java/com/alpineclient/plugin/config/impl/GeneralConfig.java
             }
-        } catch (IOException e) {
-            throw new SecurityException(e);
-        }
+            return null;
+        }).orElseThrow(e -> new IllegalStateException("Writing to memory cannot fail", e));
 
-        modulesPacket = stream.toByteArray();
+        return stream.toByteArray();
     }
 
     public void handleHandshakeMessage(PluginMessageEvent event) {
         Player player = (Player) event.getSource();
         PluginMessage.send(player, HANDSHAKE, magicHandshakeResponse);
-        PluginMessage.send(player, PLAY, modulesPacket);
+        PluginMessage.send(player, PLAY, MODULES_PACKET);
     }
 }

@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -51,10 +52,7 @@ public enum ChangedMode implements Flag.Value<ChangedMode> {
 
     @Override
     public ChangedMode getValueOf(final String name) {
-        try {
-            return ChangedMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return NO_CHANGE;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> ChangedMode.valueOf(name.toUpperCase()))
+                .orElse(NO_CHANGE);
     }
 }

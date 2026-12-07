@@ -26,6 +26,7 @@ import de.steamwar.fightsystem.commands.GUI;
 import de.steamwar.fightsystem.listener.PersonalKitCreator;
 import de.steamwar.inventory.SWInventory;
 import de.steamwar.inventory.SWItem;
+import de.steamwar.result.Result;
 import de.steamwar.sql.PersonalKit;
 import de.steamwar.sql.SteamwarUser;
 import io.papermc.paper.datacomponent.DataComponentType;
@@ -357,7 +358,8 @@ public class Kit {
         inv.open();
     }
 
-    public static void createKit(String kitName, Player player) {
+    /** Fails if kits.data could not be written, the kit is still loaded. */
+    public static Result<Void, IOException> createKit(String kitName, Player player) {
         loadedKits.add(new Kit(kitName, player));
         YamlConfiguration yamlConfiguration = new YamlConfiguration();
         for (Kit k : loadedKits) {
@@ -373,10 +375,6 @@ public class Kit {
             section.set("TNT", k.tnt);
         }
 
-        try {
-            yamlConfiguration.save(kits);
-        } catch (IOException e) {
-            throw new SecurityException("Failed to save kits.data", e);
-        }
+        return Result.catchingVoid(IOException.class, () -> yamlConfiguration.save(kits));
     }
 }

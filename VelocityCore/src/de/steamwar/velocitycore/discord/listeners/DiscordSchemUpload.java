@@ -19,6 +19,7 @@
 
 package de.steamwar.velocitycore.discord.listeners;
 
+import de.steamwar.result.Result;
 import de.steamwar.sql.*;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.discord.channels.DiscordChannel;
@@ -83,7 +84,8 @@ public class DiscordSchemUpload extends ListenerAdapter {
             }
             node.setSchemtype(SchematicType.Normal);
 
-            try (InputStream in = attachment.getProxy().download().get()) {
+            SchematicNode target = node;
+            Result<Void, Throwable> uploaded = Result.using(Throwable.class, () -> attachment.getProxy().download().get(), in -> {
                 byte[] bytes = in.readAllBytes();
                 CompoundTag tags = NBT.fromStream(new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(bytes))));
 
@@ -95,13 +97,19 @@ public class DiscordSchemUpload extends ListenerAdapter {
                     version = NodeData.SchematicFormat.MCEDIT;
                 }
 
-                NodeData.saveFromStream(node, new ByteArrayInputStream(bytes), version);
-                sender.system("DC_SCHEMUPLOAD_SUCCESS", name);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (ExecutionException | IOException | OutOfMemoryError e) {
-                VelocityCore.getLogger().log(Level.SEVERE, "Could not upload schem \"%s\" for user \"%s\"".formatted(name, user.getUserName()), e);
-                sender.system("DC_SCHEMUPLOAD_ERROR", name);
+                NodeData.saveFromStream(target, new ByteArrayInputStream(bytes), version);
+                return null;
+            });
+            switch (uploaded) {
+                case Result.Ok(var ignored) -> sender.system("DC_SCHEMUPLOAD_SUCCESS", name);
+                case Result.Err(InterruptedException e) -> {
+                    // Result keeps the interrupt flag
+                }
+                case Result.Err(var e) when e instanceof ExecutionException || e instanceof IOException || e instanceof OutOfMemoryError -> {
+                    VelocityCore.getLogger().log(Level.SEVERE, "Could not upload schem \"%s\" for user \"%s\"".formatted(name, user.getUserName()), e);
+                    sender.system("DC_SCHEMUPLOAD_ERROR", name);
+                }
+                case Result.Err(var e) -> throw Result.rethrow(e);
             }
         }
     }

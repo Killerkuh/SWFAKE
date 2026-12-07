@@ -22,6 +22,8 @@ plugins {
 }
 
 dependencies {
+    api(project(":Result"))
+
     testImplementation(libs.junit)
     testImplementation(libs.hamcrest)
 }

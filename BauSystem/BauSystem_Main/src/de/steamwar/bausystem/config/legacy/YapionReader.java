@@ -19,6 +19,8 @@
 
 package de.steamwar.bausystem.config.legacy;
 
+import de.steamwar.result.Result;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -266,39 +268,41 @@ public class YapionReader {
         if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
             return value.substring(1, value.length() - 1);
         }
-        try {
-            if (INTEGER.matcher(value).matches()) {
-                long l = Long.parseLong(value);
-                if (l >= Integer.MIN_VALUE && l <= Integer.MAX_VALUE) return (int) l;
-                return l;
-            }
-            if (value.length() > 1) {
-                String number = value.substring(0, value.length() - 1);
-                switch (value.charAt(value.length() - 1)) {
-                    case 'L':
-                        if (INTEGER.matcher(number).matches()) return Long.parseLong(number);
-                        break;
-                    case 'S':
-                        if (INTEGER.matcher(number).matches()) return Short.parseShort(number);
-                        break;
-                    case 'B':
-                        if (INTEGER.matcher(number).matches()) return Byte.parseByte(number);
-                        break;
-                    case 'F':
-                        if (DECIMAL.matcher(number).matches()) return Float.parseFloat(number);
-                        break;
-                    case 'D':
-                        if (DECIMAL.matcher(number).matches()) return Double.parseDouble(number);
-                        break;
-                    default:
-                        break;
-                }
-            }
-            if (DECIMAL.matcher(value).matches()) return Double.parseDouble(value);
-        } catch (NumberFormatException e) {
-            // Not a number, fall through to String
+        // Not a number, or out of range for its type: keep it as a String
+        return Result.catching(NumberFormatException.class, () -> number(value)).toOptional().orElse(value);
+    }
+
+    /** {@code null} if the value is not written as a number. */
+    private static Object number(String value) {
+        if (INTEGER.matcher(value).matches()) {
+            long l = Long.parseLong(value);
+            if (l >= Integer.MIN_VALUE && l <= Integer.MAX_VALUE) return (int) l;
+            return l;
         }
-        return value;
+        if (value.length() > 1) {
+            String number = value.substring(0, value.length() - 1);
+            switch (value.charAt(value.length() - 1)) {
+                case 'L':
+                    if (INTEGER.matcher(number).matches()) return Long.parseLong(number);
+                    break;
+                case 'S':
+                    if (INTEGER.matcher(number).matches()) return Short.parseShort(number);
+                    break;
+                case 'B':
+                    if (INTEGER.matcher(number).matches()) return Byte.parseByte(number);
+                    break;
+                case 'F':
+                    if (DECIMAL.matcher(number).matches()) return Float.parseFloat(number);
+                    break;
+                case 'D':
+                    if (DECIMAL.matcher(number).matches()) return Double.parseDouble(number);
+                    break;
+                default:
+                    break;
+            }
+        }
+        if (DECIMAL.matcher(value).matches()) return Double.parseDouble(value);
+        return null;
     }
 
     private void skipWhitespace() {

@@ -24,6 +24,7 @@ import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.shared.Pair;
 import de.steamwar.bausystem.utils.WorldEditUtils;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -51,7 +52,7 @@ public class WorldEditSelectionSaver implements Listener {
         SteamwarUser steamwarUser = SteamwarUser.get(event.getPlayer().getUniqueId());
         File file = new File(WORLD_EDIT_SELECTIONS, Integer.toString(steamwarUser.getId()));
         if (!file.exists()) return;
-        try {
+        Result.catchingVoid(IOException.class, ClassNotFoundException.class, () -> {
             BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(new FileInputStream(file)));
             Class<? extends RegionSelector> clazz = (Class<? extends RegionSelector>) Class.forName(bufferedReader.readLine());
             List<Location> locations = bufferedReader.lines()
@@ -59,10 +60,10 @@ public class WorldEditSelectionSaver implements Listener {
                     .map(strings -> strings.length != 3 ? null : new Location(event.getPlayer().getWorld(), Integer.parseInt(strings[0]), Integer.parseInt(strings[1]), Integer.parseInt(strings[2])))
                     .collect(Collectors.toList());
             WorldEditUtils.setVertices(event.getPlayer(), clazz, locations);
-        } catch (IOException | ClassNotFoundException e) {
+        }).onErr(e -> {
             BauSystem.getInstance().getLogger().log(Level.SEVERE, e.getMessage(), e);
             file.delete();
-        }
+        });
     }
 
     @EventHandler
@@ -70,7 +71,7 @@ public class WorldEditSelectionSaver implements Listener {
         SteamwarUser steamwarUser = SteamwarUser.get(event.getPlayer().getUniqueId());
         Pair<Class<? extends RegionSelector>, List<Location>> data = WorldEditUtils.getVertices(event.getPlayer());
         File file = new File(WORLD_EDIT_SELECTIONS, Integer.toString(steamwarUser.getId()));
-        try {
+        Result.catchingVoid(IOException.class, () -> {
             BufferedWriter bufferedWriter = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file)));
             bufferedWriter.write(data.getKey().getTypeName());
             for (Location location : data.getValue()) {
@@ -81,9 +82,9 @@ public class WorldEditSelectionSaver implements Listener {
                 }
             }
             bufferedWriter.close();
-        } catch (IOException e) {
+        }).onErr(e -> {
             BauSystem.getInstance().getLogger().log(Level.SEVERE, e.getMessage(), e);
             file.delete();
-        }
+        });
     }
 }

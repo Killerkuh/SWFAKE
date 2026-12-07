@@ -24,6 +24,7 @@ import de.steamwar.bausystem.config.legacy.YapionItemDeserializer;
 import de.steamwar.bausystem.configplayer.Config;
 import de.steamwar.bausystem.configplayer.ConfigV1;
 import de.steamwar.core.Core;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
@@ -64,11 +65,10 @@ public class ConfigV1ToV2Converter implements ConfigConverter<ConfigV1, Config> 
     private ItemStack[] convertHotbar(List<?> hotbar) {
         ItemStack[] items = new ItemStack[13];
         for (int i = 0; i < Math.min(hotbar.size(), items.length); i++) {
-            try {
-                items[i] = YapionItemDeserializer.deserializeItem(hotbar.get(i));
-            } catch (Exception e) {
-                Bukkit.getLogger().log(Level.WARNING, "Could not convert hotbar item " + i, e);
-            }
+            int index = i;
+            items[i] = Result.catching(Exception.class, () -> YapionItemDeserializer.deserializeItem(hotbar.get(index)))
+                    .onErr(e -> Bukkit.getLogger().log(Level.WARNING, "Could not convert hotbar item " + index, e))
+                    .orElse(null);
         }
         return items;
     }

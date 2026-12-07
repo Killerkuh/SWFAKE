@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.utils;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.experimental.UtilityClass;
@@ -388,11 +389,8 @@ public class PlaceItemUtils {
     }
 
     public BlockData toBlockData(Player player, BlockDataMeta blockDataMeta, Material material) {
-        BlockData blockData;
-        try {
-            blockData = blockDataMeta.getBlockData(material);
-        } catch (NullPointerException e) {
-            // Some items have a BlockDataMeta but they cannot be converted to one like ItemFrame, those will be ignored
+        // Some items have a BlockDataMeta but they cannot be converted to one like ItemFrame, those will be ignored
+        if (!(Result.catching(NullPointerException.class, () -> blockDataMeta.getBlockData(material)) instanceof Result.Ok(var blockData))) {
             return null;
         }
 

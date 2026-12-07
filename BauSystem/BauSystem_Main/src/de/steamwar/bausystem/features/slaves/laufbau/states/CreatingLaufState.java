@@ -28,6 +28,7 @@ import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.features.slaves.laufbau.BlockBoundingBox;
 import de.steamwar.bausystem.features.slaves.laufbau.Cuboid;
 import de.steamwar.bausystem.region.Point;
+import de.steamwar.result.Result;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -143,13 +144,9 @@ public class CreatingLaufState implements LaufbauState {
         if (!location.getBlock().getType().isAir()) {
             return;
         }
-        try {
-            BaseBlock block = BukkitAdapter.adapt(highestBlockBoundingBox.blockData).toBaseBlock();
-            editSession.setBlock(BukkitAdapter.asBlockVector(location), block);
-        } catch (MaxChangedBlocksException e) {
-            e.printStackTrace();
-            // ignored
-        }
+        BaseBlock block = BukkitAdapter.adapt(highestBlockBoundingBox.blockData).toBaseBlock();
+        Result.catchingVoid(MaxChangedBlocksException.class, () -> editSession.setBlock(BukkitAdapter.asBlockVector(location), block))
+                .onErr(Throwable::printStackTrace);
     }
 
     private boolean hasInnerNeighbour(Point point) {
@@ -186,13 +183,10 @@ public class CreatingLaufState implements LaufbauState {
             if (!location.getBlock().getType().isAir()) {
                 return;
             }
-            try {
+            Result.catchingVoid(MaxChangedBlocksException.class, () -> {
                 editSession.setBlock(BukkitAdapter.asBlockVector(location), SHELL);
                 // location.getBlock().setType(Material.END_STONE, false);
-            } catch (MaxChangedBlocksException e) {
-                e.printStackTrace();
-                // ingored
-            }
+            }).onErr(Throwable::printStackTrace);
         }
     }
 

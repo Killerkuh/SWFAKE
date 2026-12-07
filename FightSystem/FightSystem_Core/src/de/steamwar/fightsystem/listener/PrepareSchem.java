@@ -31,6 +31,7 @@ import de.steamwar.fightsystem.states.StateDependentListener;
 import de.steamwar.fightsystem.utils.Region;
 import de.steamwar.fightsystem.utils.WorldeditWrapper;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -42,6 +43,8 @@ import org.bukkit.util.Vector;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 
 @Linked
 public class PrepareSchem implements Listener {
@@ -65,37 +68,33 @@ public class PrepareSchem implements Listener {
                 Region region = Fight.getUnrotated().getExtendRegion();
                 int minY = Fight.getUnrotated().getSchemRegion().getMinY();
 
-                SchematicNode schem;
-                try {
-                    schem = SchematicNode.getSchematicNode(Config.PrepareSchemID);
-                } catch (SecurityException e) {
+                if (!(Result.catching(SecurityException.class, () -> SchematicNode.getSchematicNode(Config.PrepareSchemID)) instanceof Result.Ok(var schem))) {
                     FightSystem.getMessage().broadcast("PREPARE_SCHEM_DELETED");
                     Bukkit.shutdown();
                     return;
                 }
 
-                try {
-                    region.forEach((x, y, z) -> {
-                        if (Config.world.getBlockAt(x, y, z).getType() == Material.MOVING_PISTON && !stationaryMovingPistons.contains(new Vector(x, y, z))) {
-                            FightSystem.getMessage().broadcast("PREPARE_ACTIVE_PISTON");
-                            Bukkit.shutdown();
-                            throw new IllegalStateException();
-                        }
-                    });
-                } catch (IllegalStateException e) {
+                AtomicBoolean activePiston = new AtomicBoolean();
+                region.forEach((x, y, z) -> {
+                    if (!activePiston.get() && Config.world.getBlockAt(x, y, z).getType() == Material.MOVING_PISTON && !stationaryMovingPistons.contains(new Vector(x, y, z))) {
+                        activePiston.set(true);
+                    }
+                });
+                if (activePiston.get()) {
+                    FightSystem.getMessage().broadcast("PREPARE_ACTIVE_PISTON");
+                    Bukkit.shutdown();
                     return;
                 }
 
                 schem.setSchemtype(Config.GameModeConfig.Schematic.Type.checkType());
                 schem.setPrepared(true);
 
-                try {
-                    WorldeditWrapper.impl.saveSchem(schem, region, minY);
-                } catch (WorldEditException e) {
+                if (WorldeditWrapper.impl.saveSchem(schem, region, minY) instanceof Result.Err(var e)) {
                     FightSystem.getMessage().broadcast("PREPARE_FAILED_SAVING");
                     Bukkit.shutdown();
                     schem.delete();
-                    throw new SecurityException("Could not save schem", e);
+                    FightSystem.getPlugin().getLogger().log(Level.SEVERE, "Could not save schem", e);
+                    return;
                 }
 
                 FightSystem.getMessage().broadcast("PREPARE_SENT_IN");

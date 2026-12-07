@@ -23,6 +23,7 @@ import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
@@ -53,11 +54,8 @@ public class ItemStackTypeAdapter extends TypeAdapter<ItemStack> {
             return null;
         }
         String value = in.nextString();
-        try {
-            return ItemStack.deserializeBytes(Base64.getDecoder().decode(value));
-        } catch (Exception e) {
-            Bukkit.getLogger().log(Level.WARNING, "Could not deserialize ItemStack", e);
-            return null;
-        }
+        return Result.catching(Exception.class, () -> ItemStack.deserializeBytes(Base64.getDecoder().decode(value)))
+                .onErr(e -> Bukkit.getLogger().log(Level.WARNING, "Could not deserialize ItemStack", e))
+                .orElse(null);
     }
 }

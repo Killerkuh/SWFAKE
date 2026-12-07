@@ -38,6 +38,7 @@ import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.utils.FightUI;
 import de.steamwar.fightsystem.utils.Message;
 import de.steamwar.fightsystem.utils.TechHiderWrapper;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.Team;
@@ -225,11 +226,7 @@ public class PacketProcessor implements Listener {
     private void runSync() {
         synchronized (syncList) {
             for (Runnable runnable : syncList) {
-                try {
-                    runnable.run();
-                } catch (Exception e) {
-                    Bukkit.getLogger().log(Level.WARNING, "Failed to execute packet LastPacket: " + Arrays.toString(lastPackets.toArray()), e);
-                }
+                Result.catchingVoid(Exception.class, () -> runnable.run()).onErr(e -> Bukkit.getLogger().log(Level.WARNING, "Failed to execute packet LastPacket: " + Arrays.toString(lastPackets.toArray()), e));
             }
             syncList.clear();
         }
@@ -681,7 +678,7 @@ public class PacketProcessor implements Listener {
 
     private void process() {
         tickFinished = false;
-        try {
+        Result<Void, Exception> received = Result.catchingVoid(Exception.class, () -> {
             while (!source.isClosed() && !tickFinished) {
                 int packetType = Byte.toUnsignedInt(source.readByte());
 
@@ -696,12 +693,18 @@ public class PacketProcessor implements Listener {
                     source.close();
                 }
             }
-        } catch (EOFException e) {
-            Bukkit.getLogger().log(Level.INFO, "The FightServer is offline");
-            source.close();
-        } catch (Exception e) {
-            Bukkit.getLogger().log(Level.WARNING, "Could not recieve packet, LastPacket: " + Arrays.toString(lastPackets.toArray()), e);
-            source.close();
+        });
+        switch (received) {
+            case Result.Ok(var ignored) -> {
+            }
+            case Result.Err(EOFException e) -> {
+                Bukkit.getLogger().log(Level.INFO, "The FightServer is offline");
+                source.close();
+            }
+            case Result.Err(var e) -> {
+                Bukkit.getLogger().log(Level.WARNING, "Could not recieve packet, LastPacket: " + Arrays.toString(lastPackets.toArray()), e);
+                source.close();
+            }
         }
 
         if (source.isClosed()) {

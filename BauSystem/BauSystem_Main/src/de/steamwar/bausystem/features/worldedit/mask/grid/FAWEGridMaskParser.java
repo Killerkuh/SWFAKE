@@ -26,6 +26,7 @@ import com.sk89q.worldedit.function.mask.Mask;
 import de.steamwar.bausystem.features.worldedit.utils.FAWEMaskParser;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.PluginCheck;
+import de.steamwar.result.Parse;
 
 import javax.annotation.Nonnull;
 import java.util.stream.Stream;
@@ -54,16 +55,9 @@ public class FAWEGridMaskParser extends FAWEMaskParser {
         if (arguments.length < 3 || arguments.length > 4) {
             throw new InputParseException("Expected 3 or 4 arguments");
         }
-        int x;
-        int y;
-        int z;
-        try {
-            x = Integer.parseInt(arguments[0]);
-            y = Integer.parseInt(arguments[1]);
-            z = Integer.parseInt(arguments[2]);
-        } catch (NumberFormatException e) {
-            throw new InputParseException("Expected 3 or 4 numbers");
-        }
+        int x = Parse.integer(arguments[0]).orElseThrow(e -> new InputParseException("Expected 3 or 4 numbers"));
+        int y = Parse.integer(arguments[1]).orElseThrow(e -> new InputParseException("Expected 3 or 4 numbers"));
+        int z = Parse.integer(arguments[2]).orElseThrow(e -> new InputParseException("Expected 3 or 4 numbers"));
         boolean and = true;
         if (arguments.length == 4) {
             if (arguments[3].equalsIgnoreCase("and")) {

@@ -30,6 +30,7 @@ import de.steamwar.core.SWPlayer;
 import de.steamwar.inventory.SWAnvilInv;
 import de.steamwar.inventory.SWItem;
 import de.steamwar.inventory.SWListInv;
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.bukkit.Bukkit;
@@ -267,13 +268,12 @@ public class Loader implements Listener, SWPlayer.Component {
             SWItem setWait = new SWItem(Material.PAPER, BauSystem.MESSAGE.parse("LOADER_GUI_SHOW_WAITS_SET_ALL", p), clickType -> {
                 SWAnvilInv swAnvilInv = new SWAnvilInv(p, BauSystem.MESSAGE.parse("LOADER_GUI_SHOW_WAITS_TITLE", p), "");
                 swAnvilInv.setCallback(s -> {
-                    try {
+                    Result.catchingVoid(NumberFormatException.class, () -> {
                         long delay = Math.max(Long.parseLong(s), 0);
                         list.forEach(loaderElementSWListEntry -> {
                             ((LoaderWait) loaderElementSWListEntry.getObject()).setDelay(delay);
                         });
-                    } catch (NumberFormatException ignored) {
-                    }
+                    });
                     gui(settingsSorting);
                 });
                 swAnvilInv.open();

@@ -23,6 +23,7 @@ import de.steamwar.bausystem.region.fixed.FixedGlobalRegion;
 import de.steamwar.bausystem.region.fixed.FixedGlobalRegionData;
 import de.steamwar.bausystem.region.fixed.Prototype;
 import de.steamwar.bausystem.worlddata.WorldData;
+import de.steamwar.result.Result;
 import lombok.experimental.UtilityClass;
 import org.bukkit.Bukkit;
 import yapion.hierarchy.diff.DiffChange;
@@ -34,6 +35,8 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 @UtilityClass
 public class RegionLoader {
@@ -41,20 +44,20 @@ public class RegionLoader {
     private YAPIONObject loaded = null;
     public static final File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "regions.yapion");
 
-    public void load() {
-        YAPIONObject yapionObject = null;
-        try (BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(file))) {
-            yapionObject = YAPIONParser.parse(bufferedInputStream);
-        } catch (IOException e) {
-            throw new SecurityException(e.getMessage(), e);
-        }
+    public Result<Void, Exception> load() {
+        return Result.<BufferedInputStream, YAPIONObject, IOException>using(IOException.class, () -> new BufferedInputStream(new FileInputStream(file)), in -> YAPIONParser.parse(in))
+                .<Exception>mapErr(e -> e)
+                .flatMap(RegionLoader::apply);
+    }
 
+    private Result<Void, Exception> apply(YAPIONObject yapionObject) {
         if (loaded != null && new YAPIONDiff(loaded, yapionObject).getDiffs().stream().anyMatch(diffBase -> !(diffBase instanceof DiffChange))) {
-            throw new SecurityException("Version was not the specified version needed.");
+            return Result.err(new IllegalStateException("Version was not the specified version needed."));
         }
         loaded = yapionObject;
 
         WorldData worldData = WorldData.STORE.get();
+        List<String> invalidRegions = new ArrayList<>();
         yapionObject.forEach((key, yapionAnyType) -> {
             if (key.equals("global")) {
                 return;
@@ -65,9 +68,13 @@ public class RegionLoader {
 
             YAPIONObject regionConfig = (YAPIONObject) yapionAnyType;
             WorldData.RegionEntry regionData = worldData.getRegions().computeIfAbsent(key, k -> new WorldData.RegionEntry());
-            Prototype.generateRegion(key, regionConfig, regionData);
+            Prototype.generateRegion(key, regionConfig, regionData).onErr(error -> invalidRegions.add(key + ": " + error));
         });
 
         FixedGlobalRegion.setFLAG_STORAGE(new FixedGlobalRegionData(worldData.getGlobalRegion(), WorldData.STORE::save));
+        if (!invalidRegions.isEmpty()) {
+            return Result.err(new IllegalArgumentException("Invalid regions " + String.join(", ", invalidRegions)));
+        }
+        return Result.ok();
     }
 }

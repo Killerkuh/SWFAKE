@@ -25,9 +25,11 @@ import de.steamwar.inventory.SWAnvilInv;
 import de.steamwar.inventory.SchematicSelector;
 import de.steamwar.linkage.Linked;
 import de.steamwar.providers.BauServerInfo;
+import de.steamwar.result.Result;
 import de.steamwar.schematicsystem.SchematicSystem;
 import de.steamwar.schematicsystem.commands.schematiccommand.SchematicCommand;
 import de.steamwar.sql.*;
+import de.steamwar.sql.SchematicData.ClipboardError;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -90,26 +92,21 @@ public class SavePart extends SWCommand {
             }
         }
 
-        boolean newSchem = false;
-        if (node == null) {
-            newSchem = true;
-            node = SchematicNode.createSchematic(user.getId(), layers[layers.length - 1], currentNode == null ? 0 : currentNode.getId());
-        }
+        boolean newSchem = node == null;
+        SchematicNode target = newSchem ? SchematicNode.createSchematic(user.getId(), layers[layers.length - 1], currentNode == null ? 0 : currentNode.getId()) : node;
 
-        try {
-            SchematicData.saveFromPlayer(player, node);
-        } catch (NoClipboardException e) {
-            SchematicSystem.MESSAGE.send("COMMAND_SAVE_CLIPBOARD_EMPTY", player);
-            if (newSchem) node.delete();
-            return;
-        } catch (Exception ex) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not save schematic", ex);
-            SchematicSystem.MESSAGE.send("COMMAND_SAVE_ERROR", player);
-            if (newSchem) node.delete();
-            return;
-        }
+        Result<Void, ClipboardError> saved = SchematicData.saveFromPlayer(player, target).onErr(error -> {
+            if (newSchem) target.delete();
+        });
 
-        SchematicSystem.MESSAGE.send(newSchem ? "COMMAND_SAVE_DONE" : "COMMAND_SAVE_OVERWRITE", player, node.generateBreadcrumbs(user));
+        switch (saved) {
+            case Result.Ok(var ignored) -> SchematicSystem.MESSAGE.send(newSchem ? "COMMAND_SAVE_DONE" : "COMMAND_SAVE_OVERWRITE", player, target.generateBreadcrumbs(user));
+            case Result.Err(ClipboardError.NoClipboard()) -> SchematicSystem.MESSAGE.send("COMMAND_SAVE_CLIPBOARD_EMPTY", player);
+            case Result.Err(var error) -> {
+                Bukkit.getLogger().log(Level.SEVERE, "Could not save schematic", error.toException());
+                SchematicSystem.MESSAGE.send("COMMAND_SAVE_ERROR", player);
+            }
+        }
     }
 
     @Register("dir")

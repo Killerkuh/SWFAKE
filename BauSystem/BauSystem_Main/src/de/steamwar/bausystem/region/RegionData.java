@@ -21,6 +21,7 @@ package de.steamwar.bausystem.region;
 
 import de.steamwar.bausystem.region.flags.Flag;
 import de.steamwar.bausystem.worlddata.WorldData;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 import lombok.NonNull;
 
@@ -43,12 +44,10 @@ public abstract class RegionData {
         initialize();
         for (final Flag flag : Flag.getFlags()) {
             if (!has(flag).isWritable()) continue;
-            try {
+            Result.catchingVoid(Exception.class, () -> {
                 String s = flagData.get(flag.name());
                 flagMap.put(flag, flag.valueOfValue(s));
-            } catch (Exception e) {
-                flagMap.put(flag, (Flag.Value<?>) flag.getDefaultValue());
-            }
+            }).onErr(e -> flagMap.put(flag, (Flag.Value<?>) flag.getDefaultValue()));
         }
         if (data.getTestblockSchematic() != null) {
             testblockSchematic = SchematicNode.byId(data.getTestblockSchematic());

@@ -20,6 +20,7 @@
 package de.steamwar.bausystem.features.script.lua.libs;
 
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarFlag;
@@ -49,14 +50,10 @@ public class BossbarLib implements LuaLib {
             @Override
             public LuaValue call(LuaValue arg1, LuaValue arg2, LuaValue arg3) {
                 String title = arg1.checkjstring();
-                BarStyle style;
-                BarColor color;
-                try {
-                    color = BarColor.valueOf(arg2.checkjstring());
-                    style = BarStyle.valueOf(arg3.checkjstring());
-                } catch (IllegalArgumentException e) {
-                    throw new LuaError("Invalid color or style");
-                }
+                BarColor color = Result.catching(IllegalArgumentException.class, () -> BarColor.valueOf(arg2.checkjstring()))
+                        .orElseThrow(e -> new LuaError("Invalid color or style"));
+                BarStyle style = Result.catching(IllegalArgumentException.class, () -> BarStyle.valueOf(arg3.checkjstring()))
+                        .orElseThrow(e -> new LuaError("Invalid color or style"));
                 BossBar bossBar = Bukkit.createBossBar(title, color, style);
                 bossBar.addPlayer(player);
 
@@ -64,53 +61,33 @@ public class BossbarLib implements LuaLib {
 
                 bbTable.set("title", getterAndSetter("title", bossBar::getTitle, bossBar::setTitle));
                 bbTable.set("style", getterAndSetter("style", () -> bossBar.getStyle().name(), s -> {
-                    try {
-                        bossBar.setStyle(BarStyle.valueOf(s));
-                    } catch (IllegalArgumentException e) {
-                        throw new LuaError("Invalid style");
-                    }
+                    Result.catchingVoid(IllegalArgumentException.class, () -> bossBar.setStyle(BarStyle.valueOf(s))).orElseThrow(e -> new LuaError("Invalid style"));
                 }));
                 bbTable.set("color", getterAndSetter("color", () -> bossBar.getColor().name(), s -> {
-                    try {
-                        bossBar.setColor(BarColor.valueOf(s));
-                    } catch (IllegalArgumentException e) {
-                        throw new LuaError("Invalid color");
-                    }
+                    Result.catchingVoid(IllegalArgumentException.class, () -> bossBar.setColor(BarColor.valueOf(s))).orElseThrow(e -> new LuaError("Invalid color"));
                 }));
                 bbTable.set("progress", getterAndSetter("progress", bossBar::getProgress, bossBar::setProgress));
                 bbTable.set("visible", getterAndSetter("visible", bossBar::isVisible, bossBar::setVisible));
                 bbTable.set("hasFlag", new OneArgFunction() {
                     @Override
                     public LuaValue call(LuaValue arg) {
-                        try {
-                            return LuaValue.valueOf(bossBar.hasFlag(BarFlag.valueOf(arg.checkjstring())));
-                        } catch (IllegalArgumentException e) {
-                            throw new LuaError("Invalid flag");
-                        }
+                        return LuaValue.valueOf(bossBar.hasFlag(flag(arg)));
                     }
                 });
 
                 bbTable.set("addFlag", new OneArgFunction() {
                     @Override
                     public LuaValue call(LuaValue arg) {
-                        try {
-                            bossBar.addFlag(BarFlag.valueOf(arg.checkjstring()));
-                            return LuaValue.TRUE;
-                        } catch (IllegalArgumentException e) {
-                            throw new LuaError("Invalid flag");
-                        }
+                        bossBar.addFlag(flag(arg));
+                        return LuaValue.TRUE;
                     }
                 });
 
                 bbTable.set("removeFlag", new OneArgFunction() {
                     @Override
                     public LuaValue call(LuaValue arg) {
-                        try {
-                            bossBar.removeFlag(BarFlag.valueOf(arg.checkjstring()));
-                            return LuaValue.TRUE;
-                        } catch (IllegalArgumentException e) {
-                            throw new LuaError("Invalid flag");
-                        }
+                        bossBar.removeFlag(flag(arg));
+                        return LuaValue.TRUE;
                     }
                 });
                 bbTable.set("destroy", new ZeroArgFunction() {
@@ -126,5 +103,10 @@ public class BossbarLib implements LuaLib {
         });
 
         return table;
+    }
+
+    private static BarFlag flag(LuaValue arg) {
+        return Result.catching(IllegalArgumentException.class, () -> BarFlag.valueOf(arg.checkjstring()))
+                .orElseThrow(e -> new LuaError("Invalid flag"));
     }
 }

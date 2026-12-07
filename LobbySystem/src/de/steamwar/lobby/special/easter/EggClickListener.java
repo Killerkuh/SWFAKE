@@ -20,6 +20,7 @@
 package de.steamwar.lobby.special.easter;
 
 import de.steamwar.lobby.LobbySystem;
+import de.steamwar.result.Result;
 import de.steamwar.sql.UserConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
@@ -73,11 +74,11 @@ public class EggClickListener implements Listener {
             return;
         }
 
-        try {
-            player.sendTitle(LobbySystem.getMessage().parse(egg.getDifficulty().getMessage(), player), LobbySystem.getMessage().parse(egg.getMessage(), player), 0, 40, 5);
-        } catch (Exception e) {
-            player.sendTitle(LobbySystem.getMessage().parse(egg.getDifficulty().getMessage(), player), egg.getMessage(), 0, 40, 5);
-        }
+        // Egg messages can be plain text instead of a message key
+        Player receiver = player;
+        String message = egg.getMessage();
+        String subtitle = Result.catching(Exception.class, () -> LobbySystem.getMessage().parse(message, receiver)).orElse(message);
+        player.sendTitle(LobbySystem.getMessage().parse(egg.getDifficulty().getMessage(), player), subtitle, 0, 40, 5);
 
         player.spawnParticle(Particle.END_ROD, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5, 0.1);
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.25f, 1.0f);

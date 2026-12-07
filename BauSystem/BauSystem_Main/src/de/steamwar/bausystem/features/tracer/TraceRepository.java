@@ -21,6 +21,7 @@ package de.steamwar.bausystem.features.tracer;
 
 import de.steamwar.bausystem.region.Region;
 import de.steamwar.bausystem.region.RegionSystem;
+import de.steamwar.result.Result;
 import lombok.Cleanup;
 import lombok.SneakyThrows;
 import org.bukkit.Bukkit;
@@ -50,17 +51,11 @@ public class TraceRepository {
     public static Trace readTrace(File recordsFile) {
         @Cleanup
         ObjectInputStream reader = new ObjectInputStream(new GZIPInputStream(new FileInputStream(recordsFile)));
-        UUID uuid;
-        try {
-            uuid = UUID.fromString(reader.readUTF());
-        } catch (IllegalArgumentException e) {
+        // IllegalArgumentException: not a UUID, the file is not a trace
+        if (!(Result.catching(IllegalArgumentException.class, () -> UUID.fromString(reader.readUTF())) instanceof Result.Ok(var uuid))) {
             return null;
         }
-        Region region;
-        try {
-            region = RegionSystem.INSTANCE.getRegion(UUID.fromString(reader.readUTF())).orElse(null);
-            if (region == null) return null;
-        } catch (IllegalArgumentException e) {
+        if (!(Result.catching(IllegalArgumentException.class, () -> RegionSystem.INSTANCE.getRegion(UUID.fromString(reader.readUTF())).orElse(null)) instanceof Result.Ok(var region)) || region == null) {
             return null;
         }
         Date date = (Date) reader.readObject();

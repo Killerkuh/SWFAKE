@@ -23,6 +23,7 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.proxy.player.ResourcePackInfo;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.velocitycore.VelocityCore;
 import net.kyori.adventure.text.Component;
 
@@ -71,11 +72,8 @@ public class TexturePackSystem extends BasicListener {
         VelocityCore.schedule(() -> {
             TreeMap<String, File> fileTreeMap = new TreeMap<>();
             for (File fileEntry : PACKS_DIR.listFiles()) {
-                try {
-                    fileTreeMap.put(fileEntry.getName().split("_")[0], fileEntry);
-                } catch (NumberFormatException e) {
-                    // Ignore
-                }
+                // Ignore
+                Result.catchingVoid(NumberFormatException.class, () -> fileTreeMap.put(fileEntry.getName().split("_")[0], fileEntry));
             }
 
             int playerVersion = event.getPlayer().getProtocolVersion().getProtocol();

@@ -20,6 +20,7 @@
 package de.steamwar.bausystem.region.fixed.loader;
 
 import de.steamwar.bausystem.region.fixed.Prototype;
+import de.steamwar.result.Result;
 import lombok.experimental.UtilityClass;
 import org.bukkit.Bukkit;
 import yapion.hierarchy.diff.DiffDelete;
@@ -38,16 +39,15 @@ public class PrototypeLoader {
     private YAPIONObject loaded = null;
     public static final File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "prototypes.yapion");
 
-    public void load() {
-        YAPIONObject yapionObject = null;
-        try (BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(file))) {
-            yapionObject = YAPIONParser.parse(bufferedInputStream);
-        } catch (IOException e) {
-            throw new SecurityException(e.getMessage(), e);
-        }
+    public Result<Void, Exception> load() {
+        return Result.<BufferedInputStream, YAPIONObject, IOException>using(IOException.class, () -> new BufferedInputStream(new FileInputStream(file)), in -> YAPIONParser.parse(in))
+                .<Exception>mapErr(e -> e)
+                .flatMap(PrototypeLoader::apply);
+    }
 
+    private Result<Void, Exception> apply(YAPIONObject yapionObject) {
         if (loaded != null && new YAPIONDiff(loaded, yapionObject).getDiffs().stream().anyMatch(DiffDelete.class::isInstance)) {
-            throw new SecurityException("Version was not the specified version needed.");
+            return Result.err(new IllegalStateException("Version was not the specified version needed."));
         }
         loaded = yapionObject;
 
@@ -56,5 +56,6 @@ public class PrototypeLoader {
                 new Prototype(key, (YAPIONObject) yapionAnyType);
             }
         });
+        return Result.ok();
     }
 }

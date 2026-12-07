@@ -19,6 +19,8 @@
 
 package de.steamwar.messages;
 
+import de.steamwar.result.Result;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
@@ -37,11 +39,8 @@ public class SteamwarResourceBundle extends PropertyResourceBundle {
         return bundles.computeIfAbsent(locale, locale1 -> {
             InputStream inputStream = Message.class.getResourceAsStream(BASE_PATH + ("".equals(locale) ? "" : "_" + locale) + ".properties");
             if (inputStream == null) return parent;
-            try {
-                return new SteamwarResourceBundle(inputStream, parent);
-            } catch (IOException e) {
-                return parent;
-            }
+            return Result.<ResourceBundle, IOException>catching(IOException.class, () -> new SteamwarResourceBundle(inputStream, parent))
+                    .orElse(parent);
         });
     }
 

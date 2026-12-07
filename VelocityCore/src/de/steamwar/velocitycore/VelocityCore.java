@@ -36,6 +36,7 @@ import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.messages.Chatter;
 import de.steamwar.network.packets.PacketHandler;
 import de.steamwar.persistent.ReloadablePlugin;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Punishment;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.Team;
@@ -117,7 +118,14 @@ public class VelocityCore implements ReloadablePlugin {
     @Override
     public void onProxyInitialization(ProxyInitializeEvent event) {
         instance = this;
-        config = Config.load();
+        switch (Config.load()) {
+            case Result.Ok(var loaded) -> config = loaded;
+            case Result.Err(var e) -> {
+                logger.log(Level.SEVERE, "Could not load config", e);
+                getProxy().shutdown();
+                return;
+            }
+        }
         MAIN_SERVER = proxyServer.getBoundAddress().getPort() == 25565;
 
         errorLogger = new ErrorLogger();
@@ -179,20 +187,18 @@ public class VelocityCore implements ReloadablePlugin {
                 }
             }
         };
-        try {
-            linker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (linker.link() instanceof Result.Err(var e)) {
             logger.log(Level.SEVERE, e.getMessage(), e);
             getProxy().shutdown();
             return;
         }
 
-        DiscordConfig discordConfig = DiscordConfig.load();
-        if (discordConfig != null) {
-            try {
-                new DiscordBot(discordConfig);
-            } catch (Throwable e) {
-                logger.log(Level.SEVERE, "Could not initialize discord bot", e);
+        switch (DiscordConfig.load()) {
+            case Result.Ok(var discordConfig) -> discordConfig.ifPresent(present -> DiscordBot.start(present)
+                    .onErr(e -> logger.log(Level.SEVERE, "Could not initialize discord bot", e)));
+            case Result.Err(var e) -> {
+                logger.log(Level.SEVERE, "Could not load discord config", e);
+                getProxy().shutdown();
             }
         }
     }
@@ -212,32 +218,23 @@ public class VelocityCore implements ReloadablePlugin {
     @Subscribe
     @Override
     public void onProxyShutdown(ProxyShutdownEvent event) {
-        try {
+        Result.catchingVoid(Throwable.class, () -> {
             DiscordBot.withBot(bot -> {
                 bot.getJda().shutdownNow();
                 bot.getJda().getHttpClient().connectionPool().evictAll();
                 bot.getJda().getHttpClient().dispatcher().executorService().shutdown();
-                try {
-                    if (!bot.getJda().awaitShutdown(1, TimeUnit.SECONDS)) {
-                        logger.log(Level.SEVERE, "Could not await discord bot shutdown");
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                // An interrupted wait keeps the interrupt flag and is not reported
+                if (!Result.catching(InterruptedException.class, () -> bot.getJda().awaitShutdown(1, TimeUnit.SECONDS)).orElse(true)) {
+                    logger.log(Level.SEVERE, "Could not await discord bot shutdown");
                 }
             });
-        } catch (Throwable e) {
-            logger.log(Level.SEVERE, "Could not shutdown discord bot", e);
-        }
+        }).onErr(e -> logger.log(Level.SEVERE, "Could not shutdown discord bot", e));
 
         linker.unlink();
         errorLogger.unregister();
         Statement.closeAll();
 
-        try {
-            DriverManager.deregisterDriver(sqlDriver);
-        } catch (SQLException e) {
-            throw new SecurityException(e);
-        }
+        Result.catchingVoid(SQLException.class, () -> DriverManager.deregisterDriver(sqlDriver)).orElseThrow(e -> new SecurityException(e));
     }
 
     private void initStaticServers() {

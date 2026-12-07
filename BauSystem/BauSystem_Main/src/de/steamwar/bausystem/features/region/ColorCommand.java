@@ -30,6 +30,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.command.TypeValidator;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedInstance;
+import de.steamwar.result.Result;
 import org.bukkit.entity.Player;
 
 @Linked
@@ -62,16 +63,18 @@ public class ColorCommand extends SWCommand {
             return;
         }
         region.getRegionData().set(Flag.COLOR, color);
-        try {
-            PasteBuilder pasteBuilder = new PasteBuilder(new PasteBuilder.FileProvider(region.getArea().getResetFile()))
-                    .ignoreAir(true)
-                    .onlyColors(true)
-                    .color(color);
-            region.getArea().reset(pasteBuilder, false);
-            RegionUtils.message(region, "REGION_REGION_COLORED");
-            RegionUtils.message(region, "REGION_REGION_COLORED_FAILED");
-        } catch (SecurityException e) {
-            BauSystem.MESSAGE.send("REGION_REGION_FAILED_COLORED", p);
+        switch (PasteBuilder.FileProvider.load(region.getArea().getResetFile())
+                .flatMap(provider -> region.getArea().reset(new PasteBuilder(provider)
+                        .ignoreAir(true)
+                        .onlyColors(true)
+                        .color(color), false))) {
+            case Result.Ok(var ignored) -> {
+                RegionUtils.message(region, "REGION_REGION_COLORED");
+                RegionUtils.message(region, "REGION_REGION_COLORED_FAILED");
+            }
+            case Result.Err(var error) -> {
+                BauSystem.MESSAGE.send("REGION_REGION_FAILED_COLORED", p);
+            }
         }
     }
 

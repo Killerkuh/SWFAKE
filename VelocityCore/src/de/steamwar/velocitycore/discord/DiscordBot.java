@@ -21,6 +21,7 @@ package de.steamwar.velocitycore.discord;
 
 import de.steamwar.command.SWCommand;
 import de.steamwar.messages.Chatter;
+import de.steamwar.result.Result;
 import de.steamwar.velocitycore.chat.ChatManager;
 import de.steamwar.sql.Event;
 import de.steamwar.velocitycore.VelocityCore;
@@ -94,26 +95,27 @@ public class DiscordBot {
     @Getter
     private final JDA jda;
 
-    public DiscordBot(DiscordConfig config) {
+    private DiscordBot(DiscordConfig config, JDA jda) {
         this.config = config;
-
-        jda = JDABuilder
-                .createDefault(config.getToken())
-                .setStatus(OnlineStatus.ONLINE)
-                .setMemberCachePolicy(MemberCachePolicy.ONLINE)
-                .enableIntents(GatewayIntent.GUILD_MEMBERS, GatewayIntent.MESSAGE_CONTENT)
-                .build();
+        this.jda = jda;
 
         instance = this;
         VelocityCore.schedule(this::asyncInit).schedule();
     }
 
+    /** Logs in to discord, fails for example with an invalid token. */
+    public static Result<DiscordBot, Exception> start(DiscordConfig config) {
+        return Result.catching(Exception.class, () -> JDABuilder
+                        .createDefault(config.getToken())
+                        .setStatus(OnlineStatus.ONLINE)
+                        .setMemberCachePolicy(MemberCachePolicy.ONLINE)
+                        .enableIntents(GatewayIntent.GUILD_MEMBERS, GatewayIntent.MESSAGE_CONTENT)
+                        .build())
+                .map(jda -> new DiscordBot(config, jda));
+    }
+
     private void asyncInit() {
-        try {
-            jda.awaitReady();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        Result.catchingVoid(InterruptedException.class, jda::awaitReady); // Keeps the interrupt flag
 
         activity();
         new StaticMessageChannel(config.channel("roles"), () -> new MessageCreateBuilder()
@@ -187,13 +189,12 @@ public class DiscordBot {
         serverTeamChat = new DiscordChatRoom(config.channel("serverteam"), ChatManager.getServerTeam(), 2);
 
         VelocityCore.schedule(() -> {
-            try {
+            //ignored
+            Result.catchingVoid(ErrorResponseException.class, () -> {
                 activity();
                 eventChannel.update();
                 checklistChannel.update();
-            } catch (ErrorResponseException e) {
-                //ignored
-            }
+            });
         }).repeat(30, TimeUnit.SECONDS).schedule();
 
         VelocityCore.schedule(CouncilChannel::updateAll).repeat(1, TimeUnit.HOURS).schedule();

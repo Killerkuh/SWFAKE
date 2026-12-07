@@ -24,6 +24,7 @@ import de.steamwar.bausystem.region.Region;
 import de.steamwar.bausystem.region.flags.Flag;
 import de.steamwar.bausystem.utils.PasteBuilder;
 import de.steamwar.bausystem.utils.bossbar.BauSystemBossbar;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.TNTPrimed;
@@ -33,6 +34,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityExplodeEvent;
 
 import java.util.*;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 import static de.steamwar.bausystem.features.simulator.execute.Direction.Y;
@@ -71,16 +73,14 @@ public class StabGenerator extends StabStep implements Listener {
 
     @Override
     protected void start() {
-        try {
-            PasteBuilder.ClipboardProvider clipboardProvider = new PasteBuilder.ClipboardProviderImpl(data.clipboard);
-            PasteBuilder pasteBuilder = new PasteBuilder(clipboardProvider);
-            if (data.region.getRegionData().has(Flag.COLOR).isReadable()) {
-                pasteBuilder.color(data.region.getRegionData().get(Flag.COLOR).getWithDefault());
-            }
-            data.region.getTestblockArea().reset(pasteBuilder, true);
-        } catch (SecurityException e) {
+        PasteBuilder pasteBuilder = new PasteBuilder(new PasteBuilder.ClipboardProviderImpl(data.clipboard));
+        if (data.region.getRegionData().has(Flag.COLOR).isReadable()) {
+            pasteBuilder.color(data.region.getRegionData().get(Flag.COLOR).getWithDefault());
+        }
+        if (data.region.getTestblockArea().reset(pasteBuilder, true) instanceof Result.Err(var error)) {
+            Bukkit.getLogger().log(Level.WARNING, "Could not paste the testblock for the simulator", error.cause());
             stop();
-            throw e;
+            return;
         }
 
         if (data.cancel) {

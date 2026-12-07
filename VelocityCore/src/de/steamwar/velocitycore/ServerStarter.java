@@ -27,6 +27,7 @@ import de.steamwar.persistent.Arenaserver;
 import de.steamwar.persistent.Bauserver;
 import de.steamwar.persistent.Builderserver;
 import de.steamwar.persistent.Subserver;
+import de.steamwar.result.Result;
 import de.steamwar.sql.*;
 
 import java.io.DataOutputStream;
@@ -38,6 +39,8 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class ServerStarter {
@@ -65,8 +68,7 @@ public class ServerStarter {
     private Portrange portrange = BAU_PORTS;
     private Function<Integer, String> serverNameProvider = port -> node.getName() + port;
     private BooleanSupplier startCondition = () -> true;
-    private Runnable worldSetup = () -> {
-    };
+    private Supplier<Result<Void, IOException>> worldSetup = Result::ok;
     private String worldName = null;
     private Runnable worldCleanup = () -> {
     };
@@ -74,7 +76,7 @@ public class ServerStarter {
     private String fightMap = null;
     private String gameMode = null;
     private boolean checkpoint = false;
-    private ServerConstructor constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Arenaserver(serverName, gameMode, fightMap, allowMerge, port, builder, shutdownCallback);
+    private ServerConstructor constructor = (serverName, port, process, criu, shutdownCallback, failureCallback) -> new Arenaserver(serverName, gameMode, fightMap, allowMerge, port, process, criu, shutdownCallback);
     private Consumer<Subserver> callback = subserver -> {
     };
     private Object responsible = new Object();
@@ -164,15 +166,13 @@ public class ServerStarter {
 
         worldSetup = () -> {
             File world = new File(worldDir, worldName);
-            if (!world.exists()) {
-                File storage = new File(version.getWorldFolder(WORLDS_STORAGE_BASE_PATH), worldName);
+            if (world.exists()) return Result.ok();
 
-                if (storage.exists()) {
-                    node.execute("mv", storage.getPath(), world.getPath());
-                } else {
-                    copyWorld(node, new File(directory, "Bauwelt").getPath(), world.getPath());
-                }
+            File storage = new File(version.getWorldFolder(WORLDS_STORAGE_BASE_PATH), worldName);
+            if (storage.exists()) {
+                return node.execute("mv", storage.getPath(), world.getPath());
             }
+            return copyWorld(node, new File(directory, "Bauwelt").getPath(), world.getPath());
         };
 
         // Send players to existing server
@@ -202,11 +202,9 @@ public class ServerStarter {
 
     private void tempWorld(String template) {
         worldDir = TEMP_WORLD_PATH;
-        worldSetup = () -> {
-            mkdirWorldDir(node, worldDir);
-            copyWorld(node, template, new File(worldDir, worldName).getPath());
-        };
-        worldCleanup = () -> SubserverSystem.deleteFolder(node, new File(worldDir, worldName).getPath());
+        worldSetup = () -> mkdirWorldDir(node, worldDir).flatMap(ignored -> copyWorld(node, template, new File(worldDir, worldName).getPath()));
+        worldCleanup = () -> SubserverSystem.deleteFolder(node, new File(worldDir, worldName).getPath())
+                .onErr(e -> VelocityCore.getLogger().log(Level.WARNING, "Could not delete temporary world " + worldName, e));
     }
 
     private void buildWithTemp(Player owner) {
@@ -224,7 +222,7 @@ public class ServerStarter {
     }
 
     private void build(UUID owner) {
-        constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Bauserver(serverName, owner, port, builder, shutdownCallback, failureCallback);
+        constructor = (serverName, port, process, criu, shutdownCallback, failureCallback) -> new Bauserver(serverName, owner, port, process, criu, shutdownCallback, failureCallback);
         serverNameProvider = port -> bauServerName(SteamwarUser.get(owner));
     }
 
@@ -235,7 +233,7 @@ public class ServerStarter {
         worldName = map;
         serverNameProvider = port -> "*" + map;
         checkpoint = true;
-        constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Builderserver(serverName, worldName, port, builder, shutdownCallback, failureCallback);
+        constructor = (serverName, port, process, criu, shutdownCallback, failureCallback) -> new Builderserver(serverName, worldName, port, process, criu, shutdownCallback, failureCallback);
 
         // Send players to existing server
         startCondition = () -> {
@@ -252,11 +250,7 @@ public class ServerStarter {
         if (generator != null) {
             worldSetup = () -> {
                 File leveldat = new File(new File(worldDir, worldName), "level.dat");
-                try {
-                    Files.copy(generator.toPath(), leveldat.toPath());
-                } catch (IOException e) {
-                    throw new SecurityException(e);
-                }
+                return Result.catchingVoid(IOException.class, () -> Files.copy(generator.toPath(), leveldat.toPath()));
             };
         }
 
@@ -301,7 +295,10 @@ public class ServerStarter {
                     worldName = serverToWorldName(serverName);
                 }
 
-                worldSetup.run();
+                if (worldSetup.get() instanceof Result.Err(var e)) {
+                    failStart(serverName, e);
+                    return;
+                }
                 arguments.put("logPath", worldName);
 
                 File checkpointDir = checkpointDir(directory, worldName);
@@ -311,15 +308,18 @@ public class ServerStarter {
 
                 ((VelocityViaConfig) Via.getConfig()).getVelocityServerProtocols().put(serverName, version.getProtocolVersion().getProtocol());
                 if (checkpoint && checkpointDir.exists()) {
-                    try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(new File(checkpointDir, "port").toPath()))) {
+                    Result<Void, IOException> portWritten = Result.using(IOException.class, () -> new DataOutputStream(Files.newOutputStream(new File(checkpointDir, "port").toPath())), out -> {
                         out.writeInt(port);
-                    } catch (IOException e) {
-                        throw new SecurityException(e);
+                        return null;
+                    });
+                    if (portWritten instanceof Result.Err(var e)) {
+                        failStart(serverName, e);
+                        return;
                     }
 
-                    postStart(constructor.construct(serverName, port, node.prepareExecution(
+                    startSubserver(serverName, port, node.prepareExecution(
                             "criu", "restore", "-D", checkpointDir.getPath(), "--auto-dedup", "--shell-job", "-v"
-                    ), worldCleanup, e -> regularStart(serverName, port)));
+                    ), e -> regularStart(serverName, port));
                 } else {
                     regularStart(serverName, port);
                 }
@@ -327,14 +327,32 @@ public class ServerStarter {
         }).schedule();
     }
 
+    private void failStart(String serverName, IOException e) {
+        VelocityCore.getLogger().log(Level.SEVERE, "Could not start " + serverName, e);
+        for (Player p : playersToSend) {
+            Chatter.of(p).system("SERVER_START_FAILED");
+        }
+    }
+
     public static File checkpointDir(File serverDirectory, String worldName) {
         return new File("/tmp/" + System.getProperty("user.name") + ".checkpoints/" + serverDirectory.getName() + "/" + worldName);
     }
 
     private void regularStart(String serverName, int port) {
-        postStart(constructor.construct(serverName, port, node.startServer(
+        startSubserver(serverName, port, node.startServer(
                 version, directory, worldDir, worldName, port, arguments.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue()).toArray(String[]::new)
-        ), worldCleanup, null));
+        ), null);
+    }
+
+    private void startSubserver(String serverName, int port, ProcessBuilder builder, Consumer<Exception> failureCallback) {
+        boolean criu = builder.command().contains("criu");
+        switch (Result.catching(IOException.class, builder::start)) {
+            case Result.Ok(var process) -> {
+                Subserver subserver = constructor.construct(serverName, port, process, criu, worldCleanup, failureCallback);
+                if (subserver.start()) postStart(subserver);
+            }
+            case Result.Err(var e) -> failStart(serverName, e);
+        }
     }
 
     private void postStart(Subserver subserver) {
@@ -362,16 +380,16 @@ public class ServerStarter {
         return serverName.replace(' ', '_').replace("[", "").replace("]", "").replace(".", "");
     }
 
-    public static void mkdirWorldDir(Node node, String targetDir) {
-        node.execute("mkdir", "p", targetDir);
+    public static Result<Void, IOException> mkdirWorldDir(Node node, String targetDir) {
+        return node.execute("mkdir", "p", targetDir);
     }
 
-    public static void copyWorld(Node node, String template, String target) {
-        node.execute("cp", "-r", template, target);
+    public static Result<Void, IOException> copyWorld(Node node, String template, String target) {
+        return node.execute("cp", "-r", template, target);
     }
 
     private interface ServerConstructor {
-        Subserver construct(String serverName, int port, ProcessBuilder builder, Runnable shutdownCallback, Consumer<Exception> failureCallback);
+        Subserver construct(String serverName, int port, Process process, boolean checkpoint, Runnable shutdownCallback, Consumer<Exception> failureCallback);
     }
 
     private static class Portrange {

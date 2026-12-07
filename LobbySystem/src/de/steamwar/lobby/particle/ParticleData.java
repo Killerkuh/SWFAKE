@@ -21,6 +21,7 @@ package de.steamwar.lobby.particle;
 
 import de.steamwar.inventory.SWItem;
 import de.steamwar.lobby.LobbySystem;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import lombok.Getter;
 import org.bukkit.Material;
@@ -64,12 +65,7 @@ public class ParticleData {
     }
 
     public SWItem toSWItem(Player player, SteamwarUser user, Set<Integer> eventTeilnahme, String eggHuntConfig) {
-        String translatedName;
-        try {
-            translatedName = LobbySystem.getMessage().parse(name, player);
-        } catch (Exception e) {
-            translatedName = name;
-        }
+        String translatedName = Result.catching(Exception.class, () -> LobbySystem.getMessage().parse(name, player)).orElse(name);
 
         List<String> lore = new ArrayList<>();
         lore.add("");

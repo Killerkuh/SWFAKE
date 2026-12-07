@@ -26,6 +26,7 @@ import com.sk89q.worldedit.function.mask.Mask;
 import de.steamwar.bausystem.features.worldedit.utils.FAWEMaskParser;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.PluginCheck;
+import de.steamwar.result.Parse;
 
 import javax.annotation.Nonnull;
 import java.util.stream.Stream;
@@ -48,11 +49,7 @@ public class FAWECheckerboardMaskParser extends FAWEMaskParser {
 
     @Override
     protected Mask parseFromInput(@Nonnull String[] arguments, ParserContext context) throws InputParseException {
-        try {
-            int size = Integer.parseInt(arguments[0]);
-            return new Checkerboard3DMask(size, 0, size);
-        } catch (NumberFormatException e) {
-            throw new InputParseException("Invalid number: " + arguments[0]);
-        }
+        int size = Parse.integer(arguments[0]).orElseThrow(e -> new InputParseException("Invalid number: " + arguments[0]));
+        return new Checkerboard3DMask(size, 0, size);
     }
 }

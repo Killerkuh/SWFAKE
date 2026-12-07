@@ -25,10 +25,13 @@ import de.steamwar.bausystem.features.simulator.data.tnt.TNTPhase;
 import de.steamwar.bausystem.features.tracer.TraceRecorder;
 import de.steamwar.bausystem.utils.FlatteningWrapper;
 import de.steamwar.bausystem.utils.bossbar.BauSystemBossbar;
+import de.steamwar.result.Result;
+import org.bukkit.Bukkit;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.logging.Level;
 
 public class StabSetup extends StabStep {
 
@@ -72,7 +75,14 @@ public class StabSetup extends StabStep {
         if (TraceRecorder.instance.isAutoTraceEnabledInRegion(data.region)) {
             TraceRecorder.instance.removeAutoTraceRegion(data.region);
         }
-        data.clipboard = FlatteningWrapper.impl.copy(data.region.getTestblockArea().getMinPoint(true), data.region.getTestblockArea().getMaxPoint(true), data.region.getTestblockArea().getCopyPoint());
+        switch (FlatteningWrapper.impl.copy(data.region.getTestblockArea().getMinPoint(true), data.region.getTestblockArea().getMaxPoint(true), data.region.getTestblockArea().getCopyPoint())) {
+            case Result.Ok(var clipboard) -> data.clipboard = clipboard;
+            case Result.Err(var e) -> {
+                Bukkit.getLogger().log(Level.WARNING, "Could not copy the testblock for the simulator", e);
+                stop();
+                return;
+            }
+        }
 
         new StabDirection(data);
     }

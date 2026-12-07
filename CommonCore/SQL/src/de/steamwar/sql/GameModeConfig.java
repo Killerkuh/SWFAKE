@@ -19,11 +19,11 @@
 
 package de.steamwar.sql;
 
+import de.steamwar.result.Result;
 import de.steamwar.sql.internal.SQLConfig;
 import lombok.ToString;
 
 import java.io.File;
-import java.lang.reflect.Field;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
@@ -75,20 +75,7 @@ public final class GameModeConfig<M, W> {
         return (GameModeConfig<M, String>) DEFAULTS;
     }
 
-    private static final Field Schematic_TypeField;
-    private static final Field Schematic_SubTypesField;
-
     static {
-        try {
-            Schematic_TypeField = SchematicConfig.class.getDeclaredField("Type");
-            Schematic_TypeField.setAccessible(true);
-
-            Schematic_SubTypesField = SchematicConfig.class.getDeclaredField("SubTypes");
-            Schematic_SubTypesField.setAccessible(true);
-        } catch (NoSuchFieldException e) {
-            throw new SecurityException(e.getMessage(), e);
-        }
-
         byFileName = new HashMap<>();
         byGameName = new HashMap<>();
         bySchematicType = new HashMap<>();
@@ -111,17 +98,8 @@ public final class GameModeConfig<M, W> {
             SQLWrapper.impl.loadGameModeConfig(file);
         }
 
-        byFileName.values().forEach(gameModeConfig -> {
-            List<SchematicType> subTypes = Collections.unmodifiableList(gameModeConfig.Schematic.SubTypesStrings.stream()
-                    .map(SchematicType::fromDB)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toList()));
-            try {
-                Schematic_SubTypesField.set(gameModeConfig.Schematic, subTypes);
-            } catch (IllegalAccessException e) {
-                throw new SecurityException(e.getMessage(), e);
-            }
-        });
+        // Sub types can reference every schematic type, so they are resolved after all configs are loaded
+        byFileName.values().forEach(gameModeConfig -> gameModeConfig.Schematic.resolveSubTypes());
     }
 
     public final boolean loaded;
@@ -235,13 +213,7 @@ public final class GameModeConfig<M, W> {
 
         String deadlineString = loader.getString("Deadline", null);
         if (deadlineString != null) {
-            Date Deadline = null;
-            try {
-                Deadline = DATE_FORMAT.parse(deadlineString);
-            } catch (ParseException e) {
-                Deadline = null;
-            }
-            this.Deadline = Deadline;
+            this.Deadline = Result.catching(ParseException.class, () -> DATE_FORMAT.parse(deadlineString)).orElse(null);
         } else {
             Deadline = null;
         }
@@ -250,7 +222,7 @@ public final class GameModeConfig<M, W> {
         Checkers = loader.getIntSet("Checkers");
         Times = new TimesConfig(loader.with("Times"));
         // Arena would be here to be in config order but needs Schematic.Size and EnterStages loaded afterwards
-        Schematic = new SchematicConfig<>(loader.with("Schematic"));
+        Schematic = new SchematicConfig<>(loader.with("Schematic"), Server.loaded, !CheckQuestions.isEmpty(), Deadline);
         for (int i = 0; i < Schematic.Limited.size(); i++) {
             if (Schematic.Limited.get(i).Materials.isEmpty()) {
                 SQLConfig.impl.getLogger().warning(file.getName() + ": Schematic.Limited[" + i + "] matches no blocks, check its 'Materials' entry");
@@ -272,40 +244,12 @@ public final class GameModeConfig<M, W> {
         if (cacheInstance && file != null) {
             byFileName.put(configFile.getName(), (GameModeConfig) this);
             byGameName.put(GameName, (GameModeConfig) this);
-        }
-
-        if (Schematic.Type != null) {
-            if (cacheInstance && file != null) {
+            if (Schematic.Type != null) {
                 bySchematicType.put(Schematic.Type, (GameModeConfig) this);
                 if (Schematic.Type.checkType() != null) {
                     bySchematicType.put(Schematic.Type.checkType(), (GameModeConfig) this);
                 }
             }
-            return;
-        }
-        if (!Schematic.loaded) return;
-        String Schematic_Type = loader.with("Schematic").getString("Type", "Normal");
-        if (Schematic_Type.equals("Normal")) return;
-        String Schematic_Shortcut = Schematic.Shortcut;
-
-        SchematicType checktype = null;
-        String material = loader.with("Schematic").getString("Material", "STONE_BUTTON");
-
-        if (!CheckQuestions.isEmpty()) {
-            checktype = new SchematicType("C" + Schematic_Type, "C" + Schematic_Shortcut, SchematicType.Type.CHECK_TYPE, null, material, true);
-        }
-        SchematicType current = new SchematicType(Schematic_Type, Schematic_Shortcut, Server.loaded ? SchematicType.Type.FIGHT_TYPE : SchematicType.Type.NORMAL, checktype, material, Deadline, Schematic.ManualCheck);
-        try {
-            Schematic_TypeField.set(Schematic, current);
-
-            if (cacheInstance && file != null) {
-                bySchematicType.put(Schematic.Type, (GameModeConfig) this);
-                if (Schematic.Type.checkType() != null) {
-                    bySchematicType.put(Schematic.Type.checkType(), (GameModeConfig) this);
-                }
-            }
-        } catch (IllegalAccessException e) {
-            throw new SecurityException(e.getMessage(), e);
         }
     }
 
@@ -632,6 +576,7 @@ public final class GameModeConfig<M, W> {
          * The schematic types that are also allowed to be chosen in this arena
          */
         public final List<SchematicType> SubTypes;
+        private final List<SchematicType> subTypes = new ArrayList<>();
 
         /**
          * List of publics that should be used. Mainly useful for an Event Mode
@@ -744,17 +689,17 @@ public final class GameModeConfig<M, W> {
          */
         public final List<BlockRule<M>> Limited;
 
-        private SchematicConfig(YMLWrapper<M, ?> loader) {
+        private SchematicConfig(YMLWrapper<M, ?> loader, boolean fightType, boolean checked, Date deadline) {
             loaded = loader.canLoad();
             Size = new SizeConfig(loader.with("Size"));
             Inset = new InsetConfig(loader.with("Inset"));
-            Type = null;
             SubTypesStrings = loader.getStringList("SubTypes");
             Publics = loader.getIntList("Publics");
-            SubTypes = new ArrayList<>();
+            SubTypes = Collections.unmodifiableList(subTypes);
             Shortcut = loader.getString("Shortcut", "");
             Material = loader.getMaterial("Material", "STONE_BUTTON");
             ManualCheck = loader.getBoolean("ManualCheck", true);
+            Type = loaded ? createType(loader, Shortcut, ManualCheck, fightType, checked, deadline) : null;
             Rotate = loader.getBoolean("Rotate", true);
             PasteAligned = loader.getBoolean("PasteAligned", false);
             OnlyPublicSchematics = loader.getBoolean("OnlyPublicSchematics", false);
@@ -783,6 +728,23 @@ public final class GameModeConfig<M, W> {
 
             this.ReplacementsWithoutBlockUpdates = loader.getMap("ReplacementsWithoutBlockUpdates", loader.materialMapper, loader.materialMapper);
             this.ReplacementsWithBlockUpdates = loader.getMap("ReplacementsWithBlockUpdates", loader.materialMapper, loader.materialMapper);
+        }
+
+        private static SchematicType createType(YMLWrapper<?, ?> loader, String shortcut, boolean manualCheck, boolean fightType, boolean checked, Date deadline) {
+            String name = loader.getString("Type", "Normal");
+            if (name.equals("Normal")) return null;
+
+            String material = loader.getString("Material", "STONE_BUTTON");
+            SchematicType checkType = checked ? new SchematicType("C" + name, "C" + shortcut, SchematicType.Type.CHECK_TYPE, null, material, true) : null;
+            return new SchematicType(name, shortcut, fightType ? SchematicType.Type.FIGHT_TYPE : SchematicType.Type.NORMAL, checkType, material, deadline, manualCheck);
+        }
+
+        private void resolveSubTypes() {
+            subTypes.clear();
+            SubTypesStrings.stream()
+                    .map(SchematicType::fromDB)
+                    .filter(Objects::nonNull)
+                    .forEach(subTypes::add);
         }
 
         public int getMaxCount(M material) {

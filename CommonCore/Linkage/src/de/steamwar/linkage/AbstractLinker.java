@@ -21,6 +21,7 @@ package de.steamwar.linkage;
 
 import de.steamwar.linkage.api.Disable;
 import de.steamwar.linkage.api.Enable;
+import de.steamwar.result.Result;
 import lombok.NonNull;
 import lombok.SneakyThrows;
 import lombok.experimental.StandardException;
@@ -34,11 +35,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 public abstract class AbstractLinker<T> {
 
@@ -55,75 +55,50 @@ public abstract class AbstractLinker<T> {
     public static class LinkException extends Exception {
     }
 
-    public final void link() throws LinkException {
-        List<Class<?>> classes;
-        try {
-            classes = new BufferedReader(new InputStreamReader(plugin.getClass().getResourceAsStream("/META-INF/annotations/de.steamwar.linkage.Linked")))
-                    .lines()
-                    .map(s -> {
-                        try {
-                            return Class.forName(s, false, plugin.getClass().getClassLoader());
-                        } catch (NoClassDefFoundError error) {
-                            return null;
-                        } catch (ClassNotFoundException e) {
-                            throw new SecurityException(e.getMessage(), e);
-                        }
-                    })
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toList());
-        } catch (SecurityException e) {
-            Throwable cause = e.getCause();
-            throw new LinkException(cause.getMessage(), cause);
+    /** Creates, links and enables every {@link Linked} class; the caller decides what a failure means. */
+    public final Result<Void, LinkException> link() {
+        return Result.catchingVoid(LinkException.class, this::linkOrThrow);
+    }
+
+    private void linkOrThrow() throws LinkException {
+        List<Class<?>> classes = new ArrayList<>();
+        BufferedReader index = new BufferedReader(new InputStreamReader(plugin.getClass().getResourceAsStream("/META-INF/annotations/de.steamwar.linkage.Linked")));
+        for (String name : (Iterable<String>) index.lines()::iterator) {
+            switch (Result.catching(Throwable.class, () -> Class.forName(name, false, plugin.getClass().getClassLoader()))) {
+                case Result.Ok(var clazz) -> classes.add(clazz);
+                case Result.Err(NoClassDefFoundError e) -> {
+                    // Depends on a plugin that is not installed
+                }
+                case Result.Err(ClassNotFoundException e) -> throw new LinkException(e.getMessage(), e);
+                case Result.Err(var e) -> throw Result.rethrow(e);
+            }
         }
 
-        try {
-            classes.forEach(clazz -> {
-                EventMode eventMode = clazz.getAnnotation(EventMode.class);
-                if (!eventModeCheck(clazz, eventMode)) return;
-                PluginCheck[] pluginChecks = clazz.getAnnotationsByType(PluginCheck.class);
-                for (PluginCheck pluginCheck : pluginChecks) {
-                    if (!pluginCheck(clazz, pluginCheck)) return;
-                }
+        for (Class<?> clazz : classes) {
+            if (!eventModeCheck(clazz, clazz.getAnnotation(EventMode.class))) continue;
+            if (!Arrays.stream(clazz.getAnnotationsByType(PluginCheck.class)).allMatch(pluginCheck -> pluginCheck(clazz, pluginCheck))) continue;
 
-                Object any;
-                try {
-                    any = clazz.newInstance();
-                } catch (InstantiationException | IllegalAccessException e) {
-                    throw new SecurityException(e.getMessage(), e);
-                }
-                instances.put(clazz, any);
+            Object any = Result.catching(ReflectiveOperationException.class, clazz::newInstance)
+                    .orElseThrow(e -> new LinkException(e.getMessage(), e));
+            instances.put(clazz, any);
 
+            Result.catchingVoid(SecurityException.class, () -> {
                 if (any instanceof Enable) {
                     ((Enable) any).enable();
                 }
                 linkObject(any);
                 linkFields(any);
-            });
-        } catch (SecurityException e) {
-            Throwable cause = e.getCause();
-            throw new LinkException(cause.getMessage(), cause);
+            }).orElseThrow(AbstractLinker::toLinkException);
         }
 
-        try {
-            instances.forEach((clazz, o) -> {
-                for (Field field : clazz.getDeclaredFields()) {
-                    if (field.getAnnotation(LinkedInstance.class) != null) {
-                        try {
-                            field.setAccessible(true);
-                            if (Modifier.isStatic(field.getModifiers())) {
-                                field.set(null, instances.get(field.getType()));
-                            } else {
-                                field.set(o, instances.get(field.getType()));
-                            }
-                        } catch (IllegalAccessException e) {
-                            throw new SecurityException(e.getMessage(), e);
-                        }
-                    }
-                }
-            });
-        } catch (SecurityException e) {
-            Throwable cause = e.getCause();
-            throw new LinkException(cause.getMessage(), cause);
+        for (Map.Entry<Class<?>, Object> entry : instances.entrySet()) {
+            for (Field field : entry.getKey().getDeclaredFields()) {
+                if (field.getAnnotation(LinkedInstance.class) == null) continue;
+                Result.catchingVoid(IllegalAccessException.class, () -> {
+                    field.setAccessible(true);
+                    field.set(Modifier.isStatic(field.getModifiers()) ? null : entry.getValue(), instances.get(field.getType()));
+                }).orElseThrow(e -> new LinkException(e.getMessage(), e));
+            }
         }
 
         // After the injection, as timers may run immediately on another thread
@@ -145,12 +120,8 @@ public abstract class AbstractLinker<T> {
                 throw new LinkException("Linked timer " + name + " must not have parameters");
             }
 
-            MethodHandle handle;
-            try {
-                handle = MethodHandles.privateLookupIn(method.getDeclaringClass(), MethodHandles.lookup()).unreflect(method);
-            } catch (IllegalAccessException e) {
-                throw new LinkException("Could not access linked timer " + name, e);
-            }
+            MethodHandle handle = Result.catching(IllegalAccessException.class, () -> MethodHandles.privateLookupIn(method.getDeclaringClass(), MethodHandles.lookup()).unreflect(method))
+                    .orElseThrow(e -> new LinkException("Could not access linked timer " + name, e));
             if (!Modifier.isStatic(method.getModifiers())) {
                 handle = handle.bindTo(any);
             }
@@ -170,13 +141,10 @@ public abstract class AbstractLinker<T> {
         for (Field field : any.getClass().getDeclaredFields()) {
             if (field.getAnnotation(Linked.class) == null) continue;
 
-            Object value;
-            try {
+            Object value = Result.catching(IllegalAccessException.class, () -> {
                 field.setAccessible(true);
-                value = field.get(Modifier.isStatic(field.getModifiers()) ? null : any);
-            } catch (IllegalAccessException e) {
-                throw new SecurityException(e.getMessage(), e);
-            }
+                return field.get(Modifier.isStatic(field.getModifiers()) ? null : any);
+            }).orElseThrow(e -> new SecurityException(e.getMessage(), e));
 
             if (value == null) {
                 String message = "Linked field " + any.getClass().getName() + "." + field.getName() + " is not initialised";
@@ -189,6 +157,12 @@ public abstract class AbstractLinker<T> {
             }
             linkObject(value);
         }
+    }
+
+    /** Linked code reports failures as a {@link SecurityException} whose cause is the real error. */
+    private static LinkException toLinkException(SecurityException e) {
+        Throwable cause = e.getCause() != null ? e.getCause() : e;
+        return new LinkException(cause.getMessage(), cause);
     }
 
     public final void unlink() {

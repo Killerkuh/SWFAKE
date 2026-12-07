@@ -31,6 +31,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedInstance;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Punishment;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
@@ -106,25 +107,22 @@ public class TestblockCommand extends SWCommand {
             region.getRegionData().setTestblockSchematic(node);
         }
 
-        PasteBuilder.ClipboardProvider clipboardProvider;
-        if (node == null) {
-            clipboardProvider = new PasteBuilder.FileProvider(region.getTestblockArea().getResetFile());
-        } else {
-            clipboardProvider = new PasteBuilder.SchematicProvider(node);
-        }
+        Result<PasteBuilder.ClipboardProvider, PasteBuilder.PasteError> clipboardProvider = node == null
+                ? PasteBuilder.FileProvider.load(region.getTestblockArea().getResetFile())
+                : PasteBuilder.SchematicProvider.load(node);
 
-        try {
-            PasteBuilder pasteBuilder = new PasteBuilder(clipboardProvider)
-                    .ignoreAir(ignoreAir)
-                    .onlyColors(onlyColors)
-                    .removeTNT(removeTNT)
-                    .removeWater(removeWater)
-                    .color(region.getRegionData().get(Flag.COLOR).getWithDefault());
-            region.getTestblockArea().reset(pasteBuilder, regionExtensionType == RegionExtensionType.EXTENSION);
-            RegionUtils.message(region, "REGION_TB_DONE");
-        } catch (SecurityException e) {
-            BauSystem.MESSAGE.send("REGION_TB_ERROR", p);
-            Bukkit.getLogger().log(Level.WARNING, "Failed testblock", e);
+        switch (clipboardProvider
+                .flatMap(provider -> region.getTestblockArea().reset(new PasteBuilder(provider)
+                        .ignoreAir(ignoreAir)
+                        .onlyColors(onlyColors)
+                        .removeTNT(removeTNT)
+                        .removeWater(removeWater)
+                        .color(region.getRegionData().get(Flag.COLOR).getWithDefault()), regionExtensionType == RegionExtensionType.EXTENSION))) {
+            case Result.Ok(var ignored) -> RegionUtils.message(region, "REGION_TB_DONE");
+            case Result.Err(var error) -> {
+                BauSystem.MESSAGE.send("REGION_TB_ERROR", p);
+                Bukkit.getLogger().log(Level.WARNING, "Failed testblock", error.cause());
+            }
         }
     }
 

@@ -19,6 +19,7 @@
 
 package de.steamwar.core;
 
+import de.steamwar.result.Result;
 import de.steamwar.sql.SWException;
 import org.spigotmc.WatchdogThread;
 
@@ -73,11 +74,8 @@ public class ErrorHandler extends Handler {
             return;
         }
 
-        try {
-            SWException.log(message, stacktrace);
-        } catch (Exception e) {
-            Core.getInstance().getLogger().log(Level.INFO, "Could not log error in database", e);
-        }
+        Result.catchingVoid(Exception.class, () -> SWException.log(message, stacktrace))
+                .onErr(e -> Core.getInstance().getLogger().log(Level.INFO, "Could not log error in database", e));
     }
 
     @Override

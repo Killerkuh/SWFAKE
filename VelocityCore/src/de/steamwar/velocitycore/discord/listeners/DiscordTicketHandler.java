@@ -22,6 +22,8 @@ package de.steamwar.velocitycore.discord.listeners;
 import de.steamwar.messages.Chatter;
 import de.steamwar.messages.ChatterGroup;
 import de.steamwar.messages.Message;
+import de.steamwar.result.Parse;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.velocitycore.discord.DiscordBot;
@@ -154,13 +156,10 @@ public class DiscordTicketHandler extends ListenerAdapter {
             if (event.getAuthor().isBot()) return;
 
             ChatterGroup receivers = new ChatterGroup(Chatter.allStream().filter(player -> player.user().hasPerm(UserPerm.TICKET_LOG)));
-            try {
-                SteamwarUser user = SteamwarUser.get(Long.parseLong(textChannel.getTopic()));
-                if (user != null && !user.perms().contains(UserPerm.TEAM)) {
-                    receivers = new ChatterGroup(receivers, Chatter.of(user));
-                }
-            } catch (NumberFormatException e) {
-                //ignored
+            // The topic of a ticket channel is the id of the user who opened it
+            SteamwarUser user = Parse.longValue(textChannel.getTopic()).toOptional().map(id -> SteamwarUser.get(id.longValue())).orElse(null);
+            if (user != null && !user.perms().contains(UserPerm.TEAM)) {
+                receivers = new ChatterGroup(receivers, Chatter.of(user));
             }
 
             receivers.prefixless("DISCORD_TICKET_MESSAGE", new Message("DISCORD_TICKET_HOVER"), ClickEvent.openUrl(event.getMessage().getJumpUrl()), event.getChannel().getName(), event.getAuthor().getName(), event.getMessage().getContentRaw());

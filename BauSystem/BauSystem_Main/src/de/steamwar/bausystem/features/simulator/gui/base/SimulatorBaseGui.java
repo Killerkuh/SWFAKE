@@ -71,10 +71,8 @@ public abstract class SimulatorBaseGui {
 
         player.closeInventory();
 
-        inventory = new SWInventory(player, () -> {
-            inv = Bukkit.createInventory(null, size, title());
-            return inv;
-        });
+        inv = Bukkit.createInventory(null, size, title());
+        inventory = new SWInventory(player, inv);
         setup();
         inventory.addCloseCallback(clickType -> {
             SimulatorWatcher.watch(player, null, null);

@@ -19,18 +19,12 @@
 
 package de.steamwar.providers;
 
+import de.steamwar.result.Parse;
 import de.steamwar.sql.SteamwarUser;
 import org.bukkit.Bukkit;
 
 public class BauServerInfo {
-    private static Integer bauOwner = null;
-
-    static {
-        try {
-            bauOwner = Integer.parseInt(Bukkit.getWorlds().get(0).getName());
-        } catch (NumberFormatException ignored) {
-        }
-    }
+    private static final Integer bauOwner = Parse.integer(Bukkit.getWorlds().get(0).getName()).orElse(null);
 
     public static Integer getOwnerId() {
         return bauOwner;

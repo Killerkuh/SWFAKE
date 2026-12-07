@@ -28,6 +28,7 @@ import de.steamwar.bausystem.utils.FlatteningWrapper;
 import de.steamwar.bausystem.utils.PasteBuilder;
 import de.steamwar.bausystem.worlddata.WorldData;
 import de.steamwar.core.Core;
+import de.steamwar.result.Result;
 import de.steamwar.sql.GameModeConfig;
 import de.steamwar.sql.SchematicType;
 import lombok.NonNull;
@@ -35,6 +36,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import yapion.hierarchy.types.YAPIONObject;
 
+import java.util.logging.Level;
 import javax.annotation.Nullable;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -79,7 +81,8 @@ public class FixedRegion implements Region {
             final File backupFile = new File(definedBackupFolder, LocalDateTime.now().format(formatter) + ".schem");
             Point minPoint = area.getMinPoint(false);
             Point maxPoint = area.getMaxPoint(false);
-            if (!FlatteningWrapper.impl.backup(minPoint, maxPoint, backupFile)) {
+            if (FlatteningWrapper.impl.backup(minPoint, maxPoint, backupFile) instanceof Result.Err(var e)) {
+                Bukkit.getLogger().log(Level.SEVERE, "Could not backup " + name, e);
                 return Optional.empty();
             }
             return Optional.of(new BackupImpl(backupFile));
@@ -124,14 +127,16 @@ public class FixedRegion implements Region {
         @Override
         public boolean load() {
             if (!file.exists()) return false;
-            EditSession editSession = new PasteBuilder(new PasteBuilder.FileProvider(file))
-                    .pastePoint(area.getMinPoint(false).add(prototype.getSizeX() / 2, 0, prototype.getSizeZ() / 2))
-                    .minPoint(area.getMinPoint(false))
-                    .maxPoint(area.getMaxPoint(false))
-                    .waterLevel(waterLevel)
-                    .run();
-            regionHistory.remember(editSession);
-            return true;
+            return PasteBuilder.FileProvider.load(file)
+                    .flatMap(provider -> new PasteBuilder(provider)
+                            .pastePoint(area.getMinPoint(false).add(prototype.getSizeX() / 2, 0, prototype.getSizeZ() / 2))
+                            .minPoint(area.getMinPoint(false))
+                            .maxPoint(area.getMaxPoint(false))
+                            .waterLevel(waterLevel)
+                            .run())
+                    .onOk(regionHistory::remember)
+                    .onErr(error -> Bukkit.getLogger().log(Level.WARNING, "Could not load backup " + file, error.cause()))
+                    .isOk();
         }
 
         @Override
@@ -140,19 +145,21 @@ public class FixedRegion implements Region {
         }
     }
 
-    public FixedRegion(String name, FixedRegionData flagStorage, Prototype prototype, YAPIONObject regionConfig, WorldData.RegionEntry regionData) {
+    public static Result<FixedRegion, String> create(String name, FixedRegionData flagStorage, Prototype prototype, YAPIONObject regionConfig) {
+        if (!regionConfig.containsKey("minX", Integer.class) || !regionConfig.containsKey("minY", Integer.class) || !regionConfig.containsKey("minZ", Integer.class)) {
+            return Result.err("minX and minY and minZ are required");
+        }
+        Point minPoint = new Point(regionConfig.getInt("minX"), regionConfig.getInt("minY"), regionConfig.getInt("minZ"));
+        return Result.ok(new FixedRegion(name, flagStorage, prototype, minPoint));
+    }
+
+    private FixedRegion(String name, FixedRegionData flagStorage, Prototype prototype, Point minPoint) {
         this.name = name;
         uuid = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
         this.flagStorage = flagStorage;
         this.prototype = prototype;
         this.skin = prototype.getDefaultSkin();
 
-        Point minPoint;
-        if (regionConfig.containsKey("minX", Integer.class) && regionConfig.containsKey("minY", Integer.class) && regionConfig.containsKey("minZ", Integer.class)) {
-            minPoint = new Point(regionConfig.getInt("minX"), regionConfig.getInt("minY"), regionConfig.getInt("minZ"));
-        } else {
-            throw new IllegalArgumentException("minX and minY and minZ are required");
-        }
         Point maxPoint = minPoint.add(prototype.getSizeX() - 1, prototype.getSizeY() - 1, prototype.getSizeZ() - 1);
 
         area = new Area() {
@@ -178,7 +185,7 @@ public class FixedRegion implements Region {
             }
 
             @Override
-            public void reset(PasteBuilder pasteBuilder, boolean extension) {
+            public Result<Void, PasteBuilder.PasteError> reset(PasteBuilder pasteBuilder, boolean extension) {
                 pasteBuilder.reset(extension)
                         .minPoint(getMinPoint(extension))
                         .maxPoint(getMaxPoint(extension))
@@ -188,7 +195,7 @@ public class FixedRegion implements Region {
                     pasteBuilder.rotate(schematicType.fightType() || schematicType.check());
                 }
                 pasteBuilder.pastePoint(minPoint.add(prototype.getSizeX() / 2, 0, prototype.getSizeZ() / 2));
-                regionHistory.remember(pasteBuilder.run());
+                return pasteBuilder.run().onOk(regionHistory::remember).asVoid();
             }
         };
 
@@ -231,7 +238,7 @@ public class FixedRegion implements Region {
                 }
 
                 @Override
-                public void reset(PasteBuilder pasteBuilder, boolean extension) {
+                public Result<Void, PasteBuilder.PasteError> reset(PasteBuilder pasteBuilder, boolean extension) {
                     pasteBuilder.reset(extension)
                             .minPoint(getMinPoint(extension))
                             .maxPoint(getMaxPoint(extension))
@@ -241,7 +248,7 @@ public class FixedRegion implements Region {
                         pasteBuilder.rotate(schematicType.fightType() || schematicType.check());
                     }
                     pasteBuilder.pastePoint(minPointBuild.add(prototype.getBuild().getSizeX() / 2, 0, prototype.getBuild().getSizeZ() / 2));
-                    regionHistory.remember(pasteBuilder.run());
+                    return pasteBuilder.run().onOk(regionHistory::remember).asVoid();
                 }
             };
         } else {
@@ -285,7 +292,7 @@ public class FixedRegion implements Region {
                 }
 
                 @Override
-                public void reset(PasteBuilder pasteBuilder, boolean extension) {
+                public Result<Void, PasteBuilder.PasteError> reset(PasteBuilder pasteBuilder, boolean extension) {
                     pasteBuilder.reset(extension)
                             .minPoint(getMinPoint(extension))
                             .maxPoint(getMaxPoint(extension))
@@ -295,7 +302,7 @@ public class FixedRegion implements Region {
                         pasteBuilder.rotate(schematicType.fightType() || schematicType.check());
                     }
                     pasteBuilder.pastePoint(minPointTestblock.add(prototype.getTestblock().getSizeX() / 2, 0, prototype.getTestblock().getSizeZ() / 2));
-                    regionHistory.remember(pasteBuilder.run());
+                    return pasteBuilder.run().onOk(regionHistory::remember).asVoid();
                 }
             };
         } else {

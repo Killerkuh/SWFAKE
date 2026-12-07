@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -50,13 +51,7 @@ public enum FireMode implements Flag.Value<FireMode> {
 
     @Override
     public FireMode getValueOf(final String name) {
-        try {
-            return FireMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            if (name.equalsIgnoreCase("false")) {
-                return FireMode.DENY;
-            }
-            return FireMode.ALLOW;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> FireMode.valueOf(name.toUpperCase()))
+                .orElseGet(e -> name.equalsIgnoreCase("false") ? FireMode.DENY : FireMode.ALLOW);
     }
 }

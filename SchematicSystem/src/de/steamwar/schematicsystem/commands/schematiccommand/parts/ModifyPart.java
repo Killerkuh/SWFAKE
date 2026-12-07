@@ -23,6 +23,7 @@ import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import de.steamwar.command.AbstractSWCommand;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.schematicsystem.SafeSchematicNode;
 import de.steamwar.schematicsystem.SchematicSystem;
 import de.steamwar.schematicsystem.autocheck.AutoChecker;
@@ -35,7 +36,6 @@ import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.entity.Player;
 
-import java.io.IOException;
 
 import static de.steamwar.schematicsystem.commands.schematiccommand.SchematicCommandUtils.*;
 
@@ -51,10 +51,7 @@ public class ModifyPart extends SWCommand {
     public void changeType(Player player, @Validator("isOwnerSchematicValidator") SchematicNode node) {
         TextComponent base = new TextComponent();
 
-        Clipboard clipboard;
-        try {
-            clipboard = new SchematicData(node).load();
-        } catch (IOException ignored) {
+        if (!(SchematicData.loadLatest(node) instanceof Result.Ok(var clipboard))) {
             SchematicSystem.MESSAGE.send("UTIL_LOAD_ERROR", player);
             return;
         }

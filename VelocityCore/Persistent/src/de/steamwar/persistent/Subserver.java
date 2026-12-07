@@ -23,6 +23,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.scheduler.ScheduledTask;
+import de.steamwar.result.Result;
 import lombok.Getter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -112,27 +113,35 @@ public class Subserver {
     @Getter
     private final Map<Player, String> tablistNames = new HashMap<>();
 
-    protected Subserver(String serverName, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
+    /**
+     * @param process    the already started server process
+     * @param checkpoint if the process restores a checkpoint with criu
+     */
+    protected Subserver(String serverName, int port, Process process, boolean checkpoint, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
         this.started = false;
         this.serverName = serverName;
         this.shutdownCallback = shutdownCallback;
         this.failureCallback = failureCallback == null ? this::fatalError : failureCallback;
-        this.checkpoint = processBuilder.command().contains("criu");
+        this.checkpoint = checkpoint;
         this.thread = new Thread(this::run, "Subserver " + serverName);
-
-        try {
-            this.process = processBuilder.start();
-        } catch (IOException e) {
-            throw new SecurityException("Server could not be started", e);
-        }
+        this.process = process;
 
         InetSocketAddress address = new InetSocketAddress("127.0.0.1", port);
         this.server = new ServerInfo(serverName, address);
         this.writer = new PrintWriter(process.getOutputStream(), true);
+    }
 
-        register();
+    /**
+     * Registers the server with the proxy and starts watching its process.
+     *
+     * @return false if a server with the same name is already registered.
+     * The process is then stopped and the failure callback is called.
+     */
+    public boolean start() {
+        if (!register()) return false;
 
-        this.thread.start();
+        thread.start();
+        return true;
     }
 
     public void sendPlayer(Player p) {
@@ -156,47 +165,42 @@ public class Subserver {
     }
 
     public void sleep() {
-        try {
-            Runtime.getRuntime().exec(new String[]{"kill", "-SIGUSR1", Long.toString(serverProcess().pid())});
-        } catch (IOException e) {
-            logger.log(Level.SEVERE, "Failed to send SIGUSR1 to subserver.", e);
-        }
+        Result.catching(IOException.class, () -> Runtime.getRuntime().exec(new String[]{"kill", "-SIGUSR1", Long.toString(serverProcess().pid())}))
+                .onErr(e -> logger.log(Level.SEVERE, "Failed to send SIGUSR1 to subserver.", e));
 
-        try {
-            if (!process.waitFor(1, TimeUnit.MINUTES)) {
-                forceStop();
-            }
-        } catch (InterruptedException e) {
-            logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
-            Thread.currentThread().interrupt();
-        }
+        // Result.catching restores the interrupt flag
+        Result.catching(InterruptedException.class, () -> process.waitFor(1, TimeUnit.MINUTES))
+                .onOk(stopped -> {
+                    if (!stopped) forceStop();
+                })
+                .onErr(this::logInterrupt);
     }
 
     public void stop() {
-        try {
-            serverProcess().destroy();
-            if (!process.waitFor(1, TimeUnit.MINUTES)) {
-                forceStop();
-            } else if (thread.isAlive()) {
-                thread.join();
-            }
-        } catch (InterruptedException e) {
-            logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
-            Thread.currentThread().interrupt();
-        }
+        serverProcess().destroy();
+        Result.catching(InterruptedException.class, () -> process.waitFor(1, TimeUnit.MINUTES))
+                .flatMap(stopped -> Result.catchingVoid(InterruptedException.class, () -> {
+                    if (!stopped) {
+                        forceStop();
+                    } else if (thread.isAlive()) {
+                        thread.join();
+                    }
+                }))
+                .onErr(this::logInterrupt);
     }
 
     public void forceStop() {
-        try {
-            logger.log(Level.SEVERE, () -> serverName + " did not stop correctly, forcibly stopping!");
-            serverProcess().destroyForcibly();
-            process.destroyForcibly();
+        logger.log(Level.SEVERE, () -> serverName + " did not stop correctly, forcibly stopping!");
+        serverProcess().destroyForcibly();
+        process.destroyForcibly();
 
+        Result.catchingVoid(InterruptedException.class, () -> {
             if (thread.isAlive()) thread.join();
-        } catch (InterruptedException e) {
-            logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
-            Thread.currentThread().interrupt();
-        }
+        }).onErr(this::logInterrupt);
+    }
+
+    private void logInterrupt(InterruptedException e) {
+        logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
     }
 
     private boolean onServer(Player p) {
@@ -229,12 +233,14 @@ public class Subserver {
         }
     }
 
-    protected void register() {
+    /**
+     * @return false if a server with the same name is already registered
+     */
+    protected boolean register() {
         if (Persistent.getInstance().getProxy().getServer(serverName).isPresent()) {
-            SecurityException e = new SecurityException("Server already registered: " + serverName);
             sleep();
-            failureCallback.accept(e);
-            throw e;
+            failureCallback.accept(new IllegalStateException("Server already registered: " + serverName));
+            return false;
         }
 
         synchronized (serverList) {
@@ -242,6 +248,7 @@ public class Subserver {
             serverList.add(this);
             infoToServer.put(server, this);
         }
+        return true;
     }
 
     protected void unregister() {
@@ -254,46 +261,42 @@ public class Subserver {
     }
 
     private void run() {
-        Exception ex = null;
-        try {
-            ScheduledTask refresh = Persistent.getInstance().getProxy().getScheduler()
-                    .buildTask(Persistent.getInstance(), () -> sendProgress(progress))
-                    .repeat(2, TimeUnit.SECONDS).schedule();
+        ScheduledTask refresh = Persistent.getInstance().getProxy().getScheduler()
+                .buildTask(Persistent.getInstance(), () -> sendProgress(progress))
+                .repeat(2, TimeUnit.SECONDS).schedule();
 
-            try {
-                if (checkpoint) {
-                    start(process.getErrorStream(), line -> line.contains("Restore finished successfully."));
-                    start(process.getInputStream(), line -> line.contains("Checkpoint restored"));
-                    Thread.sleep(100);
-                } else {
-                    start(process.getInputStream(), line -> {
-                        updateProgress(line);
-                        return line.contains("Done (");
-                    });
-                }
+        // Catching every Exception keeps the server from staying registered after an unexpected error.
+        // Result.catching restores the interrupt flag.
+        Result<Void, Exception> startup = Result.catchingVoid(Exception.class, this::awaitStart);
+        refresh.cancel();
+        Result<Void, Exception> result = startup.flatMap(ignored -> Result.catchingVoid(Exception.class, () -> {
+            if (started) process.waitFor();
+        }));
 
-                if (!started) return;
+        unregister();
+        shutdownCallback.run();
+        result.onErr(failureCallback::accept);
+    }
 
-                setProgress(MAX_PROGRESS);
-                for (Player cachedPlayer : cachedPlayers) {
-                    sendPlayer(cachedPlayer);
-                }
-                cachedPlayers.clear();
-            } finally {
-                refresh.cancel();
-            }
-
-            process.waitFor();
-        } catch (IOException e) {
-            ex = e;
-        } catch (InterruptedException e) {
-            ex = e;
-            Thread.currentThread().interrupt();
-        } finally {
-            unregister();
-            shutdownCallback.run();
-            if (ex != null) failureCallback.accept(ex);
+    private void awaitStart() throws IOException, InterruptedException {
+        if (checkpoint) {
+            start(process.getErrorStream(), line -> line.contains("Restore finished successfully."));
+            start(process.getInputStream(), line -> line.contains("Checkpoint restored"));
+            Thread.sleep(100);
+        } else {
+            start(process.getInputStream(), line -> {
+                updateProgress(line);
+                return line.contains("Done (");
+            });
         }
+
+        if (!started) return;
+
+        setProgress(MAX_PROGRESS);
+        for (Player cachedPlayer : cachedPlayers) {
+            sendPlayer(cachedPlayer);
+        }
+        cachedPlayers.clear();
     }
 
     private void updateProgress(String line) {

@@ -27,6 +27,7 @@ import com.sk89q.worldedit.bukkit.WorldEditPlugin;
 import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.BuiltInClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardWriter;
@@ -43,6 +44,7 @@ import com.sk89q.worldedit.session.ClipboardHolder;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import de.steamwar.bausystem.region.Point;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -52,6 +54,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
+import java.io.FileNotFoundException;
 import javax.annotation.Nullable;
 import java.io.File;
 import java.io.FileInputStream;
@@ -108,17 +111,18 @@ public class FlatteningWrapper {
         WORLDEDIT_PLUGIN.getSession(p).setRegionSelector(BUKKITWORLD, new CuboidRegionSelector(BUKKITWORLD, minPoint.toBlockVector3(), maxPoint.toBlockVector3()));
     }
 
-    public Clipboard loadSchematic(File file) {
-        Clipboard clipboard;
-        try (ClipboardReader reader = Objects.requireNonNull(ClipboardFormats.findByFile(file)).getReader(new FileInputStream(file))) {
-            clipboard = reader.read();
-        } catch (NullPointerException | IOException e) {
-            throw new SecurityException("Bausystem schematic not found", e);
-        }
-        return clipboard;
+    public Result<Clipboard, IOException> loadSchematic(File file) {
+        if (file == null) return Result.err(new FileNotFoundException("Bausystem schematic not found"));
+        ClipboardFormat format = ClipboardFormats.findByFile(file);
+        if (format == null) return Result.err(new IOException("Unknown schematic format of " + file));
+        return Result.using(IOException.class, () -> format.getReader(new FileInputStream(file)), ClipboardReader::read);
     }
 
-    public EditSession paste(PasteBuilder pasteBuilder) {
+    public Result<EditSession, WorldEditException> paste(PasteBuilder pasteBuilder) {
+        return Result.catching(WorldEditException.class, () -> pasteOrThrow(pasteBuilder));
+    }
+
+    private EditSession pasteOrThrow(PasteBuilder pasteBuilder) throws WorldEditException {
         try (EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(Bukkit.getWorlds().get(0)), -1)) {
             Clipboard clipboard = pasteBuilder.getClipboard();
 
@@ -180,16 +184,14 @@ public class FlatteningWrapper {
             }
             Operations.completeBlindly(ch.createPaste(e).to(v).ignoreAirBlocks(pasteBuilder.isIgnoreAir()).build());
             return e;
-        } catch (WorldEditException e) {
-            throw new SecurityException(e.getMessage(), e);
         }
     }
 
-    public Clipboard copy(Point minPoint, Point maxPoint, Point copyPoint) {
+    public Result<Clipboard, WorldEditException> copy(Point minPoint, Point maxPoint, Point copyPoint) {
         BukkitWorld bukkitWorld = new BukkitWorld(Bukkit.getWorlds().get(0));
         CuboidRegion region = new CuboidRegion(bukkitWorld, minPoint.toBlockVector3(), maxPoint.toBlockVector3());
         BlockArrayClipboard clipboard = new BlockArrayClipboard(region);
-        try (EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(bukkitWorld, -1)) {
+        return Result.<EditSession, Clipboard, WorldEditException>using(WorldEditException.class, () -> WorldEdit.getInstance().getEditSessionFactory().getEditSession(bukkitWorld, -1), e -> {
             ForwardExtentCopy copy = new ForwardExtentCopy(
                     e, region, clipboard, region.getMinimumPoint()
             );
@@ -200,21 +202,16 @@ public class FlatteningWrapper {
             Operations.complete(copy);
             clipboard.setOrigin(copyPoint.toBlockVector3());
             return clipboard;
-        } catch (WorldEditException e) {
-            Bukkit.getLogger().log(Level.SEVERE, e.getMessage(), e);
-            return null;
-        }
+        });
     }
 
-    public boolean backup(Point minPoint, Point maxPoint, File file) {
-        Clipboard clipboard = copy(minPoint, maxPoint, minPoint);
-        try (ClipboardWriter writer = BuiltInClipboardFormat.SPONGE_SCHEMATIC.getWriter(new FileOutputStream(file))) {
-            writer.write(clipboard);
-            return true;
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, e.getMessage(), e);
-            return false;
-        }
+    public Result<Void, Exception> backup(Point minPoint, Point maxPoint, File file) {
+        return copy(minPoint, maxPoint, minPoint)
+                .<Exception>mapErr(e -> e)
+                .flatMap(clipboard -> Result.<ClipboardWriter, Void, IOException>using(IOException.class, () -> BuiltInClipboardFormat.SPONGE_SCHEMATIC.getWriter(new FileOutputStream(file)), writer -> {
+                    writer.write(clipboard);
+                    return null;
+                }).mapErr(e -> e));
     }
 
     public boolean inWater(org.bukkit.World world, Vector tntPosition) {

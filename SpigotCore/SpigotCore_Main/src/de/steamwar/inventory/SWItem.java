@@ -23,6 +23,7 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -53,25 +54,20 @@ public class SWItem {
         SWItem p = new SWItem();
         ItemStack head = new ItemStack(Material.PLAYER_HEAD, 1);
         head.editMeta(SkullMeta.class, skullMeta -> {
-            try {
+            // Without a resolvable profile the head keeps the default skin
+            Result.catchingVoid(Exception.class, () -> {
                 OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(playerName.startsWith(".") ? playerName.substring(1) : playerName);
                 PlayerProfile playerProfile = offlinePlayer.getPlayerProfile();
                 playerProfile.complete();
                 skullMeta.setPlayerProfile(playerProfile);
-            } catch (Exception e) {
-                // Ignore
-            }
+            });
         });
         p.setItemStack(head);
         return p;
     }
 
     public static Material getMaterial(String material) {
-        try {
-            return Material.valueOf(material);
-        } catch (IllegalArgumentException e) {
-            return Material.BARRIER;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> Material.valueOf(material)).orElse(Material.BARRIER);
     }
 
     public SWItem() {
@@ -103,11 +99,8 @@ public class SWItem {
     @SuppressWarnings("deprecation")
     public SWItem(Material material, byte meta, String name, List<String> lore, boolean enchanted, InvCallback c) {
 
-        try {
-            itemStack = new ItemStack(material, 1, (short) 0, meta);
-        } catch (IllegalArgumentException e) {
-            itemStack = new ItemStack(material, 1);
-        }
+        itemStack = Result.catching(IllegalArgumentException.class, () -> new ItemStack(material, 1, (short) 0, meta))
+                .orElseGet(e -> new ItemStack(material, 1));
 
         itemMeta = itemStack.getItemMeta();
 
@@ -123,12 +116,8 @@ public class SWItem {
     }
 
     public static SWItem getItemFromJson(JsonObject itemJson) {
-        SWItem item = null;
-        try {
-            item = new SWItem(SWItem.getMaterial(itemJson.get("material").getAsString()), itemJson.get("title").getAsString());
-        } catch (IllegalArgumentException e) {
-            item = new SWItem(Material.STONE, itemJson.get("title").getAsString());
-        }
+        SWItem item = Result.catching(IllegalArgumentException.class, () -> new SWItem(SWItem.getMaterial(itemJson.get("material").getAsString()), itemJson.get("title").getAsString()))
+                .orElseGet(e -> new SWItem(Material.STONE, itemJson.get("title").getAsString()));
         if (itemJson.has("skullOwner")) {
             item = SWItem.getPlayerSkull(itemJson.get("skullOwner").getAsString());
             item.setName(itemJson.get("title").getAsString());

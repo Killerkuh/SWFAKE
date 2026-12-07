@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -50,13 +51,7 @@ public enum ItemMode implements Flag.Value<ItemMode> {
 
     @Override
     public ItemMode getValueOf(final String name) {
-        try {
-            return ItemMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            if (name.equalsIgnoreCase("false")) {
-                return ItemMode.INACTIVE;
-            }
-            return ItemMode.ACTIVE;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> ItemMode.valueOf(name.toUpperCase()))
+                .orElseGet(e -> name.equalsIgnoreCase("false") ? ItemMode.INACTIVE : ItemMode.ACTIVE);
     }
 }

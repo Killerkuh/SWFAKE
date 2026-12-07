@@ -32,6 +32,7 @@ import de.steamwar.fightsystem.utils.ColorConverter;
 import de.steamwar.fightsystem.utils.Region;
 import de.steamwar.fightsystem.utils.WorldeditWrapper;
 import de.steamwar.fightsystem.winconditions.Winconditions;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicData;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SchematicType;
@@ -90,13 +91,15 @@ public class FightSchematic extends StateDependent {
 
     public void setSchematic(SchematicNode schem, int revision) {
         schematic = schem.getId();
-        try {
-            clipboard = new SchematicData(schem, revision).load();
-
-            if (schem.replaceColor()) replaceTeamColor(clipboard);
-        } catch (IOException e) {
-            team.broadcastSystem("SCHEMATIC_UNLOADABLE");
-            Bukkit.getLogger().log(Level.SEVERE, e, () -> "Couldn't load Schematic " + schem.getName());
+        switch (SchematicData.of(schem, revision).flatMap(data -> data.load())) {
+            case Result.Ok(var loaded) -> {
+                clipboard = loaded;
+                if (schem.replaceColor()) replaceTeamColor(clipboard);
+            }
+            case Result.Err(var error) -> {
+                team.broadcastSystem("SCHEMATIC_UNLOADABLE");
+                Bukkit.getLogger().log(Level.SEVERE, error.toException(), () -> "Couldn't load Schematic " + schem.getName());
+            }
         }
     }
 
@@ -164,11 +167,7 @@ public class FightSchematic extends StateDependent {
     }
 
     private void replaceTeamColor(Clipboard clipboard) {
-        try {
-            WorldeditWrapper.impl.replaceTeamColor(clipboard, ArenaMode.AntiPrepare.contains(Config.mode) ? ColorConverter.chat2dyeColor(team.getColor()) : DyeColor.PINK);
-        } catch (WorldEditException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not recolor schematic", e);
-        }
+        Result.catchingVoid(WorldEditException.class, () -> WorldeditWrapper.impl.replaceTeamColor(clipboard, ArenaMode.AntiPrepare.contains(Config.mode) ? ColorConverter.chat2dyeColor(team.getColor()) : DyeColor.PINK)).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Could not recolor schematic", e));
     }
 
     private void paste() {
@@ -227,26 +226,25 @@ public class FightSchematic extends StateDependent {
         int[] offsets = new int[chars.length];
 
         for (int i = 0; i < chars.length; i++) {
-            Clipboard character;
-            try {
-                if (Character.isLowerCase(chars[i])) {
-                    character = WorldeditWrapper.impl.loadChar("lower/" + chars[i]);
-                } else if (Character.isUpperCase(chars[i])) {
-                    character = WorldeditWrapper.impl.loadChar("upper/" + chars[i]);
-                } else {
-                    character = WorldeditWrapper.impl.loadChar(chars[i] == '/' ? "slash" : String.valueOf(chars[i]));
-                }
-            } catch (IOException e) {
-                try {
-                    character = WorldeditWrapper.impl.loadChar(chars[i] == '/' ? "slash" : String.valueOf(chars[i]));
-                } catch (IOException ex) {
-                    Bukkit.getLogger().log(Level.WARNING, "Could not display character {} due to missing file!", chars[i]);
-                    try {
-                        character = WorldeditWrapper.impl.loadChar("");
-                    } catch (IOException exc) {
-                        throw new SecurityException("Could not load text", exc);
-                    }
-                }
+            char c = chars[i];
+            String plain = c == '/' ? "slash" : String.valueOf(c);
+            Result<Clipboard, IOException> loaded;
+            if (Character.isLowerCase(c)) {
+                loaded = WorldeditWrapper.impl.loadChar("lower/" + c);
+            } else if (Character.isUpperCase(c)) {
+                loaded = WorldeditWrapper.impl.loadChar("upper/" + c);
+            } else {
+                loaded = WorldeditWrapper.impl.loadChar(plain);
+            }
+            Result<Clipboard, IOException> withFallback = loaded
+                    .recover(e -> WorldeditWrapper.impl.loadChar(plain))
+                    .recover(e -> {
+                        Bukkit.getLogger().log(Level.WARNING, "Could not display character {0} due to missing file!", c);
+                        return WorldeditWrapper.impl.loadChar("");
+                    });
+            if (!(withFallback instanceof Result.Ok(var character))) {
+                Bukkit.getLogger().log(Level.SEVERE, "Could not load the text characters, the team name is not pasted", withFallback.errOptional().orElse(null));
+                return;
             }
 
             replaceTeamColor(character);

@@ -19,6 +19,7 @@
 
 package de.steamwar.velocitycore.discord;
 
+import de.steamwar.result.Result;
 import it.unimi.dsi.fastutil.Pair;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.ScheduledEvent;
@@ -82,14 +83,7 @@ public class VacationCommand extends ListenerAdapter {
         String to = event.getOption("to").getAsString();
         String reason = event.getOption("reason", "", OptionMapping::getAsString);
 
-        LocalDateTime fromDate;
-        try {
-            fromDate = LocalDate.parse(from, PARSER).atStartOfDay();
-        } catch (DateTimeParseException e) {
-            interactionHook.editOriginal("Das Datumsformat ist falsch! Bitte verwenden Sie TT.MM.JJJJ für den ersten Tag deines Urlaubs").queue();
-            return;
-        }
-        if (fromDate == null) {
+        if (!(Result.catching(DateTimeParseException.class, () -> LocalDate.parse(from, PARSER).atStartOfDay()) instanceof Result.Ok(var fromDate)) || fromDate == null) {
             interactionHook.editOriginal("Das Datumsformat ist falsch! Bitte verwenden Sie TT.MM.JJJJ für den ersten Tag deines Urlaubs").queue();
             return;
         }
@@ -98,14 +92,7 @@ public class VacationCommand extends ListenerAdapter {
             return;
         }
 
-        LocalDateTime toDate;
-        try {
-            toDate = LocalDate.parse(to, PARSER).atTime(23, 59, 59);
-        } catch (DateTimeParseException e) {
-            interactionHook.editOriginal("Das Datumsformat ist falsch! Bitte verwenden Sie TT.MM.JJJJ für den letzten Tag deines Urlaubs").queue();
-            return;
-        }
-        if (toDate == null) {
+        if (!(Result.catching(DateTimeParseException.class, () -> LocalDate.parse(to, PARSER).atTime(23, 59, 59)) instanceof Result.Ok(var toDate)) || toDate == null) {
             interactionHook.editOriginal("Das Datumsformat ist falsch! Bitte verwenden Sie TT.MM.JJJJ für den letzten Tag deines Urlaubs").queue();
             return;
         }

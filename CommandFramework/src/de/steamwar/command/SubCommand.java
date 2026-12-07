@@ -19,10 +19,15 @@
 
 package de.steamwar.command;
 
+
+import de.steamwar.result.Result;
+
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,33 +54,40 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
 
     boolean isHelp = false;
 
-    SubCommand(AbstractSWCommand<T> abstractSWCommand, Method method, String[] subCommand, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper, Map<String, AbstractValidator<T, ?>> localValidator, String[] description, boolean noTabComplete) {
+    private SubCommand(AbstractSWCommand<T> abstractSWCommand, Method method, String[] subCommand, String[] description, boolean noTabComplete, AbstractValidator<T, T> validator, CommandPart<T> commandPart) {
         this.abstractSWCommand = abstractSWCommand;
         this.method = method;
-        try {
-            this.method.setAccessible(true);
-        } catch (SecurityException e) {
-            throw new SecurityException(e.getMessage(), e);
-        }
         this.subCommand = subCommand;
         this.description = description;
         this.noTabComplete = noTabComplete;
+        this.validator = validator;
+        this.commandPart = commandPart;
 
         parameters = method.getParameters();
-        AbstractSWCommand.Validator validator = parameters[0].getAnnotation(AbstractSWCommand.Validator.class);
-        if (validator != null) {
-            this.validator = (AbstractValidator<T, T>) SWCommandUtils.getValidator(validator, parameters[0].getType(), localValidator);
-            if (validator.invert()) {
-                AbstractValidator<T, T> current = this.validator;
-                this.validator = (sender, value, messageSender) -> !current.validate(sender, value, messageSender);
-            }
-        }
-
-        commandPart = generateCommandPart(abstractSWCommand, subCommand, parameters, localTypeMapper, localValidator);
         if (commandPart != null) isHelp = commandPart.isHelp();
 
         senderPredicate = t -> parameters[0].getType().isAssignableFrom(t.getClass());
         senderFunction = t -> parameters[0].getType().cast(t);
+    }
+
+    /** Fails with a description of what is wrong with the declaration of the method. */
+    static <T> Result<SubCommand<T>, String> create(AbstractSWCommand<T> abstractSWCommand, Method method, String[] subCommand, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper, Map<String, AbstractValidator<T, ?>> localValidator, String[] description, boolean noTabComplete) {
+        method.setAccessible(true);
+        Parameter[] parameters = method.getParameters();
+        return senderValidator(parameters[0], localValidator)
+                .flatMap(validator -> generateCommandPart(abstractSWCommand, subCommand, parameters, localTypeMapper, localValidator)
+                        .map(commandPart -> new SubCommand<>(abstractSWCommand, method, subCommand, description, noTabComplete, validator, commandPart)));
+    }
+
+    /** {@code null} if the sender has no validator. */
+    private static <T> Result<AbstractValidator<T, T>, String> senderValidator(Parameter sender, Map<String, AbstractValidator<T, ?>> localValidator) {
+        AbstractSWCommand.Validator validator = sender.getAnnotation(AbstractSWCommand.Validator.class);
+        if (validator == null) return Result.ok(null);
+        return SWCommandUtils.getValidator(validator, sender.getType(), localValidator).map(found -> {
+            AbstractValidator<T, T> current = (AbstractValidator<T, T>) found;
+            if (!validator.invert()) return current;
+            return (commandSender, value, messageSender) -> !current.validate(commandSender, value, messageSender);
+        });
     }
 
     @Override
@@ -95,45 +107,37 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
     }
 
     boolean invoke(Consumer<Runnable> errors, T sender, String alias, String[] args) {
-        try {
-            if (!senderPredicate.test(sender)) {
+        return switch (Result.catching(Exception.class, () -> tryInvoke(errors, sender, args))) {
+            case Result.Ok(var invoked) -> invoked;
+            case Result.Err(CommandFrameworkException e) -> throw e;
+            case Result.Err(InvocationTargetException e) -> throw new CommandFrameworkException(e, alias, args);
+            case Result.Err(var e) -> throw new SecurityException(e.getMessage(), e);
+        };
+    }
+
+    /** {@code false} if this subcommand does not apply to the sender or arguments, {@code true} if its method ran. */
+    private boolean tryInvoke(Consumer<Runnable> errors, T sender, String[] args) throws ReflectiveOperationException {
+        if (!senderPredicate.test(sender)) {
+            return false;
+        }
+
+        List<Object> objects = new ArrayList<>();
+        if (commandPart == null) {
+            if (args.length != 0) {
                 return false;
             }
-
-            if (commandPart == null) {
-                if (args.length != 0) {
-                    return false;
-                }
-                if (validator != null) {
-                    if (!validator.validate(sender, sender, (s, objectArgs) -> {
-                        abstractSWCommand.sendMessage(sender, s, objectArgs);
-                    })) {
-                        return false;
-                    }
-                }
-                method.invoke(abstractSWCommand, senderFunction.apply(sender));
-            } else {
-                List<Object> objects = new ArrayList<>();
-                commandPart.generateArgumentArray(errors, objects, sender, args, 0);
-                if (validator != null) {
-                    if (!validator.validate(sender, sender, (s, objectArgs) -> {
-                        abstractSWCommand.sendMessage(sender, s, objectArgs);
-                    })) {
-                        return false;
-                    }
-                }
-                objects.add(0, senderFunction.apply(sender));
-                method.invoke(abstractSWCommand, objects.toArray());
-            }
-        } catch (CommandFrameworkException e) {
-            throw e;
-        } catch (CommandParseException e) {
+        } else if (commandPart.generateArgumentArray(errors, objects, sender, args, 0).isErr()) {
             return false;
-        } catch (InvocationTargetException e) {
-            throw new CommandFrameworkException(e, alias, args);
-        } catch (IllegalAccessException | RuntimeException e) {
-            throw new SecurityException(e.getMessage(), e);
         }
+        if (validator != null) {
+            if (!validator.validate(sender, sender, (s, objectArgs) -> {
+                abstractSWCommand.sendMessage(sender, s, objectArgs);
+            })) {
+                return false;
+            }
+        }
+        objects.add(0, senderFunction.apply(sender));
+        method.invoke(abstractSWCommand, objects.toArray());
         return true;
     }
 
@@ -150,12 +154,12 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
         return list;
     }
 
-    private static <T> CommandPart<T> generateCommandPart(AbstractSWCommand<T> command, String[] subCommand, Parameter[] parameters, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper, Map<String, AbstractValidator<T, ?>> localValidator) {
+    private static <T> Result<CommandPart<T>, String> generateCommandPart(AbstractSWCommand<T> command, String[] subCommand, Parameter[] parameters, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper, Map<String, AbstractValidator<T, ?>> localValidator) {
         CommandPart<T> first = null;
         CommandPart<T> current = null;
         for (String s : subCommand) {
-            CommandPart commandPart = new CommandPart(command, SWCommandUtils.createMapper(s), null, null, null, -1);
-            commandPart.addValidator(NULL_FILTER);
+            CommandPart<T> commandPart = CommandPart.literal(command, s);
+            commandPart.addValidator((AbstractValidator<T, Object>) NULL_FILTER);
             commandPart.setIgnoreAsArgument(true);
             if (current != null) {
                 current.setNext(commandPart);
@@ -167,13 +171,21 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
         }
         for (int i = 1; i < parameters.length; i++) {
             Parameter parameter = parameters[i];
-            AbstractTypeMapper<T, ?> typeMapper = handleImplicitTypeMapper(parameter, localTypeMapper);
+            int parameterIndex = i;
             Class<?> varArgType = parameter.isVarArgs() ? parameter.getType().getComponentType() : null;
             AbstractSWCommand.OptionalValue optionalValue = parameter.getAnnotation(AbstractSWCommand.OptionalValue.class);
 
-            CommandPart<T> commandPart = new CommandPart<>(command, typeMapper, varArgType, optionalValue != null ? optionalValue.value() : null, parameter, i);
+            CommandPart<T> commandPart;
+            switch (handleImplicitTypeMapper(parameter, localTypeMapper).flatMap(typeMapper -> CommandPart.argument(command, typeMapper, varArgType, optionalValue != null ? optionalValue.value() : null, parameter, parameterIndex))) {
+                case Result.Ok(var part) -> commandPart = part;
+                case Result.Err(var error) -> {
+                    return Result.err("parameter '" + parameter + "': " + error);
+                }
+            }
             commandPart.setOnlyUseIfNoneIsGiven(optionalValue != null && optionalValue.onlyUINIG());
-            handleImplicitTypeValidator(parameter, commandPart, localValidator);
+            if (handleImplicitTypeValidator(parameter, commandPart, localValidator) instanceof Result.Err(var error)) {
+                return Result.err("parameter '" + parameter + "': " + error);
+            }
             if (parameter.getAnnotation(AbstractSWCommand.AllowNull.class) == null) {
                 commandPart.addValidator((AbstractValidator<T, Object>) NULL_FILTER);
             }
@@ -185,57 +197,70 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
                 first = current;
             }
         }
-        return first;
+        return Result.ok(first);
     }
 
-    private static <T> AbstractTypeMapper<T, Object> handleImplicitTypeMapper(Parameter parameter, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
+    private static <T> Result<AbstractTypeMapper<T, Object>, String> handleImplicitTypeMapper(Parameter parameter, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
         Class<?> type = parameter.getType();
         if (parameter.isVarArgs()) {
             type = type.getComponentType();
         }
 
         Annotation[] annotations = parameter.getAnnotations();
-        Constructor<?> sourceConstructor = null;
+        Executable sourceFactory = null;
         Annotation sourceAnnotation = null;
-        List<Constructor<?>> parentConstructors = new ArrayList<>();
+        List<Executable> parentFactories = new ArrayList<>();
         List<Annotation> parentAnnotations = new ArrayList<>();
         for (Annotation annotation : annotations) {
             CommandMetaData.ImplicitTypeMapper implicitTypeMapper = annotation.annotationType().getAnnotation(CommandMetaData.ImplicitTypeMapper.class);
             if (implicitTypeMapper == null) continue;
             Class<?> clazz = implicitTypeMapper.handler();
             if (!AbstractTypeMapper.class.isAssignableFrom(clazz)) continue;
-            Constructor<?>[] constructors = clazz.getConstructors();
-            if (constructors.length != 1) continue;
-            Constructor<?> constructor = constructors[0];
-            if (needsTypeMapper(constructor)) {
-                parentConstructors.add(constructor);
+            Executable factory = handlerFactory(clazz);
+            if (factory == null) continue;
+            if (needsTypeMapper(factory)) {
+                parentFactories.add(factory);
                 parentAnnotations.add(annotation);
             } else {
                 if (sourceAnnotation != null) {
-                    throw new IllegalArgumentException("Multiple source type mappers found for parameter " + parameter);
+                    return Result.err("Multiple source type mappers found");
                 }
-                sourceConstructor = constructor;
+                sourceFactory = factory;
                 sourceAnnotation = annotation;
             }
         }
 
-        AbstractTypeMapper<T, Object> current;
+        Result<AbstractTypeMapper<T, Object>, String> current;
         if (sourceAnnotation != null) {
-            current = createInstance(sourceConstructor, sourceAnnotation, type, localTypeMapper);
+            current = createInstance(sourceFactory, sourceAnnotation, type, localTypeMapper);
         } else {
-            current = (AbstractTypeMapper<T, Object>) SWCommandUtils.getTypeMapper(parameter, localTypeMapper);
+            current = SWCommandUtils.getTypeMapper(parameter, localTypeMapper).map(typeMapper -> (AbstractTypeMapper<T, Object>) typeMapper);
         }
-        for (int i = 0; i < parentConstructors.size(); i++) {
-            Constructor<?> constructor = parentConstructors.get(i);
+        for (int i = 0; i < parentFactories.size(); i++) {
+            Executable factory = parentFactories.get(i);
             Annotation annotation = parentAnnotations.get(i);
-            current = createInstance(constructor, annotation, type, localTypeMapper, current);
+            Class<?> finalType = type;
+            current = current.flatMap(inner -> createInstance(factory, annotation, finalType, localTypeMapper, inner));
         }
         return current;
     }
 
-    private static boolean needsTypeMapper(Constructor<?> constructor) {
-        Class<?>[] parameterTypes = constructor.getParameterTypes();
-        for (Class<?> parameterType : parameterTypes) {
+    /**
+     * The public static {@code create} method of a handler that returns a {@link Result},
+     * or its only public constructor if it has no such method.
+     */
+    private static Executable handlerFactory(Class<?> handler) {
+        for (Method method : handler.getMethods()) {
+            if (method.getName().equals("create") && Modifier.isStatic(method.getModifiers()) && Result.class.isAssignableFrom(method.getReturnType())) {
+                return method;
+            }
+        }
+        Constructor<?>[] constructors = handler.getConstructors();
+        return constructors.length == 1 ? constructors[0] : null;
+    }
+
+    private static boolean needsTypeMapper(Executable factory) {
+        for (Class<?> parameterType : factory.getParameterTypes()) {
             if (AbstractTypeMapper.class.isAssignableFrom(parameterType)) {
                 return true;
             }
@@ -243,7 +268,7 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
         return false;
     }
 
-    private static <T> void handleImplicitTypeValidator(Parameter parameter, CommandPart<T> commandPart, Map<String, AbstractValidator<T, ?>> localValidator) {
+    private static <T> Result<Void, String> handleImplicitTypeValidator(Parameter parameter, CommandPart<T> commandPart, Map<String, AbstractValidator<T, ?>> localValidator) {
         Annotation[] annotations = parameter.getAnnotations();
         Map<Integer, List<AbstractValidator<T, Object>>> validators = new HashMap<>();
         for (Annotation annotation : annotations) {
@@ -251,10 +276,14 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
             if (implicitValidator == null) continue;
             Class<?> clazz = implicitValidator.handler();
             if (!AbstractValidator.class.isAssignableFrom(clazz)) continue;
-            Constructor<?>[] constructors = clazz.getConstructors();
-            if (constructors.length != 1) continue;
-            AbstractValidator<T, Object> validator = createInstance(constructors[0], annotation, commandPart.getType(), localValidator);
-            validators.computeIfAbsent(implicitValidator.order(), integer -> new ArrayList<>()).add(validator);
+            Executable factory = handlerFactory(clazz);
+            if (factory == null) continue;
+            switch (SubCommand.<AbstractValidator<T, Object>>createInstance(factory, annotation, commandPart.getType(), localValidator)) {
+                case Result.Ok(var validator) -> validators.computeIfAbsent(implicitValidator.order(), integer -> new ArrayList<>()).add(validator);
+                case Result.Err(var error) -> {
+                    return Result.err(error);
+                }
+            }
         }
         List<Integer> keys = new ArrayList<>(validators.keySet());
         keys.sort(Integer::compareTo);
@@ -264,29 +293,34 @@ public class SubCommand<T> implements Comparable<SubCommand<T>> {
                 commandPart.addValidator(validator);
             }
         }
+        return Result.ok();
     }
 
-    private static <T> T createInstance(Constructor<?> constructor, Object... parameter) {
-        Class<?>[] types = constructor.getParameterTypes();
+    @SuppressWarnings("unchecked")
+    private static <T> Result<T, String> createInstance(Executable factory, Object... parameter) {
         List<Object> objects = new ArrayList<>();
-        for (Class<?> clazz : types) {
-            boolean found = false;
+        for (Class<?> clazz : factory.getParameterTypes()) {
+            Object found = null;
             for (Object o : parameter) {
                 if (clazz.isAssignableFrom(o.getClass())) {
-                    objects.add(o);
-                    found = true;
+                    found = o;
                     break;
                 }
             }
-            if (!found) {
-                throw new RuntimeException("Could not find type " + clazz + " for constructor " + constructor);
+            if (found == null) {
+                return Result.err("Could not find type " + clazz + " for " + factory);
             }
+            objects.add(found);
         }
-        try {
-            return (T) constructor.newInstance(objects.toArray());
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
-            throw new RuntimeException(e);
-        }
+        Result<Object, ReflectiveOperationException> created = Result.catching(ReflectiveOperationException.class, () -> factory instanceof Constructor<?> constructor
+                ? constructor.newInstance(objects.toArray())
+                : ((Method) factory).invoke(null, objects.toArray()));
+        return switch (created) {
+            case Result.Ok(Result<?, ?> result) -> (Result<T, String>) result;
+            case Result.Ok(var instance) -> Result.ok((T) instance);
+            case Result.Err(InvocationTargetException e) -> Result.err("Could not create " + factory.getDeclaringClass().getName() + ": " + e.getCause());
+            case Result.Err(var e) -> Result.err("Could not create " + factory.getDeclaringClass().getName() + ": " + e);
+        };
     }
 
     private static final AbstractValidator<?, Object> NULL_FILTER = (sender, value, messageSender) -> value != null;

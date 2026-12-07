@@ -36,8 +36,6 @@ import io.ktor.server.auth.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import java.io.BufferedInputStream
 import java.io.DataInputStream
@@ -136,7 +134,7 @@ fun Route.configureSchematic() {
             }
             node.schemtype = SchematicType.Normal
 
-            try {
+            runCatchingCancellable {
                 val content = Base64.getDecoder().decode(file.content)
 
                 var schem = nbt.fromStream(DataInputStream(BufferedInputStream(GZIPInputStream(content.inputStream()))))
@@ -154,46 +152,38 @@ fun Route.configureSchematic() {
                 }
 
                 if (version == SchematicFormat.SPONGE_V3) {
-                    try {
-                        val fawe = schem.getCompound("Metadata")
+                    // Schematics without WorldEdit metadata are fine
+                    val fawe = runCatching {
+                        schem.getCompound("Metadata")
                             .getCompound("WorldEdit")
                             .getString("Version")
                             .value
+                    }.getOrNull()
 
-                        if (fawe.equals("2.12.3-SNAPSHOT")) {
-                            SWException.log(
-                                "Schematic with Bugged Version Uploaded", """
-                            Schematic=$schemName
-                            User=${user.userName}
-                            Id=${user.id}
-                        """.trimIndent()
-                            )
-                        }
-                    } catch (_: Exception) {
+                    if (fawe == "2.12.3-SNAPSHOT") {
+                        SWException.log(
+                            "Schematic with Bugged Version Uploaded", """
+                        Schematic=$schemName
+                        User=${user.userName}
+                        Id=${user.id}
+                    """.trimIndent()
+                        )
                     }
                 }
 
                 NodeData.saveFromStream(node, content.inputStream(), version)
-
-                call.respond(ResponseSchematic(node))
-            } catch (e: Exception) {
-                if (e is CancellationException) {
-                    ensureActive()
-                }
-                call.respond(
-                    HttpStatusCode.BadRequest, ResponseError(
-                        error = e.message
-                            ?: "GENERIC", code = "UPLOAD_ERROR"
+            }.fold(
+                onSuccess = { call.respond(ResponseSchematic(node)) },
+                // Includes OutOfMemoryError from oversized uploads
+                onFailure = { e ->
+                    call.respond(
+                        HttpStatusCode.BadRequest, ResponseError(
+                            error = e.message
+                                ?: "GENERIC", code = "UPLOAD_ERROR"
+                        )
                     )
-                )
-            } catch (e: OutOfMemoryError) {
-                call.respond(
-                    HttpStatusCode.BadRequest, ResponseError(
-                        error = e.message
-                            ?: "GENERIC", code = "UPLOAD_ERROR"
-                    )
-                )
-            }
+                },
+            )
         }
     }
 }

@@ -36,9 +36,9 @@ import de.steamwar.fightsystem.utils.FightHullHider;
 import de.steamwar.fightsystem.utils.FightUI;
 import de.steamwar.fightsystem.utils.SWSound;
 import de.steamwar.fightsystem.utils.TechHiderWrapper;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import de.steamwar.sql.NodeData;
 import de.steamwar.sql.SchematicNode;
 import lombok.Getter;
@@ -48,6 +48,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.logging.Level;
 
 public class FightSystem extends JavaPlugin {
 
@@ -92,9 +94,7 @@ public class FightSystem extends JavaPlugin {
                 // No Init needed for FightSystem!
             }
         };
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (spigotLinker.link() instanceof Result.Err(var e)) {
             e.printStackTrace();
             Bukkit.shutdown();
             return;
@@ -121,7 +121,11 @@ public class FightSystem extends JavaPlugin {
         hullHider.fillAll(true);
 
 
-        FileSource.startReplay();
+        if (FileSource.startReplay() instanceof Result.Err(var e)) {
+            getLogger().log(Level.SEVERE, "Could not start the replay", e);
+            Bukkit.shutdown();
+            return;
+        }
 
         if (Config.mode == ArenaMode.EVENT) {
             FightState.setFightState(FightState.PRE_SCHEM_SETUP);

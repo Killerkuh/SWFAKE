@@ -31,6 +31,7 @@ import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
 import de.steamwar.messages.Message;
 import de.steamwar.messages.PlayerChatter;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Punishment;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
@@ -79,12 +80,10 @@ public class DevCommand extends SWCommand {
     public void reloadModes(Chatter sender) {
         if (!sender.user().hasPerm(UserPerm.ADMINISTRATION)) return;
 
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             ArenaMode.init();
             sender.system("DEV_RELOAD_MODES_OK");
-        } catch (Exception e) {
-            sender.system("DEV_RELOAD_MODES_ERROR", e.getMessage());
-        }
+        }).onErr(e -> sender.system("DEV_RELOAD_MODES_ERROR", e.getMessage()));
     }
 
     @Register

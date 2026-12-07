@@ -21,6 +21,7 @@ package de.steamwar.command;
 
 import de.steamwar.core.Core;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import lombok.Setter;
 import net.md_5.bungee.api.chat.ClickEvent;
 import org.bukkit.Bukkit;
@@ -113,10 +114,11 @@ public class SWCommand extends AbstractSWCommand<CommandSender> {
         if (message == null) {
             return;
         }
-        try {
+        Result<Void, Exception> head = Result.catchingVoid(Exception.class, () -> {
             message.sendPrefixless("COMMAND_HELP_HEAD", p, command.getName().substring(0, 1).toUpperCase() + command.getName().substring(1));
             defaultHelpMessages.forEach(s -> message.sendPrefixless(s, p));
-        } catch (Exception e) {
+        });
+        if (head instanceof Result.Err(var e)) {
             Bukkit.getLogger().log(Level.WARNING, "Failed to send help message", e);
             return;
         }
@@ -148,14 +150,12 @@ public class SWCommand extends AbstractSWCommand<CommandSender> {
     }
 
     private void send(Player p, SubCommand<CommandSender> subCommand) {
-        try {
+        Result.catchingVoid(Exception.class, () -> {
             for (String s : subCommand.description) {
                 String hover = "§8/§e" + command.getName() + " " + String.join(" ", subCommand.subCommand);
                 String suggest = "/" + command.getName() + " " + String.join(" ", subCommand.subCommand);
                 message.sendPrefixless(s, p, hover, new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, suggest));
             }
-        } catch (Exception e) {
-            Bukkit.getLogger().log(Level.WARNING, "Failed to send description of registered method '" + subCommand.method + "' with description '" + subCommand.description + "'", e);
-        }
+        }).onErr(e -> Bukkit.getLogger().log(Level.WARNING, "Failed to send description of registered method '" + subCommand.method + "' with description '" + subCommand.description + "'", e));
     }
 }

@@ -19,6 +19,7 @@
 
 package de.steamwar.command;
 
+import de.steamwar.result.Result;
 import lombok.Getter;
 import lombok.experimental.UtilityClass;
 
@@ -75,32 +76,32 @@ public class SWCommandUtils {
         MAPPER_FUNCTIONS.put(alternativeClazz.getTypeName(), mapper);
     }
 
-    public static <T> AbstractTypeMapper<T, ?> getTypeMapper(String name, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
+    public static <T> Result<AbstractTypeMapper<T, ?>, String> getTypeMapper(String name, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
         AbstractTypeMapper<T, ?> typeMapper = localTypeMapper.getOrDefault(name, (AbstractTypeMapper<T, ?>) MAPPER_FUNCTIONS.getOrDefault(name, null));
         if (typeMapper == null) {
-            throw new IllegalArgumentException("No mapper found for " + name);
+            return Result.err("No mapper found for " + name);
         }
-        return typeMapper;
+        return Result.ok(typeMapper);
     }
 
-    public static <T> AbstractTypeMapper<T, ?> getTypeMapper(Parameter parameter, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
+    public static <T> Result<AbstractTypeMapper<T, ?>, String> getTypeMapper(Parameter parameter, Map<String, AbstractTypeMapper<T, ?>> localTypeMapper) {
         Class<?> clazz = parameter.getType();
         if (parameter.isVarArgs()) {
             clazz = clazz.getComponentType();
         }
         if (clazz.isEnum() && !MAPPER_FUNCTIONS.containsKey(clazz.getTypeName()) && !localTypeMapper.containsKey(clazz.getTypeName())) {
-            return createEnumMapper((Class<Enum<?>>) clazz);
+            return Result.ok((AbstractTypeMapper<T, ?>) createEnumMapper((Class<Enum<?>>) clazz));
         }
         return getTypeMapper(clazz.getTypeName(), localTypeMapper);
     }
 
-    public static <T> AbstractValidator<T, ?> getValidator(AbstractSWCommand.Validator validator, Class<?> type, Map<String, AbstractValidator<T, ?>> localValidator) {
+    public static <T> Result<AbstractValidator<T, ?>, String> getValidator(AbstractSWCommand.Validator validator, Class<?> type, Map<String, AbstractValidator<T, ?>> localValidator) {
         String s = validator.value() != null && !validator.value().isEmpty() ? validator.value() : type.getTypeName();
         AbstractValidator<T, ?> concreteValidator = localValidator.getOrDefault(s, (AbstractValidator<T, ?>) VALIDATOR_FUNCTIONS.getOrDefault(s, null));
         if (concreteValidator == null) {
-            throw new IllegalArgumentException("No validator found for " + s);
+            return Result.err("No validator found for " + s);
         }
-        return concreteValidator;
+        return Result.ok(concreteValidator);
     }
 
     public static <K, T> void addMapper(Class<T> clazz, AbstractTypeMapper<K, T> mapper) {
@@ -144,16 +145,9 @@ public class SWCommandUtils {
     private static <T> Function<String, T> numberMapper(Function<String, T> mapper) {
         return s -> {
             if (s.equalsIgnoreCase("nan")) return null;
-            try {
-                return mapper.apply(s);
-            } catch (NumberFormatException e) {
-                // Ignored
-            }
-            try {
-                return mapper.apply(s.replace(',', '.'));
-            } catch (NumberFormatException e) {
-                return null;
-            }
+            return Result.catching(NumberFormatException.class, () -> mapper.apply(s))
+                    .recover(e -> Result.catching(NumberFormatException.class, () -> mapper.apply(s.replace(',', '.'))))
+                    .orElse(null);
         };
     }
 

@@ -22,5 +22,6 @@ plugins {
 }
 
 dependencies {
+    api(project(":Result"))
     compileOnly(libs.classindex)
 }

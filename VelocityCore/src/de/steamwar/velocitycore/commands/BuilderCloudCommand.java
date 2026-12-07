@@ -25,6 +25,7 @@ import de.steamwar.command.TypeMapper;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
 import de.steamwar.messages.PlayerChatter;
+import de.steamwar.result.Result;
 import de.steamwar.sql.GameModeConfig;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.velocitycore.ArenaMode;
@@ -38,6 +39,7 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.logging.Level;
 
 @Linked
 public class BuilderCloudCommand extends SWCommand {
@@ -76,11 +78,7 @@ public class BuilderCloudCommand extends SWCommand {
             return;
         }
 
-        try {
-            Files.move(oldMap.toPath(), newMap.toPath());
-        } catch (IOException e) {
-            throw new SecurityException(e);
-        }
+        Result.catchingVoid(IOException.class, () -> Files.move(oldMap.toPath(), newMap.toPath())).orElseThrow(e -> new SecurityException(e));
 
         sender.system("BUILDERCLOUD_RENAMED");
     }
@@ -93,7 +91,11 @@ public class BuilderCloudCommand extends SWCommand {
         }
 
         VelocityCore.schedule(() -> {
-            VelocityCore.local.execute("deployarena.py", arenaMode.configFile.getName(), Integer.toString(version.getVersionSuffix()), map);
+            if (VelocityCore.local.execute("deployarena.py", arenaMode.configFile.getName(), Integer.toString(version.getVersionSuffix()), map) instanceof Result.Err(var e)) {
+                VelocityCore.getLogger().log(Level.SEVERE, "Could not deploy " + map, e);
+                sender.system("BUILDERCLOUD_DEPLOY_FAILED");
+                return;
+            }
             ArenaMode.init();
             sender.system("BUILDERCLOUD_DEPLOY_FINISHED");
         }).schedule();

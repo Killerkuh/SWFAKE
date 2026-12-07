@@ -22,6 +22,7 @@ package de.steamwar.bausystem.config;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.steamwar.result.Result;
 import de.steamwar.sql.UserConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -260,12 +261,9 @@ public class ConfigStore<T extends VersionedConfig> {
         if (stored == null) {
             return defaultConfig.get();
         }
-        try {
-            return read(stored);
-        } catch (Exception e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not load " + type.getSimpleName() + " of " + uuid, e);
-            return defaultConfig.get();
-        }
+        return Result.catching(Exception.class, () -> read(stored))
+                .onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Could not load " + type.getSimpleName() + " of " + uuid, e))
+                .orElse(defaultConfig.get());
     }
 
     private void savePlayer(UUID uuid, T config) {
@@ -300,36 +298,30 @@ public class ConfigStore<T extends VersionedConfig> {
     public void save() {
         requireFile();
         if (fileConfig == null) return;
-        try {
-            save(file, fileConfig);
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not write " + file, e);
-        }
+        Result.catchingVoid(IOException.class, () -> save(file, fileConfig)).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Could not write " + file, e));
     }
 
     private T loadFile() {
-        try {
-            if (file.length() != 0) {
-                return load(file);
-            }
-            if (legacyFile != null && legacyFile.length() != 0) {
-                return update(legacyFileReader.apply(Files.readString(legacyFile.toPath(), StandardCharsets.UTF_8)));
-            }
-            return defaultConfig.get();
-        } catch (Exception e) {
+        return Result.catching(Exception.class, this::readFile).orElseGet(e -> {
             Bukkit.getLogger().log(Level.SEVERE, "Could not load " + file + ", using default " + type.getSimpleName(), e);
             backupBrokenFile();
             return defaultConfig.get();
+        });
+    }
+
+    private T readFile() throws Exception {
+        if (file.length() != 0) {
+            return load(file);
         }
+        if (legacyFile != null && legacyFile.length() != 0) {
+            return update(legacyFileReader.apply(Files.readString(legacyFile.toPath(), StandardCharsets.UTF_8)));
+        }
+        return defaultConfig.get();
     }
 
     private void backupBrokenFile() {
         if (file.length() == 0) return;
-        try {
-            Files.copy(file.toPath(), new File(file.getParentFile(), file.getName() + ".broken").toPath(), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not backup broken " + file, e);
-        }
+        Result.catchingVoid(IOException.class, () -> Files.copy(file.toPath(), new File(file.getParentFile(), file.getName() + ".broken").toPath(), StandardCopyOption.REPLACE_EXISTING)).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Could not backup broken " + file, e));
     }
 
     private void requireFile() {

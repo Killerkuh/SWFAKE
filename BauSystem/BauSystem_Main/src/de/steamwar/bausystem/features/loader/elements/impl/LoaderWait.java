@@ -25,6 +25,7 @@ import de.steamwar.data.CMDs;
 import de.steamwar.inventory.SWAnvilInv;
 import de.steamwar.inventory.SWInventory;
 import de.steamwar.inventory.SWItem;
+import de.steamwar.result.Parse;
 import lombok.Getter;
 import lombok.Setter;
 import org.bukkit.Material;
@@ -72,11 +73,7 @@ public class LoaderWait implements LoaderElement {
         swInventory.setItem(4, menu(player).getItemStack(), clickType -> {
             SWAnvilInv swAnvilInv = new SWAnvilInv(player, BauSystem.MESSAGE.parse("LOADER_SETTING_WAIT_NAME", player), delay + "");
             swAnvilInv.setCallback(s -> {
-                try {
-                    delay = Long.parseLong(s);
-                    if (delay < 0) delay = 0;
-                } catch (NumberFormatException ignored) {
-                }
+                Parse.longValue(s).onOk(value -> delay = Math.max(value, 0));
                 click(player, backAction);
             });
             swAnvilInv.open();

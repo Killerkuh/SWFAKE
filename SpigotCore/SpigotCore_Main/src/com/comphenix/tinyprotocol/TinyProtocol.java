@@ -3,6 +3,7 @@ package com.comphenix.tinyprotocol;
 import com.google.common.collect.MapMaker;
 import de.steamwar.core.CRIUWakeupEvent;
 import de.steamwar.core.Core;
+import de.steamwar.result.Result;
 import io.netty.channel.*;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -76,10 +77,10 @@ public class TinyProtocol {
         // Prepare existing players
         registerBukkitEvents();
 
-        try {
+        Result.catchingVoid(IllegalArgumentException.class, () -> {
             registerChannelHandler();
             registerPlayers(plugin);
-        } catch (IllegalArgumentException ex) {
+        }).onErr(ex -> {
             // Damn you, late bind
             plugin.getLogger().info("[TinyProtocol] Delaying server channel injection due to late bind.");
 
@@ -91,7 +92,7 @@ public class TinyProtocol {
                     plugin.getLogger().info("[TinyProtocol] Late bind injection successful.");
                 }
             }.runTask(plugin);
-        }
+        });
     }
 
     private void createServerChannelHandler() {
@@ -100,7 +101,7 @@ public class TinyProtocol {
 
             @Override
             protected void initChannel(Channel channel) throws Exception {
-                try {
+                Result.catchingVoid(Exception.class, () -> {
                     // This can take a while, so we need to stop the main thread from interfering
                     synchronized (networkManagers) {
                         // Stop injecting channels
@@ -108,9 +109,7 @@ public class TinyProtocol {
                             channel.eventLoop().submit(() -> injectChannelInternal(channel));
                         }
                     }
-                } catch (Exception e) {
-                    plugin.getLogger().log(Level.SEVERE, "Cannot inject incomming channel " + channel, e);
-                }
+                }).onErr(e -> plugin.getLogger().log(Level.SEVERE, "Cannot inject incomming channel " + channel, e));
             }
 
         };
@@ -199,11 +198,8 @@ public class TinyProtocol {
 
                 @Override
                 public void run() {
-                    try {
-                        pipeline.remove(serverChannelHandler);
-                    } catch (NoSuchElementException e) {
-                        // That's fine
-                    }
+                    // NoSuchElementException: already removed, that's fine
+                    Result.catchingVoid(NoSuchElementException.class, () -> pipeline.remove(serverChannelHandler));
                 }
 
             });
@@ -303,7 +299,7 @@ public class TinyProtocol {
      * @return The packet interceptor.
      */
     private PacketInterceptor injectChannelInternal(Channel channel) {
-        try {
+        return Result.catching(IllegalArgumentException.class, () -> {
             PacketInterceptor interceptor = (PacketInterceptor) channel.pipeline().get(HANDLER_NAME);
 
             // Inject our packet interceptor
@@ -314,10 +310,7 @@ public class TinyProtocol {
             }
 
             return interceptor;
-        } catch (IllegalArgumentException e) {
-            // Try again
-            return (PacketInterceptor) channel.pipeline().get(HANDLER_NAME);
-        }
+        }).orElseGet(e -> (PacketInterceptor) channel.pipeline().get(HANDLER_NAME)); // Added concurrently, try again
     }
 
     /**
@@ -426,11 +419,10 @@ public class TinyProtocol {
             final Channel channel = ctx.channel();
             handleLoginStart(channel, msg);
 
-            try {
-                msg = filterPacket(player, msg);
-            } catch (Exception e) {
-                plugin.getLogger().log(Level.SEVERE, "Error in onPacketInAsync().", e);
-            }
+            Object incoming = msg;
+            msg = Result.catching(Exception.class, () -> filterPacket(player, incoming))
+                    .onErr(e -> plugin.getLogger().log(Level.SEVERE, "Error in onPacketInAsync().", e))
+                    .orElse(incoming);
 
             if (msg != null) {
                 super.channelRead(ctx, msg);
@@ -439,18 +431,19 @@ public class TinyProtocol {
 
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-            try {
-                msg = filterPacket(player, msg);
+            // On an error the packet goes out as filtered so far, as before
+            Object[] filtered = {msg};
+            Result.catchingVoid(Exception.class, () -> {
+                filtered[0] = filterPacket(player, filtered[0]);
 
-                if (msg instanceof Packet<?>) {
+                if (filtered[0] instanceof Packet<?>) {
                     for (BiFunction<Player, Object, Object> filter : globalClientboundFilters) {
-                        msg = filter.apply(player, msg);
-                        if (msg == null) break;
+                        filtered[0] = filter.apply(player, filtered[0]);
+                        if (filtered[0] == null) break;
                     }
                 }
-            } catch (Exception e) {
-                plugin.getLogger().log(Level.SEVERE, "Error in onPacketOutAsync().", e);
-            }
+            }).onErr(e -> plugin.getLogger().log(Level.SEVERE, "Error in onPacketOutAsync().", e));
+            msg = filtered[0];
 
             if (msg != null) {
                 super.write(ctx, msg, promise);

@@ -23,6 +23,7 @@ import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.lobby.LobbySystem;
 import de.steamwar.lobby.display.NPC;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import lombok.AllArgsConstructor;
 import org.bukkit.Bukkit;
@@ -157,12 +158,9 @@ public class TeamPlayer implements Listener {
         event.setCancelled(true);
 
         SteamwarUser target = SteamwarUser.get(event.getRightClicked().getName());
-        String message;
-        try {
-            message = parseRandomMessage(event.getPlayer(), target, "NPC_CHAT_" + target.getId() + "_");
-        } catch (MissingResourceException e) {
-            message = parseRandomMessage(event.getPlayer(), target, "NPC_CHAT_");
-        }
+        // Members without own NPC messages use the general ones
+        String message = Result.catching(MissingResourceException.class, () -> parseRandomMessage(event.getPlayer(), target, "NPC_CHAT_" + target.getId() + "_"))
+                .orElseGet(e -> parseRandomMessage(event.getPlayer(), target, "NPC_CHAT_"));
         event.getPlayer().sendMessage(message);
     }
 

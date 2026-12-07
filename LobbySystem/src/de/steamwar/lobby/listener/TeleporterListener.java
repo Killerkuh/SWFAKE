@@ -45,9 +45,7 @@ public class TeleporterListener implements Listener {
         Player player = event.getPlayer();
         if (!PlayerSpawn.NETHER_STAR.equals(event.getItem())) return;
 
-        SWInventory swInventory = new SWInventory(player, () -> {
-            return Bukkit.createInventory(null, InventoryType.HOPPER, "§6Teleporter");
-        });
+        SWInventory swInventory = new SWInventory(player, Bukkit.createInventory(null, InventoryType.HOPPER, "§6Teleporter"));
         swInventory.setItem(0, new SWItem(Material.WOODEN_AXE, "§eBaubereich").getItemStack(), clickType -> {
             teleport(bau, player);
         });

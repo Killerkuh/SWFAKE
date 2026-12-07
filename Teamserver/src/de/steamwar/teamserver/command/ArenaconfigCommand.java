@@ -27,6 +27,7 @@ import com.sk89q.worldedit.regions.CuboidRegion;
 import com.sk89q.worldedit.regions.RegionSelector;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import de.steamwar.teamserver.Builder;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -75,11 +76,8 @@ public class ArenaconfigCommand extends SWCommand {
                 .get(BukkitAdapter.adapt(player))
                 .getRegionSelector(BukkitAdapter.adapt(player.getWorld()));
 
-        try {
-            return (CuboidRegion) regionSelector.getRegion();
-        } catch (IncompleteRegionException e) {
-            Builder.MESSAGE.send("ARENACONFIG_SELECTION", player);
-            return null;
-        }
+        return Result.catching(IncompleteRegionException.class, () -> (CuboidRegion) regionSelector.getRegion())
+                .onErr(e -> Builder.MESSAGE.send("ARENACONFIG_SELECTION", player))
+                .orElse(null);
     }
 }

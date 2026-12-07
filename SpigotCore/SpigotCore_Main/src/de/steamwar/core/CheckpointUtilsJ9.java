@@ -20,6 +20,7 @@
 package de.steamwar.core;
 
 import com.comphenix.tinyprotocol.TinyProtocol;
+import de.steamwar.result.Result;
 import de.steamwar.sql.internal.Statement;
 import io.netty.channel.ChannelFuture;
 import net.minecraft.server.MinecraftServer;
@@ -31,16 +32,12 @@ import org.eclipse.openj9.criu.JVMCRIUException;
 import sun.misc.Signal;
 
 import java.io.DataInputStream;
-import java.io.File;
-import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.logging.Level;
-import java.util.stream.Stream;
 
 class CheckpointUtilsJ9 {
     private CheckpointUtilsJ9() {
@@ -68,9 +65,9 @@ class CheckpointUtilsJ9 {
 
         Path path = FileSystems.getDefault().getPath(checkpointFile);
 
-        try {
-            freezeInternal(path);
-        } catch (Exception e) {
+        // The checkpoint is kept afterwards; deleting it was disabled by an unconditional return in a finally block,
+        // which also swallowed the SecurityException this used to throw for errors other than an updated jar.
+        Result.catchingVoid(Exception.class, () -> freezeInternal(path)).onErr(e -> {
             String message = e.getMessage() != null ? e.getMessage() : "";
             if (message.contains("Connected TCP socket")) {
                 Core.getInstance().getLogger().log(Level.INFO, "Connected TCP socket, waiting for checkpointing");
@@ -79,20 +76,8 @@ class CheckpointUtilsJ9 {
             }
 
             e.printStackTrace();
-
             Bukkit.shutdown();
-
-            if (!message.contains("Can't dump ghost file") && !message.contains("Can't create link remap")) // File/Jar has been updated
-                throw new SecurityException(e);
-        } finally {
-            if (true) return;
-            // Delete checkpoint
-            try (Stream<Path> stream = Files.walk(path)) {
-                stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
-            } catch (IOException e) {
-                //ignore
-            }
-        }
+        });
     }
 
     private static void freezeInternal(Path path) throws Exception {
@@ -122,9 +107,7 @@ class CheckpointUtilsJ9 {
         criu.setFileLocks(true);
         criu.setShellJob(true);
         criu.setLogFile("criu.log");
-        try {
-            criu.checkpointJVM();
-        } catch (JVMCRIUException e) {
+        if (Result.catchingVoid(JVMCRIUException.class, criu::checkpointJVM) instanceof Result.Err(var e)) {
             Path logfile = path.resolve("criu.log");
             if (logfile.toFile().exists()) {
                 throw new IllegalStateException("Could not create checkpoint, criu log:\n" + new String(Files.readAllBytes(logfile)), e);

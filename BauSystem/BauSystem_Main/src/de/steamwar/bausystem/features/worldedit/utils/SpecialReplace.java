@@ -27,6 +27,7 @@ import com.sk89q.worldedit.function.mask.Mask2D;
 import com.sk89q.worldedit.function.pattern.Pattern;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.block.BaseBlock;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Sign;
 import org.bukkit.block.data.BlockData;
@@ -84,22 +85,22 @@ public class SpecialReplace implements Mask, Pattern {
             rest = s.substring(i);
             s = s.substring(0, i);
         }
-        try {
-            BaseBlock newBlock = BukkitAdapter.adapt(Bukkit.createBlockData(replacements.getOrDefault(s, s) + rest)).toBaseBlock();
+        String replacement = replacements.getOrDefault(s, s);
+        String state = rest;
+        String[] lines = signText;
+        // With the old block state, then merged into the old block, else the block stays unchanged
+        return Result.catching(IllegalArgumentException.class, () -> {
+            BaseBlock newBlock = BukkitAdapter.adapt(Bukkit.createBlockData(replacement + state)).toBaseBlock();
             if (newBlock.getBlockType().getId().endsWith("sign")) {
-                newBlock = new SignBlock(newBlock.toImmutableState(), signText).toBaseBlock();
+                newBlock = new SignBlock(newBlock.toImmutableState(), lines).toBaseBlock();
             }
             return newBlock;
-        } catch (IllegalArgumentException e) {
-            try {
-                BlockData newBlockData = Bukkit.createBlockData(replacements.getOrDefault(s, s));
-                BlockData oldBlockData = BukkitAdapter.adapt(editSession.getFullBlock(position));
-                blockDataMerger.accept(oldBlockData, newBlockData);
-                return BukkitAdapter.adapt(newBlockData).toBaseBlock();
-            } catch (IllegalArgumentException ex) {
-                return editSession.getFullBlock(position);
-            }
-        }
+        }).recover(e -> Result.catching(IllegalArgumentException.class, () -> {
+            BlockData newBlockData = Bukkit.createBlockData(replacement);
+            BlockData oldBlockData = BukkitAdapter.adapt(editSession.getFullBlock(position));
+            blockDataMerger.accept(oldBlockData, newBlockData);
+            return BukkitAdapter.adapt(newBlockData).toBaseBlock();
+        })).orElseGet(e -> editSession.getFullBlock(position));
     }
 
     @Override

@@ -17,10 +17,10 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.command;
+plugins {
+    steamwar.java
+}
 
-public class CommandParseException extends RuntimeException {
-
-    public CommandParseException() {
-    }
+dependencies {
+    testImplementation(libs.junit)
 }

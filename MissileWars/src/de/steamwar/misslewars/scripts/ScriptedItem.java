@@ -21,6 +21,7 @@ package de.steamwar.misslewars.scripts;
 
 import com.google.gson.JsonObject;
 import de.steamwar.misslewars.scripts.utils.JsonUtils;
+import de.steamwar.result.Result;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
@@ -57,21 +58,37 @@ public class ScriptedItem {
         onClick
     }
 
-    private Map<EventType, Script> scriptMap = new HashMap<>();
+    private final Map<EventType, Script> scriptMap;
     private String entityName = "";
 
-    private ItemStack itemStack;
+    private final ItemStack itemStack;
 
-    public ScriptedItem(JsonObject jsonObject) {
-        itemStack = createItemStack(jsonObject);
-
+    private ScriptedItem(JsonObject jsonObject, ItemStack itemStack, Map<EventType, Script> scriptMap) {
+        this.itemStack = itemStack;
+        this.scriptMap = scriptMap;
         getString(jsonObject, "entityName", string -> entityName = string);
+    }
 
+    /** Fails if the material is unknown or a script cannot be loaded. */
+    public static Result<ScriptedItem, Exception> load(JsonObject jsonObject) {
+        return Result.catching(IllegalArgumentException.class, () -> createItemStack(jsonObject))
+                .<Exception>mapErr(e -> e)
+                .flatMap(itemStack -> parseScripts(jsonObject).map(scripts -> new ScriptedItem(jsonObject, itemStack, scripts)));
+    }
+
+    private static Result<Map<EventType, Script>, Exception> parseScripts(JsonObject jsonObject) {
+        Map<EventType, Script> scripts = new HashMap<>();
         for (EventType eventType : EventType.values()) {
             String eventString = "EVENT." + eventType.name();
             if (!jsonObject.has(eventString) || !jsonObject.get(eventString).isJsonArray()) continue;
-            scriptMap.put(eventType, Script.parseScript(jsonObject.getAsJsonArray(eventString)));
+            switch (Script.parseScript(jsonObject.getAsJsonArray(eventString))) {
+                case Result.Ok(var script) -> scripts.put(eventType, script);
+                case Result.Err(var e) -> {
+                    return Result.err(e);
+                }
+            }
         }
+        return Result.ok(scripts);
     }
 
     private static ItemStack createItemStack(JsonObject jsonObject) {

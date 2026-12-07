@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -64,10 +65,7 @@ public enum ColorMode implements Flag.Value<ColorMode> {
 
     @Override
     public ColorMode getValueOf(final String name) {
-        try {
-            return ColorMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return ColorMode.YELLOW;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> ColorMode.valueOf(name.toUpperCase()))
+                .orElse(ColorMode.YELLOW);
     }
 }

@@ -19,9 +19,11 @@
 
 package de.steamwar.bausystem.region;
 
+import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import de.steamwar.bausystem.utils.FlatteningWrapper;
 import de.steamwar.bausystem.utils.PasteBuilder;
+import de.steamwar.result.Result;
 import de.steamwar.sql.GameModeConfig;
 import lombok.NonNull;
 import org.bukkit.Location;
@@ -103,8 +105,8 @@ public interface Region {
             }
 
             @Override
-            public Clipboard copy(boolean extension) {
-                return null;
+            public Result<Clipboard, WorldEditException> copy(boolean extension) {
+                return Result.ok(null); // An empty area has nothing to copy
             }
 
             @Override
@@ -113,7 +115,8 @@ public interface Region {
             }
 
             @Override
-            public void reset(PasteBuilder pasteBuilder, boolean extension) {
+            public Result<Void, PasteBuilder.PasteError> reset(PasteBuilder pasteBuilder, boolean extension) {
+                return Result.ok();
             }
 
             @Override
@@ -148,15 +151,14 @@ public interface Region {
             return true;
         }
 
-        @Nullable
-        default Clipboard copy(boolean extension) {
+        default Result<Clipboard, WorldEditException> copy(boolean extension) {
             return FlatteningWrapper.impl.copy(getMinPoint(extension), getMaxPoint(extension), getCopyPoint());
         }
 
         @Nullable
         File getResetFile();
 
-        void reset(PasteBuilder pasteBuilder, boolean extension);
+        Result<Void, PasteBuilder.PasteError> reset(PasteBuilder pasteBuilder, boolean extension);
 
         default void forEachChunk(BiConsumer<Integer, Integer> executor) {
             Point minPoint = getMinPoint(false);

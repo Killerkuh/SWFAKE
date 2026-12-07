@@ -28,6 +28,7 @@ import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.utils.CraftbukkitWrapper;
 import de.steamwar.fightsystem.utils.Message;
 import de.steamwar.fightsystem.utils.SWSound;
+import de.steamwar.result.Result;
 import de.steamwar.sql.NodeData;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
@@ -79,11 +80,7 @@ public interface Recorder {
 
     default void disable() {
         GlobalRecorder.getInstance().remove(this);
-        try {
-            getStream().close();
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not close OutputStream", e);
-        }
+        Result.catchingVoid(IOException.class, () -> getStream().close()).onErr(e -> Bukkit.getLogger().log(Level.SEVERE, "Could not close OutputStream", e));
     }
 
     /*
@@ -283,14 +280,15 @@ public interface Recorder {
         }
 
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try {
-            copy(NodeData.getLatest(SchematicNode.getSchematicNode(schemId)).schemData(true), buffer);
-        } catch (EOFException e) {
-            Bukkit.getLogger().log(Level.INFO, "EOFException ignored");
-        } catch (IOException e) {
-            Bukkit.getLogger().log(Level.SEVERE, "Could not embed schematic", e);
-            disable();
-            return;
+        switch (Result.catchingVoid(IOException.class, () -> copy(NodeData.getLatest(SchematicNode.getSchematicNode(schemId)).schemData(true), buffer))) {
+            case Result.Ok(var ignored) -> {
+            }
+            case Result.Err(EOFException e) -> Bukkit.getLogger().log(Level.INFO, "EOFException ignored");
+            case Result.Err(var e) -> {
+                Bukkit.getLogger().log(Level.SEVERE, "Could not embed schematic", e);
+                disable();
+                return;
+            }
         }
 
         write(embedId, schemId, buffer.toByteArray());
@@ -326,16 +324,16 @@ public interface Recorder {
     default void write(int id, Object... objects) {
         DataOutputStream stream = getStream();
         synchronized (stream) {
-            try {
+            Result.catchingVoid(IOException.class, () -> {
                 stream.writeByte(id);
                 for (Object o : objects) {
                     writeObject(stream, o);
                 }
                 stream.flush();
-            } catch (IOException e) {
+            }).onErr(e -> {
                 Bukkit.getLogger().log(Level.SEVERE, "Could not write", e);
                 disable();
-            }
+            });
         }
     }
 

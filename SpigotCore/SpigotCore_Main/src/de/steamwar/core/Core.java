@@ -25,11 +25,11 @@ import de.steamwar.command.SWTypeMapperCreator;
 import de.steamwar.command.TabCompletionCache;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.core.authlib.SteamwarGameProfileRepository;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.message.Message;
 import de.steamwar.network.NetworkReceiver;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.internal.Statement;
@@ -100,9 +100,7 @@ public class Core extends JavaPlugin {
         });
 
         SpigotLinker spigotLinker = new SpigotLinker(this, MESSAGE);
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (spigotLinker.link() instanceof Result.Err(var e)) {
             e.printStackTrace();
             Bukkit.shutdown();
             return;
@@ -120,11 +118,9 @@ public class Core extends JavaPlugin {
         TinyProtocol.init();
         CheckpointUtils.signalHandler();
 
-        try {
-            getLogger().log(Level.INFO, "Running on: " + new BufferedReader(new InputStreamReader(Runtime.getRuntime().exec("hostname").getInputStream())).readLine());
-        } catch (IOException e) {
-            throw new SecurityException("Could not load Hostname", e);
-        }
+        String hostname = Result.using(IOException.class, () -> new BufferedReader(new InputStreamReader(Runtime.getRuntime().exec("hostname").getInputStream())), BufferedReader::readLine)
+                .orElseThrow(e -> new SecurityException("Could not load Hostname", e));
+        getLogger().log(Level.INFO, "Running on: " + hostname);
     }
 
     @LinkedTimer(delay = 1, period = 1, unit = LinkedTimer.Unit.SECONDS)

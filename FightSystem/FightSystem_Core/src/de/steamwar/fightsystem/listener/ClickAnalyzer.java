@@ -23,6 +23,7 @@ import com.comphenix.tinyprotocol.TinyProtocol;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.utils.CraftbukkitWrapper;
 import de.steamwar.linkage.Linked;
+import de.steamwar.result.Result;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import org.bukkit.entity.Player;
@@ -32,15 +33,8 @@ import java.io.*;
 @Linked
 public class ClickAnalyzer {
 
-    private static final PrintStream output;
-
-    static {
-        try {
-            output = new PrintStream(new BufferedOutputStream(new FileOutputStream(new File(Config.world.getWorldFolder(), "clicks.csv"))));
-        } catch (FileNotFoundException e) {
-            throw new SecurityException(e);
-        }
-    }
+    private static final PrintStream output = Result.catching(FileNotFoundException.class, () -> new PrintStream(new BufferedOutputStream(new FileOutputStream(new File(Config.world.getWorldFolder(), "clicks.csv")))))
+            .orElseThrow(SecurityException::new);
 
     public ClickAnalyzer() {
         TinyProtocol.instance.addFilter(ServerboundUseItemPacket.class, this::onBlockPlace);

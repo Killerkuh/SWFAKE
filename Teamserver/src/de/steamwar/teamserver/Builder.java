@@ -21,9 +21,9 @@ package de.steamwar.teamserver;
 
 import de.steamwar.core.worldedit.SteamEdit;
 import de.steamwar.core.worldedit.WorldEditRendererCUIEditor;
-import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.message.Message;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -43,9 +43,7 @@ public final class Builder extends JavaPlugin {
         MESSAGE = new Message("de.steamwar.teamserver.Teamserver", getClassLoader());
 
         SpigotLinker spigotLinker = new SpigotLinker(this, MESSAGE);
-        try {
-            spigotLinker.link();
-        } catch (AbstractLinker.LinkException e) {
+        if (spigotLinker.link() instanceof Result.Err(var e)) {
             e.printStackTrace();
             Bukkit.shutdown();
             return;

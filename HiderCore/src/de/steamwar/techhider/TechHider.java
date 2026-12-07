@@ -19,6 +19,7 @@
 
 package de.steamwar.techhider;
 
+import de.steamwar.result.Result;
 import de.steamwar.techhider.AccessPrivilegeProvider.ForPlayer;
 import com.comphenix.tinyprotocol.TinyProtocol;
 import it.unimi.dsi.fastutil.shorts.ShortArraySet;
@@ -313,8 +314,8 @@ public class TechHider {
 
         this.packetProcessors = processors;
 
-        TinyProtocol.instance.addGlobalClientboundFilter((player, rawPacket) -> {
-            try {
+        // On an error the packet is dropped rather than sent unfiltered
+        TinyProtocol.instance.addGlobalClientboundFilter((player, rawPacket) -> Result.catching(Throwable.class, () -> {
                 // Resolved lazily (login packets arrive before the player is known) and once per outer packet
                 AccessHolder access = new AccessHolder(player);
 
@@ -333,11 +334,7 @@ public class TechHider {
                 } else {
                     return processPacket(access, rawPacket);
                 }
-            } catch (Throwable t) {
-                t.printStackTrace();
-                return null;
-            }
-        });
+        }).onErr(Throwable::printStackTrace).orElse(null));
 
         TinyProtocol.instance.addFilter(ServerboundUseItemOnPacket.class, (p, packet) -> privilegeProvider.isPlayerPrivilegedToPerformAction(p) ? packet : null);
         TinyProtocol.instance.addFilter(ServerboundInteractPacket.class, (p, packet) -> privilegeProvider.isPlayerPrivilegedToPerformAction(p) ? packet : null);

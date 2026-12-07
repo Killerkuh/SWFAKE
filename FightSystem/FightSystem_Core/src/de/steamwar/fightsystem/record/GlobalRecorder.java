@@ -19,6 +19,7 @@
 
 package de.steamwar.fightsystem.record;
 
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 
 import java.io.DataOutputStream;
@@ -79,9 +80,7 @@ public class GlobalRecorder extends OutputStream implements Recorder {
     private void foreach(IOThrower thrower) {
         for (int i = 0; i < recorders.size(); i++) {
             Recorder stream = recorders.get(i);
-            try {
-                thrower.run(stream.getStream());
-            } catch (IOException e) {
+            if (Result.catchingVoid(IOException.class, () -> thrower.run(stream.getStream())) instanceof Result.Err(var e)) {
                 Bukkit.getLogger().log(Level.SEVERE, "Could not operate on OutputStream", e);
                 stream.disable();
                 i--; // Recorder was removed from recorders

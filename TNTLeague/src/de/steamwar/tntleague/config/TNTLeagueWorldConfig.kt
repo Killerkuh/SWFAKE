@@ -60,7 +60,7 @@ object TNTLeagueWorldConfig {
     var target by Delegates.notNull<Int>()
 
     init {
-        try {
+        runCatching {
             blueTeam = TeamWorldConfig.fromConfig(config.getConfigurationSection("blueTeam")!!)
             redTeam = TeamWorldConfig.fromConfig(config.getConfigurationSection("redTeam")!!)
             teamsOnSameLine = abs(blueTeam.spawnLocation.blockX - redTeam.spawnLocation.blockX) < 20
@@ -68,7 +68,9 @@ object TNTLeagueWorldConfig {
             targetMaterial = Material.matchMaterial(config.getString("targetMaterial", "IRON_BLOCK")!!)!!
             minHeight = config.getInt("minHeight", 0)
             target = config.getInt("target", -1)
-        } catch (e: NullPointerException) {
+        }.onFailure { e ->
+            // A missing config entry stops the server, anything else is a bug
+            if (e !is NullPointerException) throw e
             e.printStackTrace()
             Bukkit.shutdown()
         }

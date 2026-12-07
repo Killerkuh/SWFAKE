@@ -35,8 +35,9 @@ import com.sk89q.worldedit.math.transform.Transform;
 import com.sk89q.worldedit.regions.Region;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import de.steamwar.core.Core;
-import de.steamwar.sql.NoClipboardException;
+import de.steamwar.result.Result;
 import de.steamwar.sql.NodeData;
+import de.steamwar.sql.SchematicData.ClipboardError;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
@@ -51,7 +52,7 @@ import java.util.logging.Level;
 public class WorldEditWrapper {
     public static final WorldEditWrapper impl = new WorldEditWrapper();
 
-    public InputStream getPlayerClipboard(Player player) {
+    public Result<InputStream, ClipboardError> getPlayerClipboard(Player player) {
         return WorldEditWrapper.getPlayerClipboard(player, (outputStream, clipboard, clipboardHolder) -> {
             ClipboardWriter writer = BuiltInClipboardFormat.FAST_V3.getWriter(outputStream);
             writer.write(clipboard);
@@ -108,11 +109,10 @@ public class WorldEditWrapper {
                     // Ignore close call!
                 }
             };
-            try {
-                return reader.apply(fis).read();
-            } catch (Exception e) {
-                is.reset();
+            if (Result.catching(Exception.class, () -> reader.apply(fis).read()) instanceof Result.Ok(var clipboard)) {
+                return clipboard;
             }
+            is.reset(); // Not this format, try the next reader
         }
         is.close();
         throw new IOException("No clipboard found");
@@ -179,39 +179,23 @@ public class WorldEditWrapper {
         return (WorldEditPlugin) Bukkit.getPluginManager().getPlugin("WorldEdit");
     }
 
-    static InputStream getPlayerClipboard(Player player, SchematicWriter consumer) {
-        ClipboardHolder clipboardHolder;
-        try {
-            clipboardHolder = WorldEditWrapper.getWorldEditPlugin().getSession(player).getClipboard();
-        } catch (EmptyClipboardException e) {
-            throw new NoClipboardException();
+    /** The player's clipboard, written by {@code consumer} on another thread into the returned stream. */
+    static Result<InputStream, ClipboardError> getPlayerClipboard(Player player, SchematicWriter consumer) {
+        Result<ClipboardHolder, EmptyClipboardException> session = Result.catching(EmptyClipboardException.class, () -> WorldEditWrapper.getWorldEditPlugin().getSession(player).getClipboard());
+        if (!(session instanceof Result.Ok(var clipboardHolder)) || clipboardHolder.getClipboard() == null) {
+            return Result.err(new ClipboardError.NoClipboard());
         }
-
         Clipboard clipboard = clipboardHolder.getClipboard();
-        if (clipboard == null) throw new NoClipboardException();
 
         PipedOutputStream outputStream = new PipedOutputStream();
-        PipedInputStream inputStream;
-        try {
-            inputStream = new PipedInputStream(outputStream, 4096);
-        } catch (IOException e) {
-            throw new SecurityException("Could not init piped input stream", e);
-        }
-
-        new Thread(() -> {
-            try {
-                consumer.write(outputStream, clipboard, clipboardHolder);
-            } catch (Exception e) {
-                Core.getInstance().getLogger().log(Level.SEVERE, "Could not write schematic", e);
-            }
-            try {
-                outputStream.close();
-            } catch (IOException e) {
-                Core.getInstance().getLogger().log(Level.SEVERE, "Could not close schem writer", e);
-            }
-        }, "SchemWriter").start();
-
-        return inputStream;
+        return Result.<InputStream, IOException>catching(IOException.class, () -> new PipedInputStream(outputStream, 4096))
+                .<ClipboardError>mapErr(ClipboardError.Failed::new)
+                .onOk(inputStream -> new Thread(() -> {
+                    Result.catchingVoid(Exception.class, () -> consumer.write(outputStream, clipboard, clipboardHolder))
+                            .onErr(e -> Core.getInstance().getLogger().log(Level.SEVERE, "Could not write schematic", e));
+                    Result.catchingVoid(IOException.class, outputStream::close)
+                            .onErr(e -> Core.getInstance().getLogger().log(Level.SEVERE, "Could not close schem writer", e));
+                }, "SchemWriter").start());
     }
 
     interface SchematicWriter {

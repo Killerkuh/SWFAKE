@@ -131,10 +131,8 @@ class DevCommand : CliktCommand("dev") {
                 ), serverDir
             )
 
-            try {
-                devFile.delete()
-            } catch (_: Exception) { /* ignored */
-            }
+            // A leftover dev file is harmless
+            runCatching { devFile.delete() }
         }
     }
 

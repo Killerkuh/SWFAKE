@@ -30,6 +30,7 @@ import de.steamwar.command.TypeMapper;
 import de.steamwar.linkage.Linked;
 import de.steamwar.lobby.LobbySystem;
 import de.steamwar.lobby.portal.*;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
 import lombok.Data;
@@ -179,13 +180,10 @@ public class PortalCommand extends SWCommand {
                 .get(BukkitAdapter.adapt(player))
                 .getRegionSelector(BukkitAdapter.adapt(player.getWorld()));
 
-        try {
-            CuboidRegion region = (CuboidRegion) regionSelector.getRegion();
-            return new PortalLocations(adapt(player.getWorld(), region.getPos1()), adapt(player.getWorld(), region.getPos2()));
-        } catch (IncompleteRegionException e) {
-            LobbySystem.getMessage().send("PORTAL_NO_WORLDEDIT_SELECTION", player);
-            return null;
-        }
+        return Result.catching(IncompleteRegionException.class, () -> (CuboidRegion) regionSelector.getRegion())
+                .map(region -> new PortalLocations(adapt(player.getWorld(), region.getPos1()), adapt(player.getWorld(), region.getPos2())))
+                .onErr(e -> LobbySystem.getMessage().send("PORTAL_NO_WORLDEDIT_SELECTION", player))
+                .orElse(null);
     }
 
     private Location adapt(World world, BlockVector3 blockVector3) {

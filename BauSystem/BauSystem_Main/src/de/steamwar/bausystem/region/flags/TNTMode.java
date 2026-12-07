@@ -19,6 +19,7 @@
 
 package de.steamwar.bausystem.region.flags;
 
+import de.steamwar.result.Result;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -51,10 +52,7 @@ public enum TNTMode implements Flag.Value<TNTMode> {
 
     @Override
     public TNTMode getValueOf(final String name) {
-        try {
-            return TNTMode.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return TNTMode.ALLOW;
-        }
+        return Result.catching(IllegalArgumentException.class, () -> TNTMode.valueOf(name.toUpperCase()))
+                .orElse(TNTMode.ALLOW);
     }
 }

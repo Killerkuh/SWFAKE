@@ -36,13 +36,13 @@ import java.util.logging.Level;
 @Linked
 public class Hostname extends BasicListener {
 
-    private static final Reflection.Field<LoginInboundConnection, InitialInboundConnection> delegate = new Reflection.Field<>(LoginInboundConnection.class, "delegate");
+    private static final Reflection.Field<LoginInboundConnection, InitialInboundConnection> delegate = Reflection.Field.of(LoginInboundConnection.class, "delegate");
 
     public static InitialInboundConnection getInitialInboundConnection(LoginInboundConnection loginInboundConnection) {
         return delegate.get(loginInboundConnection);
     }
 
-    private static final Reflection.Field<InitialInboundConnection, HandshakePacket> handshake = new Reflection.Field<>(InitialInboundConnection.class, "handshake");
+    private static final Reflection.Field<InitialInboundConnection, HandshakePacket> handshake = Reflection.Field.of(InitialInboundConnection.class, "handshake");
 
     public static String getExtraHandshakeData(LoginInboundConnection loginInboundConnection) {
         HandshakePacket handshakePacket = handshake.get(getInitialInboundConnection(loginInboundConnection));

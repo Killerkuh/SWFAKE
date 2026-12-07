@@ -33,6 +33,7 @@ import com.velocitypowered.proxy.protocol.ProtocolUtils;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
 import de.steamwar.network.packets.NetworkPacket;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.velocitycore.VelocityCore;
@@ -75,11 +76,7 @@ public class PluginMessage extends BasicListener {
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(stream);
 
-        try {
-            generator.accept(out);
-        } catch (IOException e) {
-            throw new SecurityException("Could not create PluginMessage packet", e);
-        }
+        Result.catchingVoid(IOException.class, () -> generator.accept(out)).orElseThrow(e -> new SecurityException("Could not create PluginMessage packet", e));
 
         return stream.toByteArray();
     }
@@ -509,11 +506,7 @@ public class PluginMessage extends BasicListener {
     public void onPluginMessage(PluginMessageEvent event) {
         event.setResult(PluginMessageEvent.ForwardResult.handled());
 
-        try {
-            handlers.getOrDefault(event.getIdentifier().getId(), UNKNOWN).handle(event);
-        } catch (Exception e) {
-            throw new SecurityException("PluginMessage handling exception: " + event + "\n" + Arrays.toString(event.getData()), e);
-        }
+        Result.catchingVoid(Exception.class, () -> handlers.getOrDefault(event.getIdentifier().getId(), UNKNOWN).handle(event)).orElseThrow(e -> new SecurityException("PluginMessage handling exception: " + event + "\n" + Arrays.toString(event.getData()), e));
     }
 
     @Subscribe

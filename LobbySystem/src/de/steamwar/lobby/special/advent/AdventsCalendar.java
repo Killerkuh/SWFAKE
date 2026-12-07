@@ -20,6 +20,7 @@
 package de.steamwar.lobby.special.advent;
 
 import de.steamwar.lobby.LobbySystem;
+import de.steamwar.result.Result;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -59,11 +60,8 @@ public class AdventsCalendar {
 
     public static void save() {
         long time = System.currentTimeMillis();
-        try {
-            fileConfiguration.save(file);
-        } catch (IOException e) {
-            // Ignore
-        }
+        // Ignore
+        Result.catchingVoid(IOException.class, () -> fileConfiguration.save(file));
         System.out.println("Save time: " + (System.currentTimeMillis() - time) + "ms");
     }
 

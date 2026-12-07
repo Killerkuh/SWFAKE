@@ -23,11 +23,13 @@ import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitWorld;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicData;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.towerrun.TowerRun;
@@ -44,6 +46,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,28 +69,24 @@ public class TowerGenerator {
     @Getter
     private List<Location> keys = new ArrayList<>();
 
-    public TowerGenerator(WorldConfig.TowerGeneratorConfig config) {
-        File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "Roof.schem");
-        if (!file.exists()) {
-            Bukkit.shutdown();
-            throw new SecurityException("TowerRun schematic not found");
-        }
-        roof = loadSchematic(file);
-
+    private TowerGenerator(WorldConfig.TowerGeneratorConfig config, Clipboard roof) {
+        this.roof = roof;
         this.config = config;
         allSchematics = SchematicNode.getAllSchematicsOfType(config.schematicType);
         spawn = WorldConfig.SPAWN;
     }
 
-    private Clipboard loadSchematic(File file) {
-        Clipboard clipboard;
-        try (ClipboardReader reader = Objects.requireNonNull(ClipboardFormats.findByFile(file)).getReader(new FileInputStream(file))) {
-            clipboard = reader.read();
-        } catch (NullPointerException | IOException e) {
-            Bukkit.shutdown();
-            throw new SecurityException("TowerRun schematic not found", e);
-        }
-        return clipboard;
+    /** Fails if the roof schematic of the world cannot be loaded. */
+    public static Result<TowerGenerator, IOException> load(WorldConfig.TowerGeneratorConfig config) {
+        File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "Roof.schem");
+        return loadSchematic(file).map(roof -> new TowerGenerator(config, roof));
+    }
+
+    private static Result<Clipboard, IOException> loadSchematic(File file) {
+        if (!file.exists()) return Result.err(new FileNotFoundException("TowerRun schematic " + file + " not found"));
+        ClipboardFormat format = ClipboardFormats.findByFile(file);
+        if (format == null) return Result.err(new IOException("Unknown schematic format of " + file));
+        return Result.using(IOException.class, () -> format.getReader(new FileInputStream(file)), ClipboardReader::read);
     }
 
     public void generate() {
@@ -108,26 +107,20 @@ public class TowerGenerator {
             public void run() {
                 if (height > 0) {
                     SchematicNode schematicNode = allSchematics.get(random.nextInt(allSchematics.size()));
-                    SchematicData schematicData = new SchematicData(schematicNode);
-                    int currentY;
-                    int width;
-                    int depth;
-                    try {
-                        Clipboard clipboard = schematicData.load();
-                        try (EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(Bukkit.getWorlds().get(0)), -1)) {
-                            ClipboardHolder ch = new ClipboardHolder(clipboard);
-                            Operations.completeBlindly(ch.createPaste(e).to(BlockVector3.at(config.x, y, config.z)).build());
-                        }
-                        width = clipboard.getDimensions().x();
-                        depth = clipboard.getDimensions().z();
-                        currentY = y;
-                        y += clipboard.getDimensions().y();
-                        height -= clipboard.getDimensions().y();
-                        TowerGenerator.this.height += clipboard.getDimensions().y();
-                    } catch (IOException e) {
+                    if (!(SchematicData.loadLatest(schematicNode) instanceof Result.Ok(var clipboard))) {
                         allSchematics.remove(schematicNode);
                         return;
                     }
+                    try (EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(Bukkit.getWorlds().get(0)), -1)) {
+                        ClipboardHolder ch = new ClipboardHolder(clipboard);
+                        Operations.completeBlindly(ch.createPaste(e).to(BlockVector3.at(config.x, y, config.z)).build());
+                    }
+                    int width = clipboard.getDimensions().x();
+                    int depth = clipboard.getDimensions().z();
+                    int currentY = y;
+                    y += clipboard.getDimensions().y();
+                    height -= clipboard.getDimensions().y();
+                    TowerGenerator.this.height += clipboard.getDimensions().y();
                     spawn = WorldConfig.SPAWN.clone().add(0, y, 0);
 
                     List<Container> chestBlocks = new ArrayList<>();

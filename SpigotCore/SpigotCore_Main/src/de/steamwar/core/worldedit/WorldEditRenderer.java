@@ -32,6 +32,7 @@ import de.steamwar.core.Core;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedTimer;
 import de.steamwar.linkage.PluginCheck;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -76,7 +77,7 @@ public class WorldEditRenderer implements Listener {
     }
 
     private void renderClipboard(Player player, LocalSession session, boolean scheduled) {
-        try {
+        Result.catchingVoid(EmptyClipboardException.class, () -> {
             Clipboard clipboard = session.getClipboard().getClipboard();
             Vector pos = player.getLocation().toVector();
             Region region = clipboard.getRegion();
@@ -86,20 +87,16 @@ public class WorldEditRenderer implements Listener {
             a = new Vector(a.getBlockX(), a.getBlockY(), a.getBlockZ());
             b = new Vector(b.getBlockX(), b.getBlockY(), b.getBlockZ());
             drawCuboid(Vector.getMinimum(a, b), Vector.getMaximum(a, b), scheduled, true, player);
-        } catch (EmptyClipboardException e) {
-            WorldEditRendererWrapper.impl.hide(player, true, true);
-        }
+        }).onErr(e -> WorldEditRendererWrapper.impl.hide(player, true, true));
     }
 
     private void renderRegion(Player player, LocalSession session, boolean scheduled) {
         World world = session.getSelectionWorld();
         if (world != null) {
             RegionSelector regionSelector = session.getRegionSelector(world);
-            try {
-                Region region = regionSelector.getRegion();
-                drawCuboid(WorldEditWrapper.impl.getMinimum(region), WorldEditWrapper.impl.getMaximum(region), scheduled, false, player);
-            } catch (IncompleteRegionException e) {
-                WorldEditRendererWrapper.impl.hide(player, false, true);
+            switch (Result.catching(IncompleteRegionException.class, regionSelector::getRegion)) {
+                case Result.Ok(var region) -> drawCuboid(WorldEditWrapper.impl.getMinimum(region), WorldEditWrapper.impl.getMaximum(region), scheduled, false, player);
+                case Result.Err(var e) -> WorldEditRendererWrapper.impl.hide(player, false, true);
             }
         }
     }

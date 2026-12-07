@@ -20,6 +20,7 @@
 package de.steamwar.lobby.map;
 
 import de.steamwar.lobby.LobbySystem;
+import de.steamwar.result.Result;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
@@ -109,11 +110,8 @@ public class CustomMap implements Listener {
     private void update() {
         System.out.println("Updating Banner: " + mapFile.getName());
         Bukkit.getScheduler().runTaskAsynchronously(LobbySystem.getInstance(), () -> {
-            try {
-                run();
-            } catch (IOException e) {
-                // Ignore
-            }
+            // Ignore
+            Result.catchingVoid(IOException.class, () -> run());
         });
     }
 

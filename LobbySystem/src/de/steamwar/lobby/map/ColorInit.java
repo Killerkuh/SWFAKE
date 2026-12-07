@@ -19,9 +19,11 @@
 
 package de.steamwar.lobby.map;
 
+import de.steamwar.result.Result;
 import org.bukkit.map.MapPalette;
 
 import java.awt.*;
+import java.io.IOException;
 import java.io.InputStream;
 
 public class ColorInit {
@@ -45,15 +47,12 @@ public class ColorInit {
                 colors[i] = matchColor(new Color(i));
             }
         } else {
-            try {
-                byte[] bytes = inputStream.readAllBytes();
-                if (bytes.length != 256 * 256 * 256) {
-                    throw new RuntimeException("Invalid colors.nearest file");
-                }
-                colors = bytes;
-            } catch (Exception e) {
-                throw new RuntimeException("Failed to read colors.nearest file", e);
+            byte[] bytes = Result.catching(IOException.class, inputStream::readAllBytes)
+                    .orElseThrow(e -> new RuntimeException("Failed to read colors.nearest file", e));
+            if (bytes.length != 256 * 256 * 256) {
+                throw new RuntimeException("Invalid colors.nearest file");
             }
+            colors = bytes;
         }
         System.out.println("[ColorInit] Initialization took " + (System.currentTimeMillis() - time) + "ms");
     }

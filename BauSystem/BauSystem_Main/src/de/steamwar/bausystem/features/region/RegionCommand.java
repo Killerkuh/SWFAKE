@@ -39,6 +39,7 @@ import de.steamwar.bausystem.utils.WorldEditUtils;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.linkage.LinkedInstance;
+import de.steamwar.result.Result;
 import de.steamwar.sql.SchematicNode;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -99,15 +100,15 @@ public class RegionCommand extends SWCommand {
         Region region = Region.getRegion(p.getLocation());
         if (checkGlobalRegion(region, p)) return;
 
-        try {
-            PasteBuilder pasteBuilder = new PasteBuilder(new PasteBuilder.FileProvider(region.getArea().getResetFile()))
-                    .ignoreAir(true)
-                    .color(region.getRegionData().get(Flag.COLOR).getWithDefault());
-            region.getArea().reset(pasteBuilder, false);
-            RegionUtils.message(region, "REGION_REGION_RESTORED");
-        } catch (SecurityException e) {
-            BauSystem.MESSAGE.send("REGION_REGION_FAILED_RESTORE", p);
-            Bukkit.getLogger().log(Level.WARNING, "Failed restore", e);
+        switch (PasteBuilder.FileProvider.load(region.getArea().getResetFile())
+                .flatMap(provider -> region.getArea().reset(new PasteBuilder(provider)
+                        .ignoreAir(true)
+                        .color(region.getRegionData().get(Flag.COLOR).getWithDefault()), false))) {
+            case Result.Ok(var ignored) -> RegionUtils.message(region, "REGION_REGION_RESTORED");
+            case Result.Err(var error) -> {
+                BauSystem.MESSAGE.send("REGION_REGION_FAILED_RESTORE", p);
+                Bukkit.getLogger().log(Level.WARNING, "Failed restore", error.cause());
+            }
         }
     }
 
@@ -121,15 +122,15 @@ public class RegionCommand extends SWCommand {
             return;
         }
 
-        try {
-            PasteBuilder pasteBuilder = new PasteBuilder(new PasteBuilder.SchematicProvider(node))
-                    .ignoreAir(true)
-                    .color(region.getRegionData().get(Flag.COLOR).getWithDefault());
-            region.getArea().reset(pasteBuilder, false);
-            RegionUtils.message(region, "REGION_REGION_RESTORED");
-        } catch (SecurityException e) {
-            BauSystem.MESSAGE.send("REGION_REGION_FAILED_RESTORE", p);
-            Bukkit.getLogger().log(Level.WARNING, "Failed restore", e);
+        switch (PasteBuilder.SchematicProvider.load(node)
+                .flatMap(provider -> region.getArea().reset(new PasteBuilder(provider)
+                        .ignoreAir(true)
+                        .color(region.getRegionData().get(Flag.COLOR).getWithDefault()), false))) {
+            case Result.Ok(var ignored) -> RegionUtils.message(region, "REGION_REGION_RESTORED");
+            case Result.Err(var error) -> {
+                BauSystem.MESSAGE.send("REGION_REGION_FAILED_RESTORE", p);
+                Bukkit.getLogger().log(Level.WARNING, "Failed restore", error.cause());
+            }
         }
     }
 
@@ -191,12 +192,19 @@ public class RegionCommand extends SWCommand {
                 break;
         }
 
-        Clipboard clipboard = FlatteningWrapper.impl.copy(minPoint, maxPoint, region.getBuildArea().getCopyPoint());
-        WorldEdit.getInstance()
-                .getSessionManager()
-                .get(BukkitAdapter.adapt(p))
-                .setClipboard(new ClipboardHolder(clipboard));
-        BauSystem.MESSAGE.send("REGION_REGION_COPY_DONE", p);
+        switch (FlatteningWrapper.impl.copy(minPoint, maxPoint, region.getBuildArea().getCopyPoint())) {
+            case Result.Ok(var clipboard) -> {
+                WorldEdit.getInstance()
+                        .getSessionManager()
+                        .get(BukkitAdapter.adapt(p))
+                        .setClipboard(new ClipboardHolder(clipboard));
+                BauSystem.MESSAGE.send("REGION_REGION_COPY_DONE", p);
+            }
+            case Result.Err(var e) -> {
+                BauSystem.MESSAGE.send("REGION_REGION_FAILED_COPY", p);
+                Bukkit.getLogger().log(Level.WARNING, "Failed copy", e);
+            }
+        }
     }
 
     @Register(value = "paste", description = "REGION_REGION_HELP_PASTE")

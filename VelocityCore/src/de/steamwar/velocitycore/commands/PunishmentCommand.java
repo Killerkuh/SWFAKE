@@ -26,6 +26,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.command.TypeMapper;
 import de.steamwar.messages.Chatter;
 import de.steamwar.messages.Message;
+import de.steamwar.result.Result;
 import de.steamwar.sql.BannedUserIPs;
 import de.steamwar.sql.Punishment;
 import de.steamwar.sql.SteamwarUser;
@@ -41,6 +42,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -65,16 +67,19 @@ public class PunishmentCommand {
     }
 
     private static UUID getUUIDofOfflinePlayer(String playerName) {
-        try {
+        Result<UUID, Exception> uuid = Result.catching(NoSuchElementException.class, IOException.class, () -> {
             final URL url = new URL(API_URL + playerName);
-            String uuid = JsonParser.parseString(new Scanner(url.openConnection().getInputStream()).nextLine()).getAsJsonObject().get("id").getAsString();
-            return UUID.fromString(uuid.replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
-        } catch (NoSuchElementException e) {
-            // ignore, player does not exist
-        } catch (IOException e) {
-            VelocityCore.getLogger().log(Level.SEVERE, "Could not get offline player UUID %s".formatted(playerName), e);
-        }
-        return null;
+            String id = JsonParser.parseString(new Scanner(url.openConnection().getInputStream()).nextLine()).getAsJsonObject().get("id").getAsString();
+            return UUID.fromString(id.replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
+        });
+        return switch (uuid) {
+            case Result.Ok(var found) -> found;
+            case Result.Err(NoSuchElementException e) -> null; // player does not exist
+            case Result.Err(var e) -> {
+                VelocityCore.getLogger().log(Level.SEVERE, "Could not get offline player UUID %s".formatted(playerName), e);
+                yield null;
+            }
+        };
     }
 
     public static boolean isPunishedWithMessage(Chatter player, Punishment.PunishmentType punishment) {
@@ -157,21 +162,18 @@ public class PunishmentCommand {
                 }
                 return Timestamp.from(instant);
             }
-            SimpleDateFormat dateFormat = new SimpleDateFormat("dd.MM.yyyy_HH:mm");
-            try {
-                Date parsedDate = dateFormat.parse(arg);
-                return new java.sql.Timestamp(parsedDate.getTime());
-            } catch (ParseException e) {
-                dateFormat = new SimpleDateFormat("dd.MM.yyyy");
-                try {
-                    Date parsedDate = dateFormat.parse(arg.split("_")[0]);
-                    return new java.sql.Timestamp(parsedDate.getTime());
-                } catch (ParseException exception) {
-                    player.system("INVALID_TIME");
-                    return null;
-                }
+            Optional<Date> parsedDate = parseDate("dd.MM.yyyy_HH:mm", arg)
+                    .or(() -> parseDate("dd.MM.yyyy", arg.split("_")[0]));
+            if (parsedDate.isEmpty()) {
+                player.system("INVALID_TIME");
+                return null;
             }
+            return new java.sql.Timestamp(parsedDate.get().getTime());
         }
+    }
+
+    private static Optional<Date> parseDate(String pattern, String value) {
+        return Result.catching(ParseException.class, () -> new SimpleDateFormat(pattern).parse(value)).toOptional();
     }
 
     private static class PunishCommand extends SWCommand {

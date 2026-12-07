@@ -24,6 +24,7 @@ import de.steamwar.bausystem.features.script.lua.CommandRegister;
 import de.steamwar.bausystem.features.script.lua.SteamWarGlobalLuaPlugin;
 import de.steamwar.bausystem.features.script.lua.SteamWarPlatform;
 import de.steamwar.core.SWPlayer;
+import de.steamwar.result.Result;
 import de.steamwar.sql.Script;
 import de.steamwar.sql.SteamwarUser;
 import lombok.Getter;
@@ -225,11 +226,7 @@ public class ScriptRunner {
     }
 
     public static void catchScript(Runnable run, Consumer<String> onError) {
-        try {
-            run.run();
-        } catch (Throwable e) {
-            onError.accept(errorDescription(e));
-        }
+        Result.catchingVoid(Throwable.class, () -> run.run()).onErr(e -> onError.accept(errorDescription(e)));
     }
 
     private static String errorDescription(Throwable e) {

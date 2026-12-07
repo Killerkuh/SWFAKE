@@ -52,8 +52,9 @@ public @interface CommandMetaData {
 
     /**
      * This annotation can be used in conjunction with a class that implements {@link AbstractTypeMapper} to
-     * create a custom type mapper for a parameter. The class must have one of two constructors with the following
-     * types:
+     * create a custom type mapper for a parameter. The class must have a public static {@code create} method returning
+     * a {@link de.steamwar.result.Result} of the handler or an error message, or a single public constructor that
+     * cannot fail. Its parameters can have the following types:
      * <ul>
      *     <li>Annotation this annotation annotates</li>
      *     <li>{@link Class}</li>
@@ -72,8 +73,9 @@ public @interface CommandMetaData {
 
     /**
      * This annotation can be used in conjunction with a class that implements {@link AbstractValidator} to
-     * create a custom validator short hands for commands. The validator class must have one constructor with
-     * one of the following types:
+     * create a custom validator short hands for commands. The validator class must have a public static {@code create}
+     * method returning a {@link de.steamwar.result.Result} of the handler or an error message, or a single public
+     * constructor that cannot fail. Its parameters can have the following types:
      * <ul>
      *     <li>Annotation this annotation annotates</li>
      *     <li>{@link Class}</li>
