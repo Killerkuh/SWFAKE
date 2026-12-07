@@ -37,8 +37,7 @@ public class TechareaCommand extends FightSWCommand {
         super(ArenaMode.Check, FightState.All, "techarea");
         new OneShotStateDependent(ArenaMode.Check, FightState.All, () -> {
             if (!entityServer.getEntities().isEmpty()) return;
-            REntityServer server = new REntityServer();
-            CWireframe wireframe = new CWireframe(server);
+            CWireframe wireframe = new CWireframe(entityServer);
 
             wireframe.setPos1(Config.BlueInsetRegion.getMinLocation(Config.world));
             wireframe.setPos2(Config.BlueInsetRegion.getMaxLocation(Config.world).subtract(1, 1, 1));
