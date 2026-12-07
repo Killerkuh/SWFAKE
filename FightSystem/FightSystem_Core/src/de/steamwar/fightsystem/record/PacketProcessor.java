@@ -70,6 +70,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class PacketProcessor implements Listener {
 
@@ -183,6 +184,18 @@ public class PacketProcessor implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerJoin(PlayerJoinEvent e) {
         entityServer.addPlayer(e.getPlayer());
+    }
+
+    public Optional<RPlayer> getPlayer(String name) {
+        return getPlayers().filter(player -> player.getName().equalsIgnoreCase(name)).findAny();
+    }
+
+    public List<String> getPlayerNames() {
+        return getPlayers().map(RPlayer::getName).toList();
+    }
+
+    private Stream<RPlayer> getPlayers() {
+        return entities.values().stream().filter(RPlayer.class::isInstance).map(RPlayer.class::cast);
     }
 
     public void skipToSubtitle() {
