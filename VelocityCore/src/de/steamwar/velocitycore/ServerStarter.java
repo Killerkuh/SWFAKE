@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -215,15 +216,25 @@ public class ServerStarter {
     private void buildWithTemp(Player owner) {
         build(owner.getUniqueId());
 
-        // Stop existing build server
+        // Stop existing build server and start once it is gone
         startCondition = () -> {
             if (startingBau(owner)) return false;
 
             Bauserver subserver = Bauserver.get(owner.getUniqueId());
-            if (subserver != null && subserver.isStarted()) subserver.sleep();
+            if (subserver == null) return true;
 
-            return !startingBau(owner);
+            subserver.sleep();
+            startAfterShutdown(subserver, owner.getUniqueId());
+            return false;
         };
+    }
+
+    private void startAfterShutdown(Bauserver subserver, UUID owner) {
+        if (Bauserver.get(owner) == subserver) {
+            VelocityCore.schedule(() -> startAfterShutdown(subserver, owner)).delay(500, TimeUnit.MILLISECONDS).schedule();
+        } else {
+            start();
+        }
     }
 
     private void build(UUID owner) {
