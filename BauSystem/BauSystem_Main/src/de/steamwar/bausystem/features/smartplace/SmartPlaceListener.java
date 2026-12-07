@@ -83,7 +83,15 @@ public class SmartPlaceListener implements Listener {
         if (blockFace == BlockFace.DOWN && (block.getType() == Material.REPEATER || block.getType() == Material.COMPARATOR) && heldType.isSolid()) {
             smartPlace = true;
         }
+        if (smartPlace && !canPlaceInto(block.getRelative(blockFace), heldType)) {
+            smartPlace = false;
+        }
         return smartPlace;
+    }
+
+    private static boolean canPlaceInto(Block target, Material heldType) {
+        if (target.isReplaceable()) return true;
+        return target.getType() == heldType && target.getBlockData() instanceof Slab;
     }
 
     private static boolean smartPlaceEnabled(Player player) {
