@@ -54,7 +54,7 @@ public final class ErrorIssueBody {
 
     public static String issue(ErrorGroup group, List<ErrorEvent> events) {
         StringBuilder body = new StringBuilder();
-        body.append("Automatically created from error group ").append(group.getId()).append(".\n\n")
+        body.append("Automatically created from error group ").append(group.getId()).append(", this description is updated while the error keeps occurring.\n\n")
                 .append("Closing this issue with a merged pull request marks the group resolved, it is reopened if the error still occurs one day after closing. ")
                 .append("Closing it without a merged pull request ignores the group.\n\n");
 

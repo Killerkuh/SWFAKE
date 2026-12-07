@@ -38,8 +38,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
@@ -48,6 +48,7 @@ import java.util.logging.Level;
  * Syncs error groups with Gitea issues in both directions:
  * <ul>
  *     <li>Open error groups without issue get an issue with the configured label.</li>
+ *     <li>The body of an open issue follows the count and newest occurrences of its group, at most every {@link #BODY_UPDATE_INTERVAL}.</li>
  *     <li>An issue closed by a merged pull request resolves its group, otherwise the group is ignored.</li>
  *     <li>A reopened issue reopens its group.</li>
  *     <li>A resolved group that occurs again after {@link #DEPLOY_DELAY} reopens its issue.</li>
@@ -66,10 +67,15 @@ public class ErrorIssueSync {
      * Occurrences within this time after the issue was closed are expected, as the fix still has to be deployed.
      */
     private static final Duration DEPLOY_DELAY = Duration.ofDays(1);
+    /**
+     * Limits edits of the issue body, as Gitea keeps every version in the edit history.
+     */
+    private static final Duration BODY_UPDATE_INTERVAL = Duration.ofMinutes(10);
 
     private final GiteaConfig config;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final AtomicBoolean running = new AtomicBoolean();
+    private final Map<Integer, Instant> bodyChecked = new HashMap<>();
     private Long labelId;
 
     public ErrorIssueSync(GiteaConfig config) {
@@ -109,15 +115,17 @@ public class ErrorIssueSync {
     }
 
     private void syncStatus() throws IOException, InterruptedException {
-        Set<Integer> openIssues = openIssues();
+        Map<Integer, String> openIssues = openIssues();
         for (ErrorGroup group : ErrorIssue.withIssue()) {
             int number = group.getGiteaIssue();
-            if (openIssues.contains(number)) {
+            if (openIssues.containsKey(number)) {
                 if (group.getStatus() != ErrorStatus.OPEN) {
                     ErrorIssue.reopen(group.getId());
                 }
+                updateBody(group, number, openIssues.get(number));
                 continue;
             }
+            bodyChecked.remove(group.getId());
             if (group.getStatus() != ErrorStatus.OPEN) continue;
 
             JsonElement response = request("GET", "/issues/" + number, null);
@@ -145,15 +153,19 @@ public class ErrorIssueSync {
         }
     }
 
-    private Set<Integer> openIssues() throws IOException, InterruptedException {
-        Set<Integer> issues = new HashSet<>();
+    /**
+     * @return the body of each open issue with the label, by number
+     */
+    private Map<Integer, String> openIssues() throws IOException, InterruptedException {
+        Map<Integer, String> issues = new HashMap<>();
         String label = URLEncoder.encode(config.getLabel(), StandardCharsets.UTF_8);
         for (int page = 1; ; page++) {
             JsonArray response = list("/issues?state=open&type=issues&labels=" + label + "&limit=" + PAGE_SIZE + "&page=" + page);
             if (response.isEmpty()) return issues;
 
             for (JsonElement issue : response) {
-                issues.add(issue.getAsJsonObject().get("number").getAsInt());
+                JsonObject object = issue.getAsJsonObject();
+                issues.put(object.get("number").getAsInt(), object.get("body").getAsString());
             }
         }
     }
@@ -171,6 +183,23 @@ public class ErrorIssueSync {
                 if (pullRequest != null && pullRequest.isJsonObject() && pullRequest.getAsJsonObject().get("merged").getAsBoolean()) return true;
             }
         }
+    }
+
+    /**
+     * Rewrites the body if the group occurred since the last check and the body changed.
+     */
+    private void updateBody(ErrorGroup group, int number, String currentBody) throws IOException, InterruptedException {
+        Instant now = Instant.now();
+        Instant checked = bodyChecked.get(group.getId());
+        if (checked != null && (group.getLastSeen().isBefore(checked) || checked.plus(BODY_UPDATE_INTERVAL).isAfter(now))) return;
+
+        bodyChecked.put(group.getId(), now);
+        String body = ErrorIssueBody.issue(group, ErrorIssue.events(group.getId(), EVENTS_PER_ISSUE));
+        if (body.equals(currentBody)) return;
+
+        JsonObject issue = new JsonObject();
+        issue.addProperty("body", body);
+        request("PATCH", "/issues/" + number, issue);
     }
 
     private void reopenIssue(ErrorGroup group, int number) throws IOException, InterruptedException {
@@ -195,6 +224,7 @@ public class ErrorIssueSync {
 
             int number = request("POST", "/issues", issue).getAsJsonObject().get("number").getAsInt();
             ErrorIssue.setIssue(group.getId(), number);
+            bodyChecked.put(group.getId(), Instant.now());
         }
     }
 
