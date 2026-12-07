@@ -34,6 +34,10 @@ tasks.build {
 
 dependencies {
     implementation(project(":FightSystem:FightSystem_Core"))
+
+    // The specs use the server classes, Paper runs them Mojang-mapped like the steamwar spigot jar
+    testCompileOnly(libs.nms)
+    testCompileOnly(libs.netty)
 }
 
 tasks.register<FightServer>("HalloweenWS") {
