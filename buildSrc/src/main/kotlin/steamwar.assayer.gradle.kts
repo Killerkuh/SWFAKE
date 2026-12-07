@@ -123,4 +123,25 @@ if (project.path != ":SpigotCore") {
     val download = rootProject.project(":SpigotCore").tasks.named<de.chaoscaot.assayer.gradle.DownloadPaper>("assayerDownloadPaper")
     tasks.named("assayerDownloadPaper") { enabled = false }
     tasks.named<de.chaoscaot.assayer.gradle.WriteHarnessConfig>("assayerConfig") { paperJar.set(download.flatMap { it.outputFile }) }
+    tasks.named<Test>("test") { dependsOn(":SpigotCore:assayerPatchPaper") }
+} else {
+    // All servers share the libraries Paper downloads and patches on its first start, in the bundler directory of
+    // Assayer. Servers starting at the same time read the half written files of each other, so the build fills it once.
+    val config = tasks.named<de.chaoscaot.assayer.gradle.WriteHarnessConfig>("assayerConfig")
+    val java21 = project.the<JavaToolchainService>().launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+    val patchPaper = tasks.register<JavaExec>("assayerPatchPaper") {
+        group = "verification"
+        description = "Downloads and patches the Paper server libraries the test servers share"
+        classpath(tasks.named<de.chaoscaot.assayer.gradle.DownloadPaper>("assayerDownloadPaper").flatMap { it.outputFile })
+        mainClass.set("io.papermc.paperclip.Main")
+        javaLauncher.set(java21)
+        systemProperty("paperclip.patchonly", "true")
+        val bundlerRepoDir = config.flatMap { it.bundlerRepoDir }
+        doFirst {
+            File(bundlerRepoDir.get()).mkdirs()
+            systemProperty("bundlerRepoDir", bundlerRepoDir.get())
+        }
+        workingDir = layout.buildDirectory.dir("assayer-patch").get().asFile.also { it.mkdirs() }
+    }
+    tasks.named<Test>("test") { dependsOn(patchPaper) }
 }
