@@ -74,7 +74,10 @@ public class LobbyManager {
         if (serverName == null) return false;
 
         restartDeadline = System.currentTimeMillis() + START_TIMEOUT + MOVE_TIMEOUT + TimeUnit.MINUTES.toMillis(2);
-        new ServerStarter().lobby(serverName).callback(subserver -> awaitStart((Lobbyserver) subserver, sender)).start();
+        new ServerStarter().lobby(serverName)
+                .callback(subserver -> awaitStart((Lobbyserver) subserver, sender))
+                .failure(() -> finish(sender, false))
+                .start();
         return true;
     }
 
