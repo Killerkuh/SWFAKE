@@ -28,6 +28,7 @@ import de.steamwar.messages.Chatter;
 import de.steamwar.messages.Message;
 import de.steamwar.persistent.Storage;
 import de.steamwar.sql.*;
+import de.steamwar.velocitycore.LobbyManager;
 import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.mods.ModUtils;
 import lombok.AllArgsConstructor;
@@ -100,7 +101,7 @@ public class WhoisCommand extends SWCommand {
 
         if (target != null) {
             sender.system("WHOIS_CURRENT_PLAYED", new DecimalFormat("####.##").format((Instant.now().getEpochSecond() - Storage.sessions.get(target).toInstant().getEpochSecond()) / 60d));
-            sender.system("WHOIS_CURRENT_SERVER", target.getCurrentServer().orElseThrow().getServerInfo().getName());
+            sender.system("WHOIS_CURRENT_SERVER", LobbyManager.displayName(target.getCurrentServer().orElseThrow().getServerInfo()));
             sender.system("WHOIS_CURRENT_PROTOCOL", target.getProtocolVersion().getMostRecentSupportedVersion());
 
             List<Mod> mods = ModUtils.getPlayerModMap().get(user.getUUID());
