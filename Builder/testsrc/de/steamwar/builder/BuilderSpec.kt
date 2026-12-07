@@ -16,23 +16,98 @@
  *   You should have received a copy of the GNU Affero General Public License
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
 package de.steamwar.builder
 
-import de.chaoscaot.assayer.PaperSpec
-import de.chaoscaot.assayer.shouldBe
+import de.chaoscaot.assayer.*
+import de.steamwar.builder.listener.FreezeListener
+import de.steamwar.builder.listener.PlayerChange
+import org.bukkit.ChatColor
+import org.bukkit.GameMode
+import org.bukkit.Material
+import org.bukkit.entity.TNTPrimed
 import org.bukkit.event.player.PlayerQuitEvent
 
 class BuilderSpec : PaperSpec({
     // The Builder stops when the last player leaves, the specs need the server after their players left
-    beforeAll { PlayerQuitEvent.getHandlerList().unregister(plugin("Builder")) }
+    beforeAll {
+        PlayerQuitEvent.getHandlerList().registeredListeners
+            .filter { it.listener is PlayerChange }
+            .forEach { PlayerQuitEvent.getHandlerList().unregister(it) }
+    }
 
     test("Builder enables") {
         plugin("Builder").isEnabled shouldBe true
     }
 
-    test("a player joins") {
+    test("a joining player becomes operator") {
         val player = player()
-        player.isOnline shouldBe true
+        eventually { player.isOp shouldBe true }
+    }
+
+    test("/gm toggles between creative and spectator") {
+        val player = player { gameMode = GameMode.SURVIVAL }
+        player.command("gm")
+        eventually { player.gameMode shouldBe GameMode.CREATIVE }
+        player.command("gm")
+        eventually { player.gameMode shouldBe GameMode.SPECTATOR }
+        player.command("gm adventure")
+        eventually { player.gameMode shouldBe GameMode.ADVENTURE }
+    }
+
+    test("/speed sets the fly and walk speed") {
+        val player = player()
+        player.command("speed 5")
+        eventually {
+            player.flySpeed shouldBe 0.5f
+            player.walkSpeed shouldBe 0.6f
+        }
+        player.command("speed 20")
+        eventually { player.messages() shouldContainMessage "2.0 ist zu hoch" }
+        player.flySpeed shouldBe 0.5f
+    }
+
+    test("/freeze toggles the freeze") {
+        val player = player()
+        val frozen = FreezeListener.freeze
+        onCleanup { FreezeListener.freeze = frozen }
+
+        player.command("freeze")
+        eventually { FreezeListener.freeze shouldBe !frozen }
+        player.command("freeze")
+        eventually { FreezeListener.freeze shouldBe frozen }
+    }
+
+    test("a frozen server turns primed TNT back into a block") {
+        val player = player()
+        val frozen = FreezeListener.freeze
+        onCleanup { FreezeListener.freeze = frozen }
+        FreezeListener.freeze = true
+
+        val block = player.location.block.getRelative(2, 0, 0)
+        block.world.spawn(block.location.add(0.5, 0.0, 0.5), TNTPrimed::class.java)
+        eventually {
+            block.type shouldBe Material.TNT
+            block.world.getEntitiesByClass(TNTPrimed::class.java).isEmpty() shouldBe true
+        }
+    }
+
+    test("an unfrozen server keeps primed TNT") {
+        val player = player()
+        val frozen = FreezeListener.freeze
+        onCleanup { FreezeListener.freeze = frozen }
+        FreezeListener.freeze = false
+
+        val tnt = player.world.spawn(player.location.add(2.0, 0.0, 0.0), TNTPrimed::class.java) { it.fuseTicks = 1000 }
+        onCleanup { tnt.remove() }
+        tnt.isValid shouldBe true
+    }
+
+    test("/material lists the block materials") {
+        val player = player()
+        player.command("material")
+        eventually {
+            ChatColor.stripColor(player.openInventory.title)!!.startsWith("Material ") shouldBe true
+            player.openInventory.topInventory.getItem(49)?.type shouldBe Material.NAME_TAG
+        }
     }
 })
