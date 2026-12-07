@@ -23,10 +23,35 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 
+import java.util.HashMap;
+import java.util.Map;
+
 @AllArgsConstructor
 @Builder
 @EqualsAndHashCode
 public class Hotkey {
+
+    private static final Map<String, Integer> SPECIAL_KEYS = new HashMap<>();
+
+    static {
+        SPECIAL_KEYS.put("space", 32);
+        SPECIAL_KEYS.put("enter", 257);
+        SPECIAL_KEYS.put("tab", 258);
+        SPECIAL_KEYS.put("backspace", 259);
+        SPECIAL_KEYS.put("insert", 260);
+        SPECIAL_KEYS.put("delete", 261);
+        SPECIAL_KEYS.put("right", 262);
+        SPECIAL_KEYS.put("left", 263);
+        SPECIAL_KEYS.put("down", 264);
+        SPECIAL_KEYS.put("up", 265);
+        SPECIAL_KEYS.put("pageup", 266);
+        SPECIAL_KEYS.put("pagedown", 267);
+        SPECIAL_KEYS.put("home", 268);
+        SPECIAL_KEYS.put("end", 269);
+        for (int i = 1; i <= 12; i++) {
+            SPECIAL_KEYS.put("f" + i, 289 + i);
+        }
+    }
 
     private final int charcode;
 
@@ -54,7 +79,10 @@ public class Hotkey {
                     builder.meta(true);
                     break;
                 default:
-                    if (part.length() == 1) {
+                    Integer specialKey = SPECIAL_KEYS.get(part.toLowerCase());
+                    if (specialKey != null) {
+                        builder.charcode(specialKey);
+                    } else if (part.length() == 1) {
                         builder.charcode(Character.toLowerCase(part.charAt(0)));
                     } else {
                         throw new IllegalArgumentException("Invalid hotkey: " + string);
@@ -65,9 +93,13 @@ public class Hotkey {
         return builder.build();
     }
 
+    public static boolean isSupportedKey(int key) {
+        return key >= 'A' && key <= 'Z' || key >= '0' && key <= '9' || SPECIAL_KEYS.containsValue(key);
+    }
+
     public static Hotkey fromChar(int c, int mods) {
         return Hotkey.builder()
-                .charcode(Character.toLowerCase(c))
+                .charcode(c >= 'A' && c <= 'Z' ? Character.toLowerCase(c) : c)
                 .shift((mods & 1) != 0)
                 .ctrl((mods & 2) != 0)
                 .alt((mods & 4) != 0)
