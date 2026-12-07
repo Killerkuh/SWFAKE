@@ -43,9 +43,6 @@ application {
     mainClass.set("de.steamwar.ApplicationKt")
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 dependencies {
     implementation(libs.logback)

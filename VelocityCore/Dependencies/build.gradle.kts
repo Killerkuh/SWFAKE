@@ -37,9 +37,6 @@ tasks.shadowJar {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 kotlin {
     jvmToolchain(21)

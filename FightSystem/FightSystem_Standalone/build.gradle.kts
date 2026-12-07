@@ -22,9 +22,6 @@ plugins {
     alias(libs.plugins.shadow)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 dependencies {
     implementation(project(":SpigotCore"))

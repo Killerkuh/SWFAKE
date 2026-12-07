@@ -38,9 +38,6 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 tasks.shadowJar {
     exclude("org/intellij/**")

@@ -27,9 +27,6 @@ deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 dependencies {
     implementation(project(":FightSystem:FightSystem_Core"))

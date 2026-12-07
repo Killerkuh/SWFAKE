@@ -28,9 +28,6 @@ deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 dependencies {
     compileOnly(libs.classindex)
