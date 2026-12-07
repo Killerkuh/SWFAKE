@@ -32,6 +32,8 @@ import org.jetbrains.exposed.v1.jdbc.statements.jdbc.JdbcResult
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.io.File
+import java.sql.Driver
+import java.sql.SQLException
 import java.util.*
 
 object KotlinDatabase {
@@ -51,12 +53,18 @@ object KotlinDatabase {
         val username = properties.getProperty("user")
         val password = properties.getProperty("password")
 
-        db = Database.connect(
-            "jdbc:mysql://$host:$port/$database",
-            driver = "com.mysql.cj.jdbc.Driver",
-            user = username,
-            password = password
-        )
+        val url = "jdbc:mysql://$host:$port/$database"
+        val connectionProperties = Properties()
+        connectionProperties.setProperty("user", username)
+        connectionProperties.setProperty("password", password)
+
+        // Use the bundled Connector/J driver directly instead of DriverManager: old servers (e.g. 1.8 Paper)
+        // ship an outdated MySQL driver that also accepts jdbc:mysql:// URLs but lacks JDBC 4.1 methods
+        // like ResultSet.getObject(int, Class), which Exposed requires.
+        val driver = Class.forName("com.mysql.cj.jdbc.Driver").getDeclaredConstructor().newInstance() as Driver
+        db = Database.connect({
+            driver.connect(url, connectionProperties) ?: throw SQLException("MySQL driver did not accept url $url")
+        })
     }
 
     fun close() {
