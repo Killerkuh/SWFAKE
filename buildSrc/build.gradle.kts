@@ -22,10 +22,22 @@ plugins {
 }
 
 repositories {
+    // Assayer 0.1.0 only supports Paper 26.3, the snapshot also runs the specs on 1.21.x
+    mavenLocal {
+        content {
+            includeGroup("de.chaoscaot.assayer")
+        }
+    }
     mavenCentral()
     gradlePluginPortal()
 }
 
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.21")
+    implementation("de.chaoscaot.assayer:de.chaoscaot.assayer.gradle.plugin:0.1.0-SNAPSHOT")
+}
+
+// Assayer is built with a newer Kotlin than the one of Gradle 8
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    compilerOptions.freeCompilerArgs.add("-Xskip-metadata-version-check")
 }

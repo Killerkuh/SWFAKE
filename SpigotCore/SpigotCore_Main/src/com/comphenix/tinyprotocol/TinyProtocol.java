@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.plugin.Plugin;
@@ -149,10 +150,22 @@ public class TinyProtocol {
             public final void onPlayerLogin(PlayerLoginEvent e) {
                 if (closed) return;
 
-                Channel channel = getChannel(e.getPlayer());
+                // The player has no connection at login yet, only channels seen at login start can be injected here
+                Channel channel = channelLookup.get(e.getPlayer().getName());
 
                 // Don't inject players that have been explicitly uninjected
-                if (!uninjectedChannels.contains(channel)) {
+                if (channel != null && !uninjectedChannels.contains(channel)) {
+                    injectPlayer(e.getPlayer());
+                }
+            }
+
+            @EventHandler(priority = EventPriority.LOWEST)
+            public final void onPlayerJoin(PlayerJoinEvent e) {
+                if (closed) return;
+
+                // Channels that did not pass the server channel handler, e.g. in-memory connections
+                Channel channel = getChannel(e.getPlayer());
+                if (!uninjectedChannels.contains(channel) && !hasInjected(channel)) {
                     injectPlayer(e.getPlayer());
                 }
             }

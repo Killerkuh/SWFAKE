@@ -32,7 +32,17 @@ rootProject.name = "SteamWar"
 private val isInCi by lazy { Os.isFamily(Os.FAMILY_UNIX) && ProcessBuilder("hostname").start().inputStream.bufferedReader().readText().startsWith("steamwar.de") }
 
 dependencyResolutionManagement {
+    // The Assayer plugin declares the PaperMC repository in the projects, it would replace these
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+
     repositories {
+        // The harness of the Assayer snapshot, see buildSrc
+        mavenLocal {
+            content {
+                includeGroup("de.chaoscaot.assayer")
+            }
+        }
+
         maven {
             url = URI("https://m2.dv8tion.net/releases")
             content {
@@ -98,6 +108,14 @@ dependencyResolutionManagement {
                 includeGroup("net.md-5")
             }
         }
+        // FastAsyncWorldEdit for the plugin tests, see steamwar.assayer
+        maven {
+            url = URI("https://api.modrinth.com/maven")
+            content {
+                includeGroup("maven.modrinth")
+            }
+        }
+
         mavenCentral()
     }
 
