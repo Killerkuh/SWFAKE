@@ -105,9 +105,8 @@ public class REntityServer implements Listener {
 
     void addEntity(REntity entity) {
         entityMap.put(entity.entityId, entity);
+        // Lists and spawns the entity for the players in view
         updateViewers(entity);
-        entity.list(packet -> updateEntity(entity, packet));
-        entity.spawn(packet -> updateEntity(entity, packet));
     }
 
     void preEntityMove(REntity entity, double toX, double toZ) {
