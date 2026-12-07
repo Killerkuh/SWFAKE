@@ -35,7 +35,7 @@ public class LobbyRestartCommand extends SWCommand {
         super("lobbyrestart", UserPerm.ADMINISTRATION);
     }
 
-    @Register(description = "LOBBY_RESTART_USAGE", noTabComplete = true)
+    @Register(description = "LOBBY_RESTART_USAGE")
     public void restart(Chatter sender) {
         if (LobbyManager.restart(sender)) {
             sender.system("LOBBY_RESTART_STARTED");
