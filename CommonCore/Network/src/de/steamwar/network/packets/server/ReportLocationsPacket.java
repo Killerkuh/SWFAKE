@@ -28,5 +28,5 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class ReportLocationsPacket extends NetworkPacket {
 
-    private static final long serialVersionUID = 4630198572640231981L;
+    private static final long serialVersionUID = 30544498665931761L;
 }

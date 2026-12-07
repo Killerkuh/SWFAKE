@@ -38,7 +38,7 @@ import java.util.UUID;
 @Getter
 public class PlayerLocationsPacket extends NetworkPacket {
 
-    private static final long serialVersionUID = -5196433075093425560L;
+    private static final long serialVersionUID = -4762990603027241248L;
     private List<PlayerLocation> locations;
 
     public record PlayerLocation(UUID player, double x, double y, double z, float yaw, float pitch) implements Serializable {
