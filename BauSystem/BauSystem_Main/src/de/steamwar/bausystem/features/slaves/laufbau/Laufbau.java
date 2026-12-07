@@ -69,7 +69,7 @@ public class Laufbau {
         }).collect(Collectors.toList());
 
         elements.sort(preferingBlastResistance ? BLAST_RESISTANCE.thenComparing(VOLUME) : VOLUME.thenComparing(BLAST_RESISTANCE));
-        active = new ProcessingTracesState(world, this::inRegion, editSession, elements, factor);
+        active = new ProcessingTracesState(world, this::inRegion, this.pos1.toVector().getMidpoint(this.pos2.toVector()), editSession, elements, factor);
     }
 
     private void createNextState() {

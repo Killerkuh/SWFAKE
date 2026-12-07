@@ -41,6 +41,7 @@ public class ProcessingTracesState implements LaufbauState {
     private final long start = System.currentTimeMillis();
     private final World world;
     private final BiPredicate<Vector, Integer> inRegionCheck;
+    private final Vector regionCenter;
     private final EditSession editSession;
     private final List<BlockBoundingBox> elements;
     private final int factor;
@@ -52,9 +53,10 @@ public class ProcessingTracesState implements LaufbauState {
     private final Set<Point> affectedBlocks = new HashSet<>();
     private final Map<Point, Set<Cuboid>> cuboidsPerChunk = new HashMap<>();
 
-    public ProcessingTracesState(World world, BiPredicate<Vector, Integer> inRegionCheck, EditSession editSession, List<BlockBoundingBox> elements, int factor) {
+    public ProcessingTracesState(World world, BiPredicate<Vector, Integer> inRegionCheck, Vector regionCenter, EditSession editSession, List<BlockBoundingBox> elements, int factor) {
         this.world = world;
         this.inRegionCheck = inRegionCheck;
+        this.regionCenter = regionCenter;
         this.editSession = editSession;
         this.elements = elements;
         this.factor = factor;
@@ -72,6 +74,19 @@ public class ProcessingTracesState implements LaufbauState {
         return inRegionCheck.test(location, expansion);
     }
 
+    private boolean pathIntersectsRegion(Vector from, Vector to, int expansion) {
+        // The cuboids of a movement always lie inside the bounding box of its start and end point.
+        // Checking the clamped point catches TNT that moves through the region without having a tick inside of it.
+        Vector min = Vector.getMinimum(from, to);
+        Vector max = Vector.getMaximum(from, to);
+        Vector closest = new Vector(
+                Math.max(min.getX(), Math.min(max.getX(), regionCenter.getX())),
+                Math.max(min.getY(), Math.min(max.getY(), regionCenter.getY())),
+                Math.max(min.getZ(), Math.min(max.getZ(), regionCenter.getZ()))
+        );
+        return inRegion(closest, expansion);
+    }
+
     @Override
     public boolean hasNext() {
         return !Traces.isEmpty() || !TNTPoints.isEmpty();
@@ -87,7 +102,7 @@ public class ProcessingTracesState implements LaufbauState {
 
         TNTPoint current = TNTPoints.remove(0);
         if (FlatteningWrapper.impl.inWater(world, current.getLocation().toVector())) return;
-        if (!(inRegion(current.getLocation().toVector(), 1) || (current.getPrevious().isPresent() && inRegion(current.getPrevious().get().getLocation().toVector(), 1)))) {
+        if (!inRegion(current.getLocation().toVector(), 1) && !(current.getPrevious().isPresent() && pathIntersectsRegion(current.getPrevious().get().getLocation().toVector(), current.getLocation().toVector(), 1))) {
             return;
         }
 
