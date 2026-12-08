@@ -38,7 +38,8 @@ jobs:
           set -euo pipefail
 
           read -ra tasks <<< "$TASKS"
-          ./gradlew "${tasks[@]}" --build-cache
+          # The latest uploads of RELEASE and SNAPSHOT dependencies like in build.yml, the Gradle cache may hold older ones
+          ./gradlew "${tasks[@]}" --build-cache -PrefreshDynamicVersions
 
       - name: Merge successful backport PR
         shell: bash

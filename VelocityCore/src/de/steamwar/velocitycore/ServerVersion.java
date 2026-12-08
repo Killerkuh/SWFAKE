@@ -21,9 +21,7 @@ package de.steamwar.velocitycore;
 
 import com.velocitypowered.api.network.ProtocolVersion;
 import de.steamwar.sql.GameModeConfig;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.io.File;
 import java.util.HashMap;
@@ -33,8 +31,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Getter
-@AllArgsConstructor
-@RequiredArgsConstructor
 public enum ServerVersion {
     SPIGOT_8("spigot-1.8.8.jar", 8, ProtocolVersion.MINECRAFT_1_8),
     SPIGOT_9("spigot-1.9.4.jar", 9, ProtocolVersion.MINECRAFT_1_9),
@@ -50,8 +46,11 @@ public enum ServerVersion {
     PAPER_19("paper-1.19.3.jar", 19, ProtocolVersion.MINECRAFT_1_19_3),
     PAPER_20("paper-1.20.1.jar", 20, ProtocolVersion.MINECRAFT_1_20),
     PAPER_21("paper-1.21.6.jar", 21, ProtocolVersion.MINECRAFT_1_21_6, true),
-    // Beta, only reachable with an explicit version (/bau 26), its plugins are deployed from the branch version/26.3
-    PAPER_26("paper-26.3.jar", 26, ProtocolVersion.MINECRAFT_26_3, true);
+    // Beta, only reachable with an explicit version (/bau 26, /buildercloud 26), its plugins are deployed from the branch version/26.3
+    PAPER_26("paper-26.3.jar", 26, ProtocolVersion.MINECRAFT_26_3, "/usr/lib/jvm/openj9-25/bin/java", "/jars/26.3/Mixins.jar");
+
+    private static final String JAVA_21 = "/usr/lib/jvm/openj9-21/bin/java";
+    private static final String MIXINS = "/jars/Mixins.jar";
 
     private static final Map<String, ServerVersion> chatMap = new HashMap<>();
 
@@ -115,17 +114,35 @@ public enum ServerVersion {
     /**
      * Adding the Mixins agent and setting System Property (paper.disablePluginRemapping) to true
      */
-    private boolean extendedStartup;
+    private final boolean extendedStartup;
+    /**
+     * Java of the versions after 1.10, the older ones run on Java 8, see {@link Node}
+     */
+    private final String java;
+    /**
+     * The Mixins agent of the extended startup, it has to target the same Minecraft version as the plugins
+     */
+    private final String mixinsJar;
 
-    public boolean isJava25() {
-        return versionSuffix >= 26;
+    ServerVersion(String serverJar, int versionSuffix, ProtocolVersion protocolVersion) {
+        this(serverJar, versionSuffix, protocolVersion, false, JAVA_21, MIXINS);
     }
 
-    /**
-     * The Mixins agent has to target the same Minecraft version as the plugins, the beta deploys its own
-     */
-    public String getMixinsJar() {
-        return versionSuffix >= 26 ? "/jars/26.3/Mixins.jar" : "/jars/Mixins.jar";
+    ServerVersion(String serverJar, int versionSuffix, ProtocolVersion protocolVersion, boolean extendedStartup) {
+        this(serverJar, versionSuffix, protocolVersion, extendedStartup, JAVA_21, MIXINS);
+    }
+
+    ServerVersion(String serverJar, int versionSuffix, ProtocolVersion protocolVersion, String java, String mixinsJar) {
+        this(serverJar, versionSuffix, protocolVersion, true, java, mixinsJar);
+    }
+
+    ServerVersion(String serverJar, int versionSuffix, ProtocolVersion protocolVersion, boolean extendedStartup, String java, String mixinsJar) {
+        this.serverJar = serverJar;
+        this.versionSuffix = versionSuffix;
+        this.protocolVersion = protocolVersion;
+        this.extendedStartup = extendedStartup;
+        this.java = java;
+        this.mixinsJar = mixinsJar;
     }
 
     public String getWorldFolder(String base) {
