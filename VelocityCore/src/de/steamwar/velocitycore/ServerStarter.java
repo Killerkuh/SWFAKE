@@ -23,12 +23,14 @@ import com.velocitypowered.api.proxy.Player;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.velocity.platform.VelocityViaConfig;
 import de.steamwar.messages.Chatter;
+import de.steamwar.messages.Message;
 import de.steamwar.persistent.Arenaserver;
 import de.steamwar.persistent.Bauserver;
 import de.steamwar.persistent.Builderserver;
 import de.steamwar.persistent.Lobbyserver;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.*;
+import net.kyori.adventure.text.event.ClickEvent;
 
 import java.io.DataOutputStream;
 import java.io.File;
@@ -192,7 +194,9 @@ public class ServerStarter {
             if (subserver != null) {
                 if (explicitVersion && subserver.getVersion() != version.getVersionSuffix()) {
                     for (Player p : playersToSend) {
-                        Chatter.of(p).system("BAU_START_OTHER_VERSION", "1." + subserver.getVersion());
+                        boolean isOwner = p.getUniqueId().equals(owner);
+                        String joinCommand = isOwner ? "/bau" : "/bau tp " + SteamwarUser.get(owner).getUserName();
+                        Chatter.of(p).system(isOwner ? "BAU_START_OTHER_VERSION_OWNER" : "BAU_START_OTHER_VERSION", new Message("BAU_START_OTHER_VERSION_HOVER"), ClickEvent.runCommand(joinCommand), "1." + subserver.getVersion());
                     }
                     return false;
                 }
