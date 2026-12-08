@@ -78,6 +78,13 @@ configure<de.chaoscaot.assayer.gradle.AssayerExtension> {
     configurations.findByName("mojangMappedServerRuntime")?.let { providedByPlugin.from(it) }
 }
 
+// Every spec starts a Paper server and takes minutes, so build and check (and the CI) leave them out. They are for
+// developing a plugin and run only when asked for: ./gradlew :<project>:test
+tasks.named("check") {
+    // The java plugin adds the test suite named test, which runs the test task
+    setDependsOn(dependsOn.filterNot { (it as? NamedDomainObjectProvider<*>)?.name == "test" })
+}
+
 val assayerServers = gradle.sharedServices.registerIfAbsent("assayerServers", AssayerServers::class) {
     maxParallelUsages = 2
 }
