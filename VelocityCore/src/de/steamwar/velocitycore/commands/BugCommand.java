@@ -23,7 +23,7 @@ import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.messages.Chatter;
 import de.steamwar.persistent.Subserver;
-import de.steamwar.sql.SWException;
+import de.steamwar.sql.BugReport;
 
 @Linked
 public class BugCommand extends SWCommand {
@@ -33,9 +33,11 @@ public class BugCommand extends SWCommand {
 
     @Register
     public void bugMessage(Chatter sender, String... message) {
-        int id = SWException.logGetId(
+        int id = BugReport.create(
+                sender.withPlayerOrOffline(player -> player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse("offline"), () -> "offline"),
+                sender.user(),
                 String.join(" ", message),
-                sender.withPlayerOrOffline(player -> player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse("offline"), () -> "offline") + " " + sender.user().getUserName() + " " + sender.user().getId()
+                ""
         );
         sender.system("BUG_MESSAGE", id);
 

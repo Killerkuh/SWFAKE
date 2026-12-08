@@ -26,7 +26,6 @@ import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.features.slaves.laufbau.BlockBoundingBox;
-import de.steamwar.bausystem.features.slaves.laufbau.Cuboid;
 import de.steamwar.bausystem.region.Point;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -36,8 +35,6 @@ import java.util.*;
 
 public class CreatingLaufState implements LaufbauState {
 
-    private static final Cuboid ONE = new Cuboid(0, 0, 0, 1, 1, 1);
-    private static final Cuboid ABOVE_HALF = new Cuboid(0, 1, 0, 1, 0.5, 1);
     private static final BaseBlock SHELL;
 
     static {
@@ -47,24 +44,24 @@ public class CreatingLaufState implements LaufbauState {
     private long start = System.currentTimeMillis();
 
     private List<Point> blocks;
-    private Map<Point, Set<Cuboid>> cuboidIntersectionCache;
+    private Set<Point> traceBlocks;
+    private Map<Point, BitSet> blockedElements;
     private List<Point> outerPoints = new ArrayList<>();
     private Set<Point> innerPoints = new HashSet<>();
     private World world;
     private EditSession editSession;
     private List<BlockBoundingBox> elements;
-    private int factor;
 
     private int operations = 0;
     private int totalOperations;
 
-    public CreatingLaufState(Set<Point> blocks, Map<Point, Set<Cuboid>> cuboidIntersectionCache, World world, EditSession editSession, List<BlockBoundingBox> elements, int factor) {
+    public CreatingLaufState(Set<Point> blocks, Set<Point> traceBlocks, Map<Point, BitSet> blockedElements, World world, EditSession editSession, List<BlockBoundingBox> elements) {
         this.blocks = new ArrayList<>(blocks);
-        this.cuboidIntersectionCache = cuboidIntersectionCache;
+        this.traceBlocks = traceBlocks;
+        this.blockedElements = blockedElements;
         this.world = world;
         this.editSession = editSession;
         this.elements = elements;
-        this.factor = factor;
 
         totalOperations = blocks.size() * 2;
     }
@@ -84,20 +81,7 @@ public class CreatingLaufState implements LaufbauState {
         operations++;
         if (!blocks.isEmpty()) {
             Point point = blocks.remove(0);
-            boolean isInCuboid = false;
-            Cuboid tempCuboid = ONE.add(point);
-            Cuboid aboveHalfTempCuboid = ABOVE_HALF.add(point);
-            List<Cuboid> intersectedCuboids = new ArrayList<>();
-            for (Cuboid cuboid : cuboidIntersectionCache.get(point.divide(factor))) {
-                if (cuboid.intersects(tempCuboid)) {
-                    isInCuboid = true;
-                    intersectedCuboids.add(cuboid);
-                }
-                if (cuboid.intersects(aboveHalfTempCuboid)) {
-                    intersectedCuboids.add(cuboid);
-                }
-            }
-            if (!isInCuboid) {
+            if (!traceBlocks.contains(point)) {
                 if (hasInnerNeighbour(point)) {
                     operations++;
                     setShell(point);
@@ -107,7 +91,7 @@ public class CreatingLaufState implements LaufbauState {
             } else {
                 innerPoints.add(point);
                 operations++;
-                calcInnerBlock(point, intersectedCuboids);
+                calcInnerBlock(point);
             }
         } else {
             Point point = outerPoints.remove(0);
@@ -115,29 +99,12 @@ public class CreatingLaufState implements LaufbauState {
         }
     }
 
-    private void calcInnerBlock(Point point, List<Cuboid> neededCuboids) {
-        BlockBoundingBox highestBlockBoundingBox = null;
-        for (BlockBoundingBox blockDataWithBoundingBox : elements) {
-            boolean isInCuboid = false;
-            for (Cuboid cuboid : neededCuboids) {
-                for (Cuboid currentCuboid : blockDataWithBoundingBox.getCuboidList()) {
-                    if (cuboid.intersects(currentCuboid.add(point))) {
-                        isInCuboid = true;
-                        break;
-                    }
-                }
-                if (isInCuboid) {
-                    break;
-                }
-            }
-            if (!isInCuboid) {
-                highestBlockBoundingBox = blockDataWithBoundingBox;
-                break;
-            }
-        }
-        if (highestBlockBoundingBox == null) {
+    private void calcInnerBlock(Point point) {
+        int index = blockedElements.get(point).nextClearBit(0);
+        if (index >= elements.size()) {
             return;
         }
+        BlockBoundingBox highestBlockBoundingBox = elements.get(index);
 
         Location location = new Location(world, point.getX(), point.getY(), point.getZ());
         if (!location.getBlock().getType().isAir()) {

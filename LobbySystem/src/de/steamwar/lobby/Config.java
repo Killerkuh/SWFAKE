@@ -32,6 +32,7 @@ import java.util.List;
 
 public class Config {
     static {
+        LobbyLocation.register();
         ConfigurationSerialization.registerClass(Portal.class);
         ConfigurationSerialization.registerClass(Hologram.class);
     }

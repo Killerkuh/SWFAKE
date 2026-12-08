@@ -154,7 +154,7 @@ public class SchematicMapper {
 
             @Override
             public SchematicType map(CommandSender commandSender, String[] previousArguments, String s) {
-                return SchematicType.values().stream().filter(type -> type.name().equals(s)).collect(Collectors.toList()).get(0);
+                return SchematicType.fromDB(s);
             }
         };
     }

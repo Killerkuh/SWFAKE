@@ -27,6 +27,7 @@ import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.scheduler.Scheduler;
 import de.steamwar.command.*;
 import de.steamwar.linkage.AbstractLinker;
@@ -45,6 +46,8 @@ import de.steamwar.velocitycore.commands.ServerSwitchCommand;
 import de.steamwar.velocitycore.commands.TeamCommand;
 import de.steamwar.velocitycore.discord.DiscordBot;
 import de.steamwar.velocitycore.discord.DiscordConfig;
+import de.steamwar.velocitycore.gitea.ErrorIssueSync;
+import de.steamwar.velocitycore.gitea.GiteaConfig;
 import de.steamwar.velocitycore.listeners.BasicListener;
 import de.steamwar.velocitycore.util.SteamwarPrefix;
 import lombok.Getter;
@@ -58,6 +61,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -195,6 +199,11 @@ public class VelocityCore implements ReloadablePlugin {
                 logger.log(Level.SEVERE, "Could not initialize discord bot", e);
             }
         }
+
+        GiteaConfig giteaConfig = GiteaConfig.load();
+        if (giteaConfig != null) {
+            new ErrorIssueSync(giteaConfig);
+        }
     }
 
     @LinkedTimer(delay = 0, period = 1, unit = LinkedTimer.Unit.SECONDS)
@@ -250,7 +259,15 @@ public class VelocityCore implements ReloadablePlugin {
                 EventStarter.addSpectateServer(server.getSpectatePort(), cmd, entry.getKey());
             }
 
-            new ServerSwitchCommand(cmd, entry.getKey(), server.getSpectatePort() != 0, cmds.toArray(new String[0]));
+            Supplier<RegisteredServer> target;
+            if (entry.getKey().equals(config.getLobbyserver())) {
+                target = LobbyManager::getLobby;
+            } else {
+                RegisteredServer registeredServer = proxyServer.getServer(entry.getKey()).orElseThrow();
+                target = () -> registeredServer;
+            }
+
+            new ServerSwitchCommand(cmd, target, server.getSpectatePort() != 0, cmds.toArray(new String[0]));
         }
     }
 }

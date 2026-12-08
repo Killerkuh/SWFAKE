@@ -19,7 +19,8 @@
 
 package de.steamwar.velocitycore;
 
-import de.steamwar.sql.SWException;
+import de.steamwar.sql.ErrorLog;
+import de.steamwar.sql.ErrorReport;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -28,14 +29,15 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.AbstractConfiguration;
 import org.apache.logging.log4j.core.config.Property;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.util.List;
+import java.util.regex.Pattern;
 
 public class ErrorLogger extends AbstractAppender {
 
+    private static final String STDERR_LOGGER = "com.velocitypowered.proxy.console.VelocityConsole";
+    private static final Pattern STACK_TRACE_LINE = Pattern.compile("^\\s*(at |\\.\\.\\. \\d+ more|Caused by: |Suppressed: )");
+
     ErrorLogger() {
-        super("SW ErrorLogger", null, null, false, Property.EMPTY_ARRAY);
+        super("SW ErrorLogger", null, null, true, Property.EMPTY_ARRAY);
         start();
 
         LoggerContext context = (LoggerContext) LogManager.getContext(false);
@@ -49,34 +51,18 @@ public class ErrorLogger extends AbstractAppender {
         ((AbstractConfiguration) context.getConfiguration()).removeAppender(getName());
         context.getRootLogger().removeAppender(this);
         context.updateLoggers();
+        ErrorLog.stop();
     }
 
     @Override
     public void append(LogEvent event) {
         if (event.getLevel().intLevel() > Level.WARN.intLevel()) return;
+        if (event.getThrown() == null && event.getLevel().intLevel() > Level.ERROR.intLevel()) return;
 
         String message = event.getMessage().getFormattedMessage();
-        for (String reason : filteredMessages) {
-            if (message.contains(reason)) return;
-        }
+        // Velocity redirects System.err line by line to this logger, so printed stack traces would become one row per line
+        if (STDERR_LOGGER.equals(event.getLoggerName()) && STACK_TRACE_LINE.matcher(message).find()) return;
 
-        ByteArrayOutputStream stacktraceOutput = new ByteArrayOutputStream();
-        if (event.getThrown() != null)
-            event.getThrown().printStackTrace(new PrintStream(stacktraceOutput));
-        String stacktrace = stacktraceOutput.toString();
-        for (String reason : filteredStacktraces) {
-            if (stacktrace.contains(reason)) return;
-        }
-
-        SWException.log(message, stacktrace);
+        ErrorLog.report(new ErrorReport(event.getLevel().name(), event.getLoggerName(), message, event.getThrown()));
     }
-
-    private static final List<String> filteredMessages = List.of(
-            "read timed out",
-            "disconnected while connecting to Lobby"
-    );
-    private static final List<String> filteredStacktraces = List.of(
-            "ErrorLogger",
-            "Connection reset by peer"
-    );
 }

@@ -26,6 +26,7 @@ import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.fight.Fight;
 import de.steamwar.fightsystem.fight.FightTeam;
 import de.steamwar.fightsystem.record.GlobalRecorder;
+import de.steamwar.fightsystem.record.PacketProcessor;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.OneShotStateDependent;
 import de.steamwar.fightsystem.states.StateDependentCountdown;
@@ -59,6 +60,8 @@ public class FightUI {
     }
 
     private void update() {
+        if (PacketProcessor.isReplaying()) return;
+
         final FightTeam blue = Fight.getBlueTeam();
         final FightTeam red = Fight.getRedTeam();
 

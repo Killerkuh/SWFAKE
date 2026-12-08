@@ -63,7 +63,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.NameTagVisibility;
 
 import java.io.EOFException;
 import java.io.FilterInputStream;
@@ -71,14 +70,14 @@ import java.io.IOException;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class PacketProcessor implements Listener {
 
     private static final org.bukkit.scoreboard.Team team = FightScoreboard.getBukkitTeam("Replay");
 
     static {
-        team.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.FOR_OWN_TEAM);
-        team.setNameTagVisibility(NameTagVisibility.NEVER);
+        team.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, ArenaMode.Test.contains(Config.mode) ? org.bukkit.scoreboard.Team.OptionStatus.ALWAYS : org.bukkit.scoreboard.Team.OptionStatus.NEVER);
     }
 
     private static PacketProcessor currentProcessor = null;
@@ -167,8 +166,9 @@ public class PacketProcessor implements Listener {
         if (source.async()) {
             Bukkit.getScheduler().runTaskAsynchronously(FightSystem.getPlugin(), this::process);
             task = Bukkit.getScheduler().runTaskTimer(FightSystem.getPlugin(), this::runSync, 1, 1);
-        } else
-            task = Bukkit.getScheduler().runTaskTimer(FightSystem.getPlugin(), this::process, 1, 1);
+        } else {
+            task = Bukkit.getScheduler().runTaskTimer(FightSystem.getPlugin(), this::processUnlessFrozen, 1, 1);
+        }
 
         Bukkit.getPluginManager().registerEvents(this, FightSystem.getPlugin());
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -184,6 +184,18 @@ public class PacketProcessor implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerJoin(PlayerJoinEvent e) {
         entityServer.addPlayer(e.getPlayer());
+    }
+
+    public Optional<RPlayer> getPlayer(String name) {
+        return getPlayers().filter(player -> player.getName().equalsIgnoreCase(name)).findAny();
+    }
+
+    public List<String> getPlayerNames() {
+        return getPlayers().map(RPlayer::getName).toList();
+    }
+
+    private Stream<RPlayer> getPlayers() {
+        return entities.values().stream().filter(RPlayer.class::isInstance).map(RPlayer.class::cast);
     }
 
     public void skipToSubtitle() {
@@ -575,7 +587,11 @@ public class PacketProcessor implements Listener {
     private void pasteForTeam(int teamId, FightTeam fightTeam) {
         Team team = Team.byId(teamId);
         fightTeam.setPrefixAndName("§" + team.getTeamColor(), team.getTeamKuerzel());
-        fightTeam.pasteTeamName();
+        try {
+            fightTeam.pasteTeamName();
+        } catch (Exception e) {
+            Bukkit.getLogger().log(Level.WARNING, "Could not paste team name " + team.getTeamKuerzel(), e);
+        }
     }
 
     private void scoreboardTitle() throws IOException {
@@ -677,6 +693,11 @@ public class PacketProcessor implements Listener {
         if (!source.async() && !skipToSubtitle) {
             tickFinished = true;
         }
+    }
+
+    private void processUnlessFrozen() {
+        if (!Bukkit.getServerTickManager().isRunningNormally()) return;
+        process();
     }
 
     private void process() {

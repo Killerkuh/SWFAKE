@@ -155,6 +155,10 @@ mixin.compileClasspath = upstreamMixed + upstreamServerTypes + mixin.compileClas
 
 tasks.named<JavaCompile>(mixin.compileJavaTaskName) {
     options.encoding = "UTF-8"
+    // A mixin may not be newer than its target, the plugin libraries such as FAWE are still compiled for Java 21.
+    // Not --release, the mixins export packages of java.base.
+    sourceCompatibility = "21"
+    targetCompatibility = "21"
 }
 
 val mixinJars = tasks.register<JavaExec>("mixinJars") {

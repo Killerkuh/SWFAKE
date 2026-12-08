@@ -23,6 +23,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -78,14 +79,33 @@ public abstract class Node {
         VelocityCore.schedule(this::calcLoadLimit).repeat(2, TimeUnit.SECONDS).schedule();
     }
 
-    public void execute(String... command) {
+    public int execute(String... command) {
         try {
-            prepareExecution(command).start().waitFor();
+            return prepareExecution(command).start().waitFor();
         } catch (IOException e) {
             throw new SecurityException("Could not execute command", e);
         } catch (InterruptedException e) {
             VelocityCore.getLogger().log(Level.SEVERE, "Interrupted during execution", e);
             Thread.currentThread().interrupt();
+            return -1;
+        }
+    }
+
+    /**
+     * Executes the command and throws with its output if it fails.
+     */
+    public void executeOrThrow(String error, String... command) {
+        try {
+            Process process = prepareExecution(command).redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            if (process.waitFor() != 0) {
+                throw new SecurityException(error + ": " + (output.length() > 2000 ? output.substring(0, 2000) + "..." : output));
+            }
+        } catch (IOException e) {
+            throw new SecurityException(error, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SecurityException(error, e);
         }
     }
 

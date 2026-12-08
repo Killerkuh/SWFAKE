@@ -32,6 +32,7 @@ import de.steamwar.messages.Message;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
+import de.steamwar.velocitycore.LobbyManager;
 import de.steamwar.velocitycore.VelocityCore;
 
 import java.util.ArrayList;
@@ -50,7 +51,7 @@ public class SendCommand extends SWCommand {
 
     @Register("to")
     public void sendCommand(Chatter sender, RegisteredServer toServer, Player... players) {
-        String serverName = toServer.getServerInfo().getName();
+        String serverName = LobbyManager.displayName(toServer.getServerInfo());
         int count = 0;
         for (Player player : players) {
             if (sender.user().hasPerm(UserPerm.ADMINISTRATION) || check(sender.user(), player.getCurrentServer().map(ServerConnection::getServer).orElse(null))) {
@@ -69,7 +70,7 @@ public class SendCommand extends SWCommand {
         if (name.contains(" ")) return false;
 
         Subserver subserver = Subserver.getSubserver(serverInfo);
-        return subserver == null || Subserver.isArena(subserver) || (Subserver.isBuilder(subserver) && user.hasPerm(UserPerm.BUILD));
+        return subserver == null || Subserver.isLobby(subserver) || Subserver.isArena(subserver) || (Subserver.isBuilder(subserver) && user.hasPerm(UserPerm.BUILD));
     }
 
     @ClassMapper(value = RegisteredServer.class, local = true)
@@ -79,7 +80,7 @@ public class SendCommand extends SWCommand {
             public RegisteredServer map(Chatter sender, PreviousArguments previousArguments, String s) {
                 SteamwarUser user = sender.user();
                 for (RegisteredServer registeredServer : VelocityCore.getProxy().getAllServers()) {
-                    if (registeredServer.getServerInfo().getName().equalsIgnoreCase(s) && check(user, registeredServer)) {
+                    if (LobbyManager.isVisible(registeredServer) && LobbyManager.displayName(registeredServer.getServerInfo()).equalsIgnoreCase(s) && check(user, registeredServer)) {
                         return registeredServer;
                     }
                 }
@@ -99,8 +100,8 @@ public class SendCommand extends SWCommand {
                 List<String> tabCompletes = new ArrayList<>();
                 for (RegisteredServer registeredServer : VelocityCore.getProxy().getAllServers()) {
                     if (previous.contains(registeredServer)) continue;
-                    if (check(user, registeredServer)) {
-                        tabCompletes.add(registeredServer.getServerInfo().getName());
+                    if (LobbyManager.isVisible(registeredServer) && check(user, registeredServer)) {
+                        tabCompletes.add(LobbyManager.displayName(registeredServer.getServerInfo()));
                     }
                 }
 

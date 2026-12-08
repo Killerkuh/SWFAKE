@@ -19,7 +19,6 @@
 
 package de.steamwar.velocitycore;
 
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import lombok.Getter;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -69,10 +68,6 @@ public class Config {
     private boolean eventmode = false;
     private Map<String, Server> servers = Collections.emptyMap();
     private List<String> broadcasts = Collections.emptyList();
-
-    public RegisteredServer lobbyserver() {
-        return VelocityCore.getProxy().getServer(lobbyserver).orElseThrow();
-    }
 
     @Getter
     public static class Server {

@@ -235,7 +235,7 @@ include(
     "SpigotCore:SpigotCore_TestDatabase"
 )
 
-include("Teamserver")
+include("Builder")
 
 include("TowerRun")
 

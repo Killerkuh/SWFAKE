@@ -20,13 +20,15 @@
 package de.steamwar.fightsystem.commands;
 
 import com.comphenix.tinyprotocol.TinyProtocol;
+import de.steamwar.core.Core;
 import de.steamwar.fightsystem.ArenaMode;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.fight.Fight;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.linkage.Linked;
-import de.steamwar.sql.SWException;
+import de.steamwar.sql.BugReport;
+import de.steamwar.sql.SteamwarUser;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -73,6 +75,6 @@ public class TechhiderbugCommand extends FightSWCommand {
             Bukkit.getLogger().log(Level.SEVERE, "Error while generating bug report", e);
         }
 
-        SWException.log("Techhider-Bug reported by " + player.getName() + ": " + Arrays.toString(args), writer.toString());
+        BugReport.create(Core.getServerName(), SteamwarUser.get(player.getUniqueId()), "Techhider-Bug: " + String.join(" ", args), writer.toString());
     }
 }

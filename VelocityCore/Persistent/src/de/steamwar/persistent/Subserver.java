@@ -56,6 +56,10 @@ public class Subserver {
         return subserver instanceof Builderserver;
     }
 
+    public static boolean isLobby(Subserver subserver) {
+        return subserver instanceof Lobbyserver;
+    }
+
     private static final Component PREFIX = Component
             .text("Steam").color(NamedTextColor.YELLOW)
             .append(Component.text("War» ").color(NamedTextColor.DARK_GRAY));
@@ -100,9 +104,10 @@ public class Subserver {
     private RegisteredServer registeredServer;
     private final Thread thread;
     @Getter
-    private boolean started;
+    private volatile boolean started;
 
     private static final int MAX_PROGRESS = 10;
+    private static final long RESTORE_TIMEOUT = TimeUnit.SECONDS.toMillis(15);
     private static final Pattern PLUGIN_COUNT = Pattern.compile("Bukkit plugins \\((\\d+)\\)");
 
     private final List<Player> cachedPlayers = new CopyOnWriteArrayList<>();
@@ -165,6 +170,8 @@ public class Subserver {
         try {
             if (!process.waitFor(1, TimeUnit.MINUTES)) {
                 forceStop();
+            } else if (thread.isAlive()) {
+                thread.join();
             }
         } catch (InterruptedException e) {
             logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
@@ -216,17 +223,33 @@ public class Subserver {
         }
     }
 
-    private void start(InputStream stream, Predicate<String> test) throws IOException {
+    private void awaitLine(InputStream stream, Predicate<String> test) throws IOException {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream))) {
-            String line = "";
-            while (!started && (line = reader.readLine()) != null) {
-                started = test.test(line);
-            }
-
-            if (line == null) {
-                throw new IOException(serverName + " did not start correctly!");
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (test.test(line)) return;
             }
         }
+
+        throw new IOException(serverName + " did not start correctly!");
+    }
+
+    private void awaitPing() throws IOException, InterruptedException {
+        long deadline = System.currentTimeMillis() + RESTORE_TIMEOUT;
+        while (process.isAlive() && System.currentTimeMillis() < deadline) {
+            boolean reachable = registeredServer.ping()
+                    .thenApply(ping -> true)
+                    .completeOnTimeout(false, 1, TimeUnit.SECONDS)
+                    .exceptionally(e -> false)
+                    .join();
+            if (reachable) return;
+
+            Thread.sleep(100);
+        }
+
+        serverProcess().destroyForcibly();
+        process.destroyForcibly();
+        throw new IOException(serverName + " did not respond after checkpoint restore!");
     }
 
     protected void register() {
@@ -262,17 +285,16 @@ public class Subserver {
 
             try {
                 if (checkpoint) {
-                    start(process.getErrorStream(), line -> line.contains("Restore finished successfully."));
-                    start(process.getInputStream(), line -> line.contains("Checkpoint restored"));
-                    Thread.sleep(100);
+                    awaitLine(process.getErrorStream(), line -> line.contains("Restore finished successfully."));
+                    awaitPing();
                 } else {
-                    start(process.getInputStream(), line -> {
+                    awaitLine(process.getInputStream(), line -> {
                         updateProgress(line);
                         return line.contains("Done (");
                     });
                 }
 
-                if (!started) return;
+                started = true;
 
                 setProgress(MAX_PROGRESS);
                 for (Player cachedPlayer : cachedPlayers) {

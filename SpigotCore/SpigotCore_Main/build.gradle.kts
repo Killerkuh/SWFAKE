@@ -56,4 +56,5 @@ dependencies {
 
 mixins {
     paperServer()
+    fromCatalog(libs.fawe)
 }

@@ -26,6 +26,7 @@ import de.steamwar.messages.Chatter;
 import de.steamwar.persistent.Arenaserver;
 import de.steamwar.persistent.Bauserver;
 import de.steamwar.persistent.Builderserver;
+import de.steamwar.persistent.Lobbyserver;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.*;
 
@@ -76,6 +77,8 @@ public class ServerStarter {
     private boolean checkpoint = false;
     private ServerConstructor constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Arenaserver(serverName, gameMode, fightMap, allowMerge, port, builder, shutdownCallback);
     private Consumer<Subserver> callback = subserver -> {
+    };
+    private Runnable failure = () -> {
     };
     private Object responsible = new Object();
 
@@ -204,8 +207,11 @@ public class ServerStarter {
     private void tempWorld(String template) {
         worldDir = TEMP_WORLD_PATH;
         worldSetup = () -> {
+            String target = new File(worldDir, worldName).getPath();
             mkdirWorldDir(node, worldDir);
-            copyWorld(node, template, new File(worldDir, worldName).getPath());
+            // A leftover world would make cp nest the template inside it
+            SubserverSystem.deleteFolder(node, target);
+            copyWorld(node, template, target);
         };
         worldCleanup = () -> SubserverSystem.deleteFolder(node, new File(worldDir, worldName).getPath());
     }
@@ -264,6 +270,15 @@ public class ServerStarter {
         return this;
     }
 
+    public ServerStarter lobby(String serverName) {
+        node = VelocityCore.local;
+        directory = new File(SERVER_PATH, "Lobby");
+        serverNameProvider = port -> serverName;
+        tempWorld(new File(directory, "Lobby").getPath());
+        constructor = Lobbyserver::new;
+        return this;
+    }
+
     public ServerStarter send(Player player) {
         playersToSend.add(player);
 
@@ -279,53 +294,70 @@ public class ServerStarter {
         return this;
     }
 
+    /**
+     * @param failure runs if setting up or starting the server throws, the exception is rethrown afterwards
+     */
+    public ServerStarter failure(Runnable failure) {
+        this.failure = failure;
+        return this;
+    }
+
     public void start() {
         VelocityCore.schedule(() -> {
-            synchronized (responsible) {
-                if (!startCondition.getAsBoolean()) return;
-
-                int port = portrange.freePort();
-                String serverName = serverNameProvider.apply(port);
-                arguments.put("serverName", serverName);
-
-                if (node == null) {
-                    node = Node.getNode();
-                    if (node == null) {
-                        for (Player p : playersToSend) {
-                            Chatter.of(p).system("SERVER_START_OVERLOAD");
-                        }
-
-                        return;
-                    }
-                }
-                if (worldName == null) {
-                    worldName = serverToWorldName(serverName);
-                }
-
-                worldSetup.run();
-                arguments.put("logPath", worldName);
-
-                File checkpointDir = checkpointDir(directory, worldName);
-                if (checkpoint) {
-                    arguments.put("checkpoint", checkpointDir.getPath());
-                }
-
-                ((VelocityViaConfig) Via.getConfig()).getVelocityServerProtocols().put(serverName, version.getProtocolVersion().getProtocol());
-                if (checkpoint && checkpointDir.exists()) {
-                    try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(new File(checkpointDir, "port").toPath()))) {
-                        out.writeInt(port);
-                    } catch (IOException e) {
-                        throw new SecurityException(e);
-                    }
-
-                    postStart(constructor.construct(serverName, port, node.prepareExecution(
-                            "criu", "restore", "-D", checkpointDir.getPath(), "--auto-dedup", "--shell-job", "-v"
-                    ), worldCleanup, e -> regularStart(serverName, port)));
-                } else {
-                    regularStart(serverName, port);
-                }
+            try {
+                startNow();
+            } catch (RuntimeException e) {
+                failure.run();
+                throw e;
             }
         }).schedule();
+    }
+
+    private void startNow() {
+        synchronized (responsible) {
+            if (!startCondition.getAsBoolean()) return;
+
+            int port = portrange.freePort();
+            String serverName = serverNameProvider.apply(port);
+            arguments.put("serverName", serverName);
+
+            if (node == null) {
+                node = Node.getNode();
+                if (node == null) {
+                    for (Player p : playersToSend) {
+                        Chatter.of(p).system("SERVER_START_OVERLOAD");
+                    }
+
+                    return;
+                }
+            }
+            if (worldName == null) {
+                worldName = serverToWorldName(serverName);
+            }
+
+            worldSetup.run();
+            arguments.put("logPath", worldName);
+
+            File checkpointDir = checkpointDir(directory, worldName);
+            if (checkpoint) {
+                arguments.put("checkpoint", checkpointDir.getPath());
+            }
+
+            ((VelocityViaConfig) Via.getConfig()).getVelocityServerProtocols().put(serverName, version.getProtocolVersion().getProtocol());
+            if (checkpoint && checkpointDir.exists()) {
+                try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(new File(checkpointDir, "port").toPath()))) {
+                    out.writeInt(port);
+                } catch (IOException e) {
+                    throw new SecurityException(e);
+                }
+
+                postStart(constructor.construct(serverName, port, node.prepareExecution(
+                        "criu", "restore", "-D", checkpointDir.getPath(), "--auto-dedup", "--shell-job", "-v"
+                ), worldCleanup, e -> regularStart(serverName, port)));
+            } else {
+                regularStart(serverName, port);
+            }
+        }
     }
 
     public static File checkpointDir(File serverDirectory, String worldName) {
@@ -364,11 +396,13 @@ public class ServerStarter {
     }
 
     public static void mkdirWorldDir(Node node, String targetDir) {
-        node.execute("mkdir", "p", targetDir);
+        node.execute("mkdir", "-p", targetDir);
     }
 
     public static void copyWorld(Node node, String template, String target) {
-        node.execute("cp", "-r", template, target);
+        // Templates may be read-only, the server has to write into its world.
+        // -H copies the world a symlinked template points to instead of the link itself
+        node.executeOrThrow("Could not copy world " + template + " to " + target, "cp", "-r", "-H", "--no-preserve=mode", template, target);
     }
 
     private interface ServerConstructor {

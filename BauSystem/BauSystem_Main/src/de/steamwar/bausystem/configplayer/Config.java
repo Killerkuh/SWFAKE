@@ -53,7 +53,9 @@ public class Config implements VersionedConfig {
             .gson(new GsonBuilder().registerTypeHierarchyAdapter(ItemStack.class, new ItemStackTypeAdapter()).create())
             .legacy(s -> s.startsWith("{@version(1)"), ConfigV1::parse)
             .converter(new ConfigV1ToV2Converter())
-            .userConfig("bausystem");
+            .userConfig("bausystem-json")
+            // Bau servers below 1.21 still run the old BauSystem, which can only read YAPION from "bausystem"
+            .legacyUserConfig("bausystem");
 
     @Setter(AccessLevel.NONE)
     protected int version = VERSION;

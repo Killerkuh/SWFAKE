@@ -34,6 +34,7 @@ import de.steamwar.bausystem.region.Point;
 import de.steamwar.bausystem.region.Region;
 import de.steamwar.bausystem.region.RegionSystem;
 import de.steamwar.bausystem.utils.ScoreboardElement;
+import de.steamwar.bausystem.utils.StderrLogger;
 import de.steamwar.bausystem.utils.TickManager;
 import de.steamwar.command.AbstractValidator;
 import de.steamwar.command.SWCommandUtils;
@@ -57,9 +58,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.io.IOException;
-import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -74,6 +74,7 @@ public class BauSystem extends JavaPlugin implements Listener {
     private static BauSystem instance;
 
     private SpigotLinker linker;
+    private final StderrLogger stderrLogger = new StderrLogger();
 
     @Override
     public void onEnable() {
@@ -157,6 +158,7 @@ public class BauSystem extends JavaPlugin implements Listener {
         linker.unlink();
         RegionSystem.INSTANCE.save();
         ConfigStore.saveAll();
+        stderrLogger.logFinished(true);
     }
 
     private <T extends CommandSender> AbstractValidator<T, ?> validator(Permission permission) {
@@ -173,24 +175,8 @@ public class BauSystem extends JavaPlugin implements Listener {
     }
 
     private void fixLogging() {
-        System.setErr(new PrintStream(new OutputStream() {
-            private StringBuilder current = new StringBuilder();
-
-            @Override
-            public void write(int b) throws IOException {
-                if (b == '\n') {
-                    String logging = current.toString();
-                    if (logging.contains("SLF4J")) {
-                        Bukkit.getLogger().info(logging);
-                    } else {
-                        Bukkit.getLogger().warning(logging);
-                    }
-                    current = new StringBuilder();
-                } else {
-                    current.append((char) b);
-                }
-            }
-        }));
+        System.setErr(new PrintStream(stderrLogger, false, StandardCharsets.UTF_8));
+        Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> stderrLogger.logFinished(false), 20, 20);
     }
 
     public static BukkitTask runTaskLater(Plugin plugin, Runnable runnable, long delay) {

@@ -97,10 +97,14 @@ public class BoatRace implements EventListener, Listener {
         }
 
         if (player.getLocation().getY() < MIN_HEIGHT) {
-            Location[] backTo = BoatRacePositions.CHECKPOINTS[nextCheckpoint - 1];
-            Location avg = new Location(backTo[0].getWorld(), (backTo[0].getX() + backTo[1].getX()) / 2, Math.max(backTo[0].getY(), backTo[1].getY()), (backTo[0].getZ() + backTo[1].getZ()) / 2, backTo[0].getYaw(), backTo[0].getPitch());
-            Boat nboat = Bukkit.getWorlds().get(0).spawn(avg, Boat.class);
-            nboat.setBoatType(boat.getBoatType());
+            Location avg;
+            if (nextCheckpoint == 0) {
+                avg = BoatRacePositions.START;
+            } else {
+                Location[] backTo = BoatRacePositions.CHECKPOINTS[nextCheckpoint - 1];
+                avg = new Location(backTo[0].getWorld(), (backTo[0].getX() + backTo[1].getX()) / 2, Math.max(backTo[0].getY(), backTo[1].getY()), (backTo[0].getZ() + backTo[1].getZ()) / 2, backTo[0].getYaw(), backTo[0].getPitch());
+            }
+            Boat nboat = (Boat) Bukkit.getWorlds().get(0).spawnEntity(avg, boat.getType());
             hasBacked = true;
             player.eject();
             boat.remove();

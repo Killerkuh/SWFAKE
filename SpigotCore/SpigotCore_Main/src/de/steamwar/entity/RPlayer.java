@@ -25,8 +25,6 @@ import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import de.steamwar.core.ProtocolWrapper;
 import de.steamwar.network.CoreNetworkHandler;
-import de.steamwar.network.NetworkSender;
-import de.steamwar.network.packets.common.PlayerSkinRequestPacket;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -64,10 +62,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
     }
 
     private GameProfile getGameProfile() {
-        Property skinData = CoreNetworkHandler.SKIN_DATA_PROMISES.computeIfAbsent(actualUUID, __ -> {
-            NetworkSender.sendOrQueue(new PlayerSkinRequestPacket(actualUUID));
-            return new Property("textures", null, null);
-        });
+        Property skinData = CoreNetworkHandler.getSkin(actualUUID).texture();
         if (skinData.value() != null) {
             return new GameProfile(uuid, name, new PropertyMap(ImmutableMultimap.of("textures", skinData)));
         } else {
@@ -96,7 +91,7 @@ public class RPlayer extends REntity implements RInteractableEntity<RPlayer> {
     @Override
     void spawn(Consumer<Object> packetSink) {
         packetSink.accept(getNamedSpawnPacket());
-        entityDataPacket().add(skinPartsDataWatcher, (byte) 0x7F).send(packetSink);
+        entityDataPacket().add(skinPartsDataWatcher, CoreNetworkHandler.getSkin(actualUUID).skinParts()).send(packetSink);
 
         for (Map.Entry<org.bukkit.inventory.EquipmentSlot, ItemStack> entry : itemSlots.entrySet()) {
             packetSink.accept(getEquipmentPacket(entry.getKey(), entry.getValue()));
