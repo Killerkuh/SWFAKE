@@ -121,10 +121,8 @@ public abstract class Node {
         String serverJar = version.getServerJar();
         if (JAVA_8.contains(serverJar)) {
             cmd.add("/usr/lib/jvm/openj9-8/bin/java");
-        } else if (version.isJava25()) {
-            cmd.add("/usr/lib/jvm/openj9-25/bin/java");
         } else {
-            cmd.add("/usr/lib/jvm/openj9-21/bin/java");
+            cmd.add(version.getJava());
         }
 
         for (String param : dParams) {
