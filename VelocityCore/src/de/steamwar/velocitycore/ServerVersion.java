@@ -91,6 +91,20 @@ public enum ServerVersion {
         return chatMap.keySet();
     }
 
+    public static ServerVersion forClient(ProtocolVersion version) {
+        if (version.greaterThan(ProtocolVersion.MINECRAFT_1_20_5)) {
+            return ServerVersion.PAPER_21;
+        } else if (version.greaterThan(ProtocolVersion.MINECRAFT_1_19_4)) {
+            return ServerVersion.PAPER_20;
+        } else if (version.greaterThan(ProtocolVersion.MINECRAFT_1_15_2)) {
+            return ServerVersion.PAPER_19;
+        } else if (version.greaterThan(ProtocolVersion.MINECRAFT_1_12_2)) {
+            return ServerVersion.SPIGOT_15;
+        } else {
+            return ServerVersion.SPIGOT_12;
+        }
+    }
+
     private static final Map<Integer, ServerVersion> versionMap = new HashMap<>();
 
     static {
