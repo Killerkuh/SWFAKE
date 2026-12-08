@@ -28,6 +28,16 @@ deploy {
 }
 
 
+// Velocity is compiled for Java 25, so the proxy plugins are too
+java {
+    sourceCompatibility = JavaVersion.toVersion(25)
+    targetCompatibility = JavaVersion.toVersion(25)
+}
+
+tasks.compileJava {
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
 dependencies {
     compileOnly(libs.classindex)
     annotationProcessor(libs.classindex)

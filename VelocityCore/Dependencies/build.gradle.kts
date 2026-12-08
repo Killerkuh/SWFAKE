@@ -38,8 +38,14 @@ tasks.shadowJar {
 }
 
 
+// Velocity is compiled for Java 25, so the proxy plugins are too
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(25)
+    targetCompatibility = JavaVersion.toVersion(25)
 }
 
 dependencies {

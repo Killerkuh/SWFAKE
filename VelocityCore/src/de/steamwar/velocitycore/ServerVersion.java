@@ -49,11 +49,17 @@ public enum ServerVersion {
     PAPER_18("paper-1.18.2.jar", 15, ProtocolVersion.MINECRAFT_1_18_2),
     PAPER_19("paper-1.19.3.jar", 19, ProtocolVersion.MINECRAFT_1_19_3),
     PAPER_20("paper-1.20.1.jar", 20, ProtocolVersion.MINECRAFT_1_20),
-    PAPER_21("paper-1.21.6.jar", 21, ProtocolVersion.MINECRAFT_1_21_6, true);
+    PAPER_21("paper-1.21.6.jar", 21, ProtocolVersion.MINECRAFT_1_21_6, true),
+    // Beta, only reachable with an explicit version (/bau 26), its plugins are deployed from the branch version/26.3
+    PAPER_26("paper-26.3.jar", 26, ProtocolVersion.MINECRAFT_26_3, true);
 
     private static final Map<String, ServerVersion> chatMap = new HashMap<>();
 
     static {
+        chatMap.put("26", ServerVersion.PAPER_26);
+        chatMap.put("26.3", ServerVersion.PAPER_26);
+        chatMap.put("beta", ServerVersion.PAPER_26);
+
         chatMap.put("21", ServerVersion.PAPER_21);
         chatMap.put("1.21", ServerVersion.PAPER_21);
         chatMap.put("1.21.6", ServerVersion.PAPER_21);
@@ -110,6 +116,17 @@ public enum ServerVersion {
      * Adding the Mixins agent and setting System Property (paper.disablePluginRemapping) to true
      */
     private boolean extendedStartup;
+
+    public boolean isJava25() {
+        return versionSuffix >= 26;
+    }
+
+    /**
+     * The Mixins agent has to target the same Minecraft version as the plugins, the beta deploys its own
+     */
+    public String getMixinsJar() {
+        return versionSuffix >= 26 ? "/jars/26.3/Mixins.jar" : "/jars/Mixins.jar";
+    }
 
     public String getWorldFolder(String base) {
         return base + versionSuffix + "/";
