@@ -18,6 +18,7 @@ runs:
           8
           11
           17
+          25
           21
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v6
