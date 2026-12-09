@@ -37,14 +37,19 @@ public class Bauserver extends Subserver {
     }
 
     private final UUID owner;
+    /**
+     * Minecraft minor version of the server, e.g. 21 for 1.21
+     */
+    private final int version;
 
-    public Bauserver(String serverName, UUID owner, int port, ProcessBuilder processBuilder, Runnable shutdownCallback) {
-        this(serverName, owner, port, processBuilder, shutdownCallback, null);
+    public Bauserver(String serverName, UUID owner, int version, int port, ProcessBuilder processBuilder, Runnable shutdownCallback) {
+        this(serverName, owner, version, port, processBuilder, shutdownCallback, null);
     }
 
-    public Bauserver(String serverName, UUID owner, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
+    public Bauserver(String serverName, UUID owner, int version, int port, ProcessBuilder processBuilder, Runnable shutdownCallback, Consumer<Exception> failureCallback) {
         super(serverName, port, processBuilder, shutdownCallback, failureCallback);
         this.owner = owner;
+        this.version = version;
 
         synchronized (servers) {
             servers.put(owner, this);
