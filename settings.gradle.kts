@@ -105,7 +105,7 @@ dependencyResolutionManagement {
         create("libs") {
             plugin("shadow", "com.github.johnrengelman.shadow").version("8.1.1")
 
-            library("lombok", "org.projectlombok:lombok:1.18.32")
+            library("lombok", "org.projectlombok:lombok:1.18.42")
             library("luaj", "org.luaj:luaj-jse:3.0.1")
             library("sqlite", "org.xerial:sqlite-jdbc:3.46.0.0")
             library("mysql", "mysql:mysql-connector-java:8.0.33")
