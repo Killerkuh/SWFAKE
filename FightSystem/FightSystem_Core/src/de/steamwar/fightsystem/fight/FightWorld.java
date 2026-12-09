@@ -26,6 +26,8 @@ import de.steamwar.fightsystem.listener.Recording;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependent;
 import de.steamwar.fightsystem.utils.CraftbukkitWrapper;
+import de.steamwar.fightsystem.utils.Region;
+import de.steamwar.fightsystem.utils.WorldeditWrapper;
 import de.steamwar.linkage.Linked;
 import lombok.Getter;
 import org.bukkit.Bukkit;
@@ -65,6 +67,13 @@ public class FightWorld extends StateDependent {
             Config.world.loadChunk(cX, cZ);
             Config.world.setChunkForceLoaded(cX, cZ, true);
         });
+    }
+
+    public static void resetRegion(Region region) {
+        World backup = new WorldCreator(Config.world.getName() + "/backup").createWorld();
+        assert backup != null;
+        WorldeditWrapper.impl.copyRegion(backup, Config.world, region);
+        Bukkit.unloadWorld(backup, false);
     }
 
     public static void resetWorld() {

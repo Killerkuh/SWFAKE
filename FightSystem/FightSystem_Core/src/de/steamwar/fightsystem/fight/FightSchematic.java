@@ -175,6 +175,9 @@ public class FightSchematic extends StateDependent {
         FreezeWorld freezer = new FreezeWorld();
 
         team.teleportToSpawn();
+        if (Config.test()) {
+            FightWorld.resetRegion(team.getExtendRegion());
+        }
         // TODO: Implement hull generation based on clipboard content!
         FightSystem.getHullHider().fill(team, false);
         Vector dims = WorldeditWrapper.impl.getDimensions(clipboard);
