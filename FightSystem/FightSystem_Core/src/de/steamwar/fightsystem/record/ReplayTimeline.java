@@ -491,6 +491,19 @@ public class ReplayTimeline {
             oldBlockEntities.put(posLong, tag);
         }
 
+        void setNewBlockEntity(long posLong, CompoundTag tag) {
+            if (tag == null) {
+                if (newBlockEntities != null) {
+                    newBlockEntities.remove(posLong);
+                }
+                return;
+            }
+            if (newBlockEntities == null) {
+                newBlockEntities = new Long2ObjectOpenHashMap<>();
+            }
+            newBlockEntities.put(posLong, tag);
+        }
+
         public int size() {
             return positions.length;
         }

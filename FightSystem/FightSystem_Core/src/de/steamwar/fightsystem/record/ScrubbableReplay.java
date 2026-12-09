@@ -90,6 +90,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.bukkit.Bukkit;
+import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.craftbukkit.CraftWorld;
@@ -157,6 +158,8 @@ public class ScrubbableReplay implements Listener, ReplaySession {
     private final ReplayScrubHotbar hotbar;
     private final BukkitTask task;
 
+    private final Integer previousRandomTickSpeed;
+    private final Boolean previousDoFireTick;
     private final StateSnapshot runningState = new StateSnapshot();
     private int currentTick = -1;
     private int recordedUpToTick = -1;
@@ -179,6 +182,10 @@ public class ScrubbableReplay implements Listener, ReplaySession {
         PacketProcessor.setCurrentReplay(this);
 
         FightWorld.forceLoad();
+        previousRandomTickSpeed = Config.world.getGameRuleValue(GameRule.RANDOM_TICK_SPEED);
+        previousDoFireTick = Config.world.getGameRuleValue(GameRule.DO_FIRE_TICK);
+        Config.world.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
+        Config.world.setGameRule(GameRule.DO_FIRE_TICK, false);
 
         Bukkit.getPluginManager().registerEvents(this, FightSystem.getPlugin());
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -370,6 +377,12 @@ public class ScrubbableReplay implements Listener, ReplaySession {
         }
         liveEntities.clear();
         freezer.disable();
+        if (previousRandomTickSpeed != null) {
+            Config.world.setGameRule(GameRule.RANDOM_TICK_SPEED, previousRandomTickSpeed);
+        }
+        if (previousDoFireTick != null) {
+            Config.world.setGameRule(GameRule.DO_FIRE_TICK, previousDoFireTick);
+        }
         if (PacketProcessor.currentReplay() == this) {
             PacketProcessor.setCurrentReplay(null);
         }
@@ -575,25 +588,33 @@ public class ScrubbableReplay implements Listener, ReplaySession {
         long[] positions = delta.positions;
         int[] newStates = delta.newStates;
         int[] oldStates = delta.oldStates;
+        LongOpenHashSet seen = positions.length > 1 ? new LongOpenHashSet(positions.length) : null;
         for (int i = 0; i < positions.length; i++) {
             long posLong = positions[i];
+            boolean firstInDelta = seen == null || seen.add(posLong);
             int previous = pendingBlocks.get(posLong);
+            CompoundTag previousTag;
             if (previous == -1) {
                 mutablePos.set(BlockPos.getX(posLong), BlockPos.getY(posLong), BlockPos.getZ(posLong));
                 previous = Block.getId(level.getBlockState(mutablePos));
                 BlockEntity blockEntity = level.getBlockEntity(mutablePos);
-                if (blockEntity != null) {
-                    delta.recordOldBlockEntity(posLong, blockEntity.saveWithFullMetadata(level.registryAccess()));
-                }
+                previousTag = blockEntity != null ? blockEntity.saveWithFullMetadata(level.registryAccess()) : null;
             } else {
-                CompoundTag pendingTag = pendingBlockEntities.get(posLong);
-                if (pendingTag != null) {
-                    delta.recordOldBlockEntity(posLong, pendingTag.copy());
-                }
+                previousTag = pendingBlockEntities.get(posLong);
+            }
+            if (firstInDelta && previousTag != null) {
+                delta.recordOldBlockEntity(posLong, previousTag.copy());
             }
             oldStates[i] = previous;
-            pendingBlocks.put(posLong, newStates[i]);
-            pendingBlockEntities.remove(posLong);
+            int next = newStates[i];
+            pendingBlocks.put(posLong, next);
+            if (previousTag != null && Block.stateById(previous).getBlock() == Block.stateById(next).getBlock()) {
+                pendingBlockEntities.put(posLong, previousTag);
+                delta.setNewBlockEntity(posLong, previousTag.copy());
+            } else {
+                pendingBlockEntities.remove(posLong);
+                delta.setNewBlockEntity(posLong, null);
+            }
         }
     }
 
@@ -753,7 +774,7 @@ public class ScrubbableReplay implements Listener, ReplaySession {
         }
 
         if (pendingBlocks.size() <= BULK_BLOCK_THRESHOLD) {
-            int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+            int flags = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
             for (Long2IntMap.Entry entry : pendingBlocks.long2IntEntrySet()) {
                 long posLong = entry.getLongKey();
                 BlockPos pos = BlockPos.of(posLong);
@@ -764,7 +785,7 @@ public class ScrubbableReplay implements Listener, ReplaySession {
                 level.getChunkSource().blockChanged(pos);
             }
         } else {
-            int flags = Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+            int flags = Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
             LongOpenHashSet dirtyChunks = new LongOpenHashSet();
             for (Long2IntMap.Entry entry : pendingBlocks.long2IntEntrySet()) {
                 long posLong = entry.getLongKey();
