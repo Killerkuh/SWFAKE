@@ -20,6 +20,7 @@
 package de.steamwar.velocitycore.discord.channels;
 
 import de.steamwar.sql.SteamwarUser;
+import de.steamwar.velocitycore.VelocityCore;
 import de.steamwar.velocitycore.discord.DiscordBot;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Member;
@@ -28,7 +29,11 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class CouncilChannel extends StaticMessageChannel {
@@ -43,35 +48,56 @@ public class CouncilChannel extends StaticMessageChannel {
             .map(roleId -> DiscordBot.getGuild().getRoleById(roleId))
             .collect(Collectors.toSet());
 
-    private static final Map<Role, List<Member>> membersByRole = new HashMap<>();
+    private static final int BATCH_SIZE = 100;
+
+    private static volatile Map<Role, List<Member>> membersByRole = Map.of();
 
     private static void initRolesAndMembers(Runnable loaded) {
         List<Long> discordIds = SteamwarUser.getUsersWithDiscordId().stream()
                 .map(SteamwarUser::getDiscordId)
+                .distinct()
                 .collect(Collectors.toList());
 
-        membersByRole.clear();
-        AtomicInteger countdown = new AtomicInteger(0);
-        for (int i = 0; i < discordIds.size(); i += 100) {
-            countdown.incrementAndGet();
+        Map<Role, Queue<Member>> collected = new ConcurrentHashMap<>();
+        int batches = (discordIds.size() + BATCH_SIZE - 1) / BATCH_SIZE;
+        if (batches == 0) {
+            publish(collected);
+            loaded.run();
+            return;
+        }
 
-            List<Long> retrieveIds = discordIds.subList(i, Math.min(discordIds.size(), i + 100));
+        AtomicInteger countdown = new AtomicInteger(batches);
+        AtomicBoolean failed = new AtomicBoolean(false);
+        for (int i = 0; i < discordIds.size(); i += BATCH_SIZE) {
+            List<Long> retrieveIds = discordIds.subList(i, Math.min(discordIds.size(), i + BATCH_SIZE));
 
             DiscordBot.getGuild().retrieveMembersByIds(retrieveIds)
                     .onSuccess(members -> {
                         members.forEach(member -> {
                             for (Role role : roleSet) {
                                 if (member.getUnsortedRoles().contains(role)) {
-                                    membersByRole.computeIfAbsent(role, __ -> new ArrayList<>()).add(member);
+                                    collected.computeIfAbsent(role, __ -> new ConcurrentLinkedQueue<>()).add(member);
                                 }
                             }
                         });
 
-                        if (countdown.decrementAndGet() == 0) {
+                        if (countdown.decrementAndGet() == 0 && !failed.get()) {
+                            publish(collected);
                             loaded.run();
+                        }
+                    })
+                    .onError(throwable -> {
+                        if (failed.compareAndSet(false, true)) {
+                            VelocityCore.getLogger().log(Level.SEVERE, "Could not retrieve council members", throwable);
                         }
                     });
         }
+    }
+
+    private static void publish(Map<Role, Queue<Member>> collected) {
+        Map<Role, List<Member>> result = new HashMap<>();
+        collected.forEach((role, members) -> result.put(role, List.copyOf(members)));
+        membersByRole = Map.copyOf(result);
     }
 
     public static void initCouncilChannels() {
@@ -95,8 +121,7 @@ public class CouncilChannel extends StaticMessageChannel {
         super(threadChannel, () -> {
             MessageCreateBuilder messageCreateBuilder = new MessageCreateBuilder();
             messageCreateBuilder.setContent("# Ratsmitglieder");
-            Set<String> uniqueNames = new HashSet<>();
-            membersByRole.get(role)
+            membersByRole.getOrDefault(role, List.of())
                     .stream()
                     .map(member -> {
                         SteamwarUser steamwarUser = SteamwarUser.get(member.getIdLong());
@@ -106,7 +131,6 @@ public class CouncilChannel extends StaticMessageChannel {
                     })
                     .sorted(Map.Entry.comparingByKey())
                     .forEach(entry -> {
-                        if (!uniqueNames.add(entry.getKey())) return;
                         messageCreateBuilder.addEmbeds(new EmbedBuilder()
                                 .setTitle(entry.getKey())
                                 .setImage(entry.getValue() == null ? null : "https://api.steamwar.de/data/skin/" + entry.getValue())

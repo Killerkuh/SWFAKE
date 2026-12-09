@@ -191,7 +191,7 @@ public class DiscordBot {
         repeatEvery30Seconds(eventChannel::update);
         repeatEvery30Seconds(checklistChannel::update);
 
-        VelocityCore.schedule(CouncilChannel::updateAll).repeat(1, TimeUnit.HOURS).schedule();
+        VelocityCore.schedule(CouncilChannel::updateAll).delay(1, TimeUnit.HOURS).repeat(1, TimeUnit.HOURS).schedule();
 
         VacationCommand vacationCommand = new VacationCommand();
         jda.addEventListener(
