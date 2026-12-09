@@ -109,6 +109,8 @@ dependencyResolutionManagement {
             library("luaj", "org.luaj:luaj-jse:3.0.1")
             library("sqlite", "org.xerial:sqlite-jdbc:3.46.0.0")
             library("mysql", "mysql:mysql-connector-java:8.0.33")
+            // 4.x is the last line that still runs on Java 8, which CommonCore targets
+            library("hikari", "com.zaxxer:HikariCP:4.0.3")
             library("fastutil", "it.unimi.dsi:fastutil:8.5.6")
             library("netty", "io.netty:netty-all:4.1.68.Final")
             library("junit", "junit:junit:4.13.2")

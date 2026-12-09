@@ -31,13 +31,35 @@ import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.statements.jdbc.JdbcResult
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.io.Closeable
 import java.io.File
 import java.util.*
+import java.util.logging.Level
+import java.util.logging.Logger
 
 object KotlinDatabase {
+    private const val DRIVER = "com.mysql.cj.jdbc.Driver"
+
+    @Volatile
     var db: Database? = null
+    private var pool: Closeable? = null
+
+    // The version branches get CommonCore backports without the HikariCP dependency, they connect without a pool
+    private val poolAvailable: Boolean = try {
+        Class.forName("com.zaxxer.hikari.HikariDataSource", false, KotlinDatabase::class.java.classLoader)
+        true
+    } catch (e: ClassNotFoundException) {
+        Logger.getLogger("KotlinDatabase").log(Level.WARNING, "HikariCP is missing, connecting without a pool")
+        false
+    }
 
     fun ensureConnected() {
+        if (db != null) return
+        connect()
+    }
+
+    @Synchronized
+    private fun connect() {
         if (db != null) return
 
         val file = File(System.getProperty("user.home"), "mysql.properties")
@@ -51,16 +73,23 @@ object KotlinDatabase {
         val username = properties.getProperty("user")
         val password = properties.getProperty("password")
 
-        db = Database.connect(
-            "jdbc:mysql://$host:$port/$database",
-            driver = "com.mysql.cj.jdbc.Driver",
-            user = username,
-            password = password
-        )
+        val url = "jdbc:mysql://$host:$port/$database"
+        db = if (poolAvailable) {
+            val (dataSource, closeable) = ConnectionPool.create(url, DRIVER, username, password)
+            pool = closeable
+            Database.connect(dataSource)
+        } else {
+            Database.connect(url, driver = DRIVER, user = username, password = password)
+        }
     }
 
+    /**
+     * Closes all connections, for example before a checkpoint. The next [useDb] connects again.
+     */
+    @Synchronized
     fun close() {
-        db?.connector()?.close()
+        pool?.close()
+        pool = null
         TransactionManager.defaultDatabase?.let { TransactionManager.closeAndUnregister(it) }
         db = null
     }
