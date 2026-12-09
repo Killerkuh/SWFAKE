@@ -69,11 +69,11 @@ public class TPSWatcher {
             case TEN_SECONDS:
                 return round(tps_TenSecond.tps);
             case ONE_MINUTE:
-                return round(MinecraftServer.getServer().tps1.getAverage());
+                return round(MinecraftServer.getServer().getTPS()[0]);
             case FIVE_MINUTES:
-                return round(MinecraftServer.getServer().tps5.getAverage());
+                return round(MinecraftServer.getServer().getTPS()[1]);
             case TEN_MINUTES:
-                return round(MinecraftServer.getServer().tps15.getAverage());
+                return round(MinecraftServer.getServer().getTPS()[2]);
             case ONE_SECOND:
             default:
                 return round(tps_OneSecond.tps);

@@ -39,7 +39,7 @@ import java.io.IOException;
 public class RegionLoader {
 
     private YAPIONObject loaded = null;
-    public static final File file = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "regions.yapion");
+    public static final File file = new File(Bukkit.getServer().getLevelDirectory().toFile(), "regions.yapion");
 
     public void load() {
         YAPIONObject yapionObject = null;

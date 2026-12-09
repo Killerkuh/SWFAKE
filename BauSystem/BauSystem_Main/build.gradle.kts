@@ -18,17 +18,12 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     mixins
 }
 
 tasks.compileJava {
     options.isWarnings = false
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
 }
 
 dependencies {
@@ -41,8 +36,6 @@ dependencies {
     compileOnly(libs.axiom)
     compileOnly(libs.authlib)
 
-    compileOnly(libs.paperapi)
-    compileOnly(libs.nms)
 
     compileOnly(libs.fawe)
     compileOnly(libs.netty)
@@ -52,5 +45,5 @@ dependencies {
 }
 
 mixins {
-    fromCatalog(libs.nms)
+    paperServer()
 }

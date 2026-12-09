@@ -29,7 +29,17 @@ abstract class MixinExtension {
      */
     abstract val libraries: SetProperty<String>
 
+    /** The Paper server (Minecraft and CraftBukkit) of the paperweight dev bundle, see steamwar.paper */
+    fun paperServer() {
+        libraries.add(PAPER_SERVER)
+    }
+
     fun fromCatalog(vararg dependencies: Provider<MinimalExternalModuleDependency>) {
         dependencies.forEach { dependency -> libraries.add(dependency.map { "${it.module.group}:${it.module.name}" }) }
+    }
+
+    companion object {
+        /** Not a module: paperweight adds the server as a file dependency through this configuration */
+        const val PAPER_SERVER = "mojangMappedServer"
     }
 }

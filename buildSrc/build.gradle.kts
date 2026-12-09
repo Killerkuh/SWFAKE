@@ -24,8 +24,11 @@ plugins {
 repositories {
     mavenCentral()
     gradlePluginPortal()
+    maven("https://repo.papermc.io/repository/maven-public/")
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.21")
+    implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20")
+    implementation("io.papermc.paperweight.userdev:io.papermc.paperweight.userdev.gradle.plugin:2.0.0-beta.24")
+    implementation("de.chaoscaot.assayer:de.chaoscaot.assayer.gradle.plugin:0.1.0")
 }

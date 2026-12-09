@@ -163,7 +163,7 @@ public class Recording implements Listener {
     }
 
     private Object blockPlace(Player p, ServerboundUseItemPacket packet) {
-        boolean mainHand = packet.getHand() == InteractionHand.MAIN_HAND;
+        boolean mainHand = packet.hand() == InteractionHand.MAIN_HAND;
         if (!isNotSent(p) && (mainHand ? p.getInventory().getItemInMainHand() : p.getInventory().getItemInOffHand()).getType() == Material.BOW) {
             GlobalRecorder.getInstance().bowSpan(p, true, !mainHand);
         }

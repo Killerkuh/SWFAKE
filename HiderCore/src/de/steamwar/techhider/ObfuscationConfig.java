@@ -23,7 +23,7 @@ import de.steamwar.sql.GameModeConfig;
 import lombok.Getter;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -70,7 +70,7 @@ public final class ObfuscationConfig {
 
         this.blockEntityTypes = hiddenBlockEntities.stream()
                 .map(id -> {
-                    ResourceLocation loc = ResourceLocation.parse(id);
+                    Identifier loc = Identifier.parse(id);
                     return BuiltInRegistries.BLOCK_ENTITY_TYPE.get(loc).orElse(null);
                 })
                 .filter(Objects::nonNull)

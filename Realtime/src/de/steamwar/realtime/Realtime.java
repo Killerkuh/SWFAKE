@@ -44,7 +44,8 @@ public class Realtime extends JavaPlugin implements Listener {
                 long time = date.getHours() * 1000 + (long) (date.getMinutes() * 16.66666666666667) + (long) (date.getSeconds() * 0.1666666666666667) - 6000;
 
                 for (World world : Bukkit.getWorlds()) {
-                    world.setTime(time);
+                    // Since 26.1 the time belongs to a world clock, the nether and the end have none
+                    if (world.getDefaultClock() != null) world.setTime(time);
                 }
             }, 0, 600);
         }

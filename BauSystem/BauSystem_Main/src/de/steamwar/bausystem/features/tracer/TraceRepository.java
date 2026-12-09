@@ -44,7 +44,7 @@ public class TraceRepository {
     public static final int AFTER_FIRST_EXPLOSION = 0b00001000;
     public static final int DESTROYED_BUILD_AREA = 0b00010000;
     public static final int DESTROYED_TEST_BLOCK = 0b00100000;
-    public static File tracesFolder = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "traces");
+    public static File tracesFolder = new File(Bukkit.getServer().getLevelDirectory().toFile(), "traces");
 
     @SneakyThrows
     public static Trace readTrace(File recordsFile) {

@@ -19,6 +19,7 @@
 
 package de.steamwar.fightsystem.listener;
 
+import org.bukkit.Bukkit;
 import com.comphenix.tinyprotocol.TinyProtocol;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.utils.CraftbukkitWrapper;
@@ -36,7 +37,7 @@ public class ClickAnalyzer {
 
     static {
         try {
-            output = new PrintStream(new BufferedOutputStream(new FileOutputStream(new File(Config.world.getWorldFolder(), "clicks.csv"))));
+            output = new PrintStream(new BufferedOutputStream(new FileOutputStream(new File(Bukkit.getServer().getLevelDirectory().toFile(), "clicks.csv"))));
         } catch (FileNotFoundException e) {
             throw new SecurityException(e);
         }

@@ -27,6 +27,7 @@ import de.steamwar.linkage.Linked;
 import net.minecraft.network.protocol.game.ClientboundOpenSignEditorPacket;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -79,7 +80,7 @@ public class SignEdit implements Listener {
         sign.update(true);
 
         Bukkit.getScheduler().runTaskLater(BauSystem.getInstance(), () -> {
-            ClientboundOpenSignEditorPacket packet = new ClientboundOpenSignEditorPacket(((CraftBlock) block).getPosition(), side == Side.FRONT);
+            ClientboundOpenSignEditorPacket packet = new ClientboundOpenSignEditorPacket(((CraftBlock) block).getPosition(), side == Side.FRONT ? SignTextSlot.FRONT : SignTextSlot.BACK);
             TinyProtocol.instance.sendPacket(player, packet);
         }, 1);
 
@@ -104,12 +105,12 @@ public class SignEdit implements Listener {
         TinyProtocol.instance.addFilter(ServerboundSignUpdatePacket.class, (player, o) -> {
             Bukkit.getScheduler().runTask(BauSystem.getInstance(), () -> {
                 ServerLevel serverLevel = ((CraftWorld) player.getWorld()).getHandle();
-                Block signLoc = CraftBlock.at(serverLevel, o.getPos());
+                Block signLoc = CraftBlock.at(serverLevel, o.pos());
                 if (!signLoc.getType().name().contains("SIGN")) {
                     return;
                 }
 
-                String[] lines = o.getLines();
+                String[] lines = o.lines().toArray(new String[0]);
                 Sign sign = ((Sign) signLoc.getState());
                 SignSide signSide = sign.getSide(signSide(player, signLoc));
                 for (int i = 0; i < lines.length; i++) {

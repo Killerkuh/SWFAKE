@@ -18,20 +18,13 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     mixins
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
 }
 
 dependencies {
     compileOnly(project(":SpigotCore", "default"))
 
-    compileOnly(libs.paperapi)
-    compileOnly(libs.nms)
     compileOnly(libs.netty)
     compileOnly(libs.fastutil)
     compileOnly(libs.authlib)
@@ -41,5 +34,5 @@ dependencies {
 }
 
 mixins {
-    fromCatalog(libs.nms)
+    paperServer()
 }

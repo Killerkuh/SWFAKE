@@ -18,9 +18,10 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     mixins
     deploy
+    steamwar.assayer
 }
 
 deploy {
@@ -32,14 +33,12 @@ dependencies {
     annotationProcessor(libs.classindex)
     compileOnly(project(":SpigotCore", "default"))
 
-    compileOnly(libs.paperapi)
 
-    compileOnly(libs.nms)
     compileOnly(libs.fawe)
 }
 
 mixins {
-    fromCatalog(libs.nms)
+    paperServer()
     fromCatalog(libs.paperapi)
 }
 

@@ -83,7 +83,7 @@ public class WorldConfig {
     }
 
     static {
-        File configFile = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "config.yml");
+        File configFile = new File(Bukkit.getServer().getLevelDirectory().toFile(), "config.yml");
         if (!configFile.exists()) {
             TowerRun.getInstance().getLogger().severe("World config not found!");
             Bukkit.shutdown();

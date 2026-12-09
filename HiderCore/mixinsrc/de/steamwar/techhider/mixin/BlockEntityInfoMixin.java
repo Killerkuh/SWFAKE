@@ -25,6 +25,8 @@ import de.steamwar.mixin.Shadow;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
+import java.util.Optional;
+
 /**
  * ChunkHider reads and creates the block entities of chunk packets.
  */
@@ -37,15 +39,15 @@ public abstract class BlockEntityInfoMixin {
 
     @Shadow
     @Accessible
-    private int packedXZ;
+    private byte packedXZ;
 
     @Shadow
     @Accessible
-    private int y;
+    private short y;
 
     @Shadow
     @Accessible
-    private BlockEntityInfoMixin(int packedXZ, int y, BlockEntityType<?> type, CompoundTag tag) {
+    private BlockEntityInfoMixin(byte packedXZ, short y, BlockEntityType<?> type, Optional<CompoundTag> tag) {
         super();
     }
 }

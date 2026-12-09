@@ -30,7 +30,7 @@ import java.lang.annotation.Target;
  * ignored, so the copy never misses a field that Minecraft or Paper add later.
  * <pre>{@code
  * @CopyConstructor
- * public ClientboundLevelChunkWithLightPacketMixin(ClientboundLevelChunkWithLightPacket original) {
+ * public ClientboundLevelChunkPacketDataMixin(ClientboundLevelChunkPacketData original) {
  *     super();
  * }
  * }</pre>

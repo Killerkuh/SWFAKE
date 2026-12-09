@@ -38,7 +38,7 @@ public abstract class ServerPlayerMixin {
     @Add
     public static ResourceKey<Level> steamwar$worldKey;
 
-    @Redirect.Call(method = "createCommonSpawnInfo", owner = ServerLevel.class, name = "dimension", since = "0002132e")
+    @Redirect.Call(method = "createCommonSpawnInfo", owner = ServerLevel.class, name = "dimension", since = "f8f8b51b")
     private static ResourceKey<Level> steamwar$dimension(ServerLevel level) {
         ResourceKey<Level> key = steamwar$worldKey;
         return key != null ? key : level.dimension();

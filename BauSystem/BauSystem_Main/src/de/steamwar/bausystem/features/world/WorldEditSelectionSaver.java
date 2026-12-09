@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 @Linked
 public class WorldEditSelectionSaver implements Listener {
 
-    private File WORLD_EDIT_SELECTIONS = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "world_edit_selections");
+    private File WORLD_EDIT_SELECTIONS = new File(Bukkit.getServer().getLevelDirectory().toFile(), "world_edit_selections");
 
     {
         WORLD_EDIT_SELECTIONS.mkdir();

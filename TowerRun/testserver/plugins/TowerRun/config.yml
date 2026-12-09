@@ -1,0 +1,6 @@
+# Plugin config of the plugin tests
+minPlayers: 2
+lobbyTimer: 3
+destroyable:
+  - TNT
+  - OAK_PLANKS

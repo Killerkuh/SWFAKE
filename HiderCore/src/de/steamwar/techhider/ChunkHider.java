@@ -23,9 +23,9 @@ import de.steamwar.core.ProtocolUtils;
 import de.steamwar.techhider.AccessPrivilegeProvider.ForPlayer;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -36,6 +36,7 @@ import org.bukkit.World;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 public class ChunkHider {
     private final int SECTION_SPAN_SIZE = 16;
@@ -43,6 +44,8 @@ public class ChunkHider {
     private final byte BIT_PER_BIOME_INDIRECTION_LIMIT = 3;
 
     private final int BLOCKS_PER_SECTION = 4096;
+    // Bits per block of the global palette, the client derives them from the size of the registry
+    private static final int GLOBAL_BITS_PER_BLOCK = Mth.ceillog2(Block.BLOCK_STATE_REGISTRY.size());
     private final int BIOMES_PER_SECTION = 64;
 
     private final int worldMinHeight;
@@ -73,15 +76,17 @@ public class ChunkHider {
     }
 
     public ClientboundLevelChunkWithLightPacket processLevelChunkWithLightPacket(ForPlayer access, ClientboundLevelChunkWithLightPacket packet) {
-        int chunkX = packet.getX();
-        int chunkZ = packet.getZ();
-        ClientboundLevelChunkPacketData chunkData = packet.getChunkData();
+        int chunkX = packet.x();
+        int chunkZ = packet.z();
+        ClientboundLevelChunkPacketData chunkData = packet.chunkData();
 
         ByteBuf in = Unpooled.wrappedBuffer(chunkData.getReadBuffer());
         ByteBuf out = Unpooled.buffer(in.readableBytes() + 64);
 
         for (int yOffset = worldMinHeight; yOffset < worldMaxHeight; yOffset += SECTION_SPAN_SIZE) {
             short blockCount = in.readShort();
+            // Since 26.1 the sections count the blocks with fluids as well
+            short fluidCount = in.readShort();
 
             byte bitsPerBlock = in.readByte();
 
@@ -94,15 +99,11 @@ public class ChunkHider {
 
                 if (Arrays.equals(blockData, obfuscatedBlockData)) {
                     out.writeShort(blockCount);
+                    out.writeShort(fluidCount);
                     out.writeByte(bitsPerBlock);
                     ProtocolUtils.writeVarInt(out, sectionBlockId);
                 } else {
-                    // The client skips sections without non-air blocks, so the count has to include the obfuscation blocks
-                    out.writeShort(countNonAirBlocks(obfuscatedBlockData));
-                    out.writeByte(15);
-                    for (long rawDataSegment : encodeDirectBlockDataArray(obfuscatedBlockData)) {
-                        out.writeLong(rawDataSegment);
-                    }
+                    writeDirectSection(out, obfuscatedBlockData);
                 }
             } else if (bitsPerBlock <= BIT_PER_BLOCK_INDIRECTION_LIMIT) {
                 int palletLength = ProtocolUtils.readVarInt(in);
@@ -119,14 +120,7 @@ public class ChunkHider {
 
                 int[] obfuscatedBlockData = obfuscateBlockDataArray(access, chunkX, chunkZ, yOffset, resolvedData);
 
-                long[] reEncodedData = encodeDirectBlockDataArray(obfuscatedBlockData);
-
-
-                out.writeShort(blockCount);
-                out.writeByte(15);
-                for (long rawDataSegment : reEncodedData) {
-                    out.writeLong(rawDataSegment);
-                }
+                writeDirectSection(out, obfuscatedBlockData);
                 /*
                 Int2IntMap blockIdToPalletIndex = new Int2IntOpenHashMap();
                 IntArrayList newPallet = new IntArrayList();
@@ -164,14 +158,7 @@ public class ChunkHider {
 
                 int[] obfuscatedBlockData = obfuscateBlockDataArray(access, chunkX, chunkZ, yOffset, blockData);
 
-                long[] reEncodedData = encodeDirectBlockDataArray(obfuscatedBlockData);
-
-
-                out.writeShort(blockCount);
-                out.writeByte(15);
-                for (long rawDataSegment : reEncodedData) {
-                    out.writeLong(rawDataSegment);
-                }
+                writeDirectSection(out, obfuscatedBlockData);
             }
 
             copyOverSectionBiomeData(in, out);
@@ -219,14 +206,25 @@ public class ChunkHider {
         return obfuscatedData;
     }
 
-    private int countNonAirBlocks(int[] blockDataArray) {
-        int count = 0;
+    /**
+     * Writes the block states of a section with the global palette. The client skips sections without non-air blocks
+     * and handles fluids by the counts, so they are counted again for the obfuscated blocks.
+     */
+    private void writeDirectSection(ByteBuf out, int[] blockDataArray) {
+        int nonAirBlocks = 0;
+        int fluidBlocks = 0;
         for (int blockId : blockDataArray) {
-            if (!Block.BLOCK_STATE_REGISTRY.byId(blockId).isAir()) {
-                count++;
-            }
+            BlockState blockState = Block.BLOCK_STATE_REGISTRY.byId(blockId);
+            if (!blockState.isAir()) nonAirBlocks++;
+            if (!blockState.getFluidState().isEmpty()) fluidBlocks++;
         }
-        return count;
+
+        out.writeShort(nonAirBlocks);
+        out.writeShort(fluidBlocks);
+        out.writeByte(GLOBAL_BITS_PER_BLOCK);
+        for (long rawDataSegment : encodeDirectBlockDataArray(blockDataArray)) {
+            out.writeLong(rawDataSegment);
+        }
     }
 
     private int[] resolveDirectBlockDataArray(long[] rawDataArray, byte bitsPerBlock) {
@@ -241,9 +239,9 @@ public class ChunkHider {
     }
 
     private long[] encodeDirectBlockDataArray(int[] blockDataArray) {
-        int longsRequiredToEncodeData = getLongsRequiredToEncodeEntries(15, blockDataArray.length);
+        int longsRequiredToEncodeData = getLongsRequiredToEncodeEntries(GLOBAL_BITS_PER_BLOCK, blockDataArray.length);
 
-        SimpleBitStorage reEncodedData = new SimpleBitStorage(15, BLOCKS_PER_SECTION, new long[longsRequiredToEncodeData]);
+        SimpleBitStorage reEncodedData = new SimpleBitStorage(GLOBAL_BITS_PER_BLOCK, BLOCKS_PER_SECTION, new long[longsRequiredToEncodeData]);
         for (int i = 0; i < blockDataArray.length; i++) {
             int blockId = blockDataArray[i];
 
@@ -254,15 +252,13 @@ public class ChunkHider {
     }
 
     private ClientboundLevelChunkWithLightPacket buildNewChunkPacket(ClientboundLevelChunkWithLightPacket originalPacket, byte[] newBlockDataBuffer, List<ClientboundLevelChunkPacketData.BlockEntityInfo> newBlockEntities) {
-        // Copy constructors generated by ClientboundLevelChunkWithLightPacketMixin and ClientboundLevelChunkPacketDataMixin
-        ClientboundLevelChunkWithLightPacket clonedPacket = new ClientboundLevelChunkWithLightPacket(originalPacket);
-        ClientboundLevelChunkPacketData clonedPacketChunkData = new ClientboundLevelChunkPacketData(originalPacket.getChunkData());
+        // Copy constructor generated by ClientboundLevelChunkPacketDataMixin
+        ClientboundLevelChunkPacketData clonedPacketChunkData = new ClientboundLevelChunkPacketData(originalPacket.chunkData());
 
         clonedPacketChunkData.buffer = newBlockDataBuffer;
         clonedPacketChunkData.blockEntitiesData = newBlockEntities;
-        clonedPacket.chunkData = clonedPacketChunkData;
 
-        return clonedPacket;
+        return new ClientboundLevelChunkWithLightPacket(originalPacket.x(), originalPacket.z(), clonedPacketChunkData, originalPacket.lightData());
     }
 
     private List<ClientboundLevelChunkPacketData.BlockEntityInfo> filterBlockEntities(ForPlayer access, List<ClientboundLevelChunkPacketData.BlockEntityInfo> blockEntities, int chunkX, int chunkZ) {
@@ -288,7 +284,7 @@ public class ChunkHider {
                 filtered.add(blockEntityInfo);
             } else {
                 // Without its block entity, the client would not render blocks like shulker boxes, so only their data is hidden
-                filtered.add(new ClientboundLevelChunkPacketData.BlockEntityInfo(packedXZ, worldY, type, new CompoundTag()));
+                filtered.add(new ClientboundLevelChunkPacketData.BlockEntityInfo((byte) packedXZ, (short) worldY, type, Optional.empty()));
             }
         }
         return filtered;

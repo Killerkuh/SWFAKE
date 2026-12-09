@@ -122,7 +122,7 @@ public abstract class Node {
         if (JAVA_8.contains(serverJar)) {
             cmd.add("/usr/lib/jvm/openj9-8/bin/java");
         } else {
-            cmd.add("/usr/lib/jvm/openj9-21/bin/java");
+            cmd.add(version.getJava());
         }
 
         for (String param : dParams) {
@@ -130,7 +130,7 @@ public abstract class Node {
         }
         if (version.isExtendedStartup()) {
             cmd.add("-Dpaper.disablePluginRemapping=true");
-            cmd.add("-javaagent:/jars/Mixins.jar=start");
+            cmd.add("-javaagent:" + version.getMixinsJar() + "=start");
         }
         cmd.add("-Xshareclasses:nonfatal,name=" + directory.getName());
         cmd.add("-Xmx768M");

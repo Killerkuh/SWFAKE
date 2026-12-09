@@ -18,12 +18,7 @@
  */
 
 plugins {
-    steamwar.java
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    steamwar.paper
 }
 
 dependencies {
@@ -33,10 +28,8 @@ dependencies {
     implementation(project(":HiderCore"))
 
     compileOnly(libs.netty)
-    compileOnly(libs.paperapi)
     compileOnly(libs.fastutil)
     compileOnly(libs.authlib)
-    compileOnly(libs.nms)
     compileOnly(libs.fawe)
     compileOnly(libs.datafixer)
 }

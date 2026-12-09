@@ -47,7 +47,7 @@ import java.util.UUID;
 public class StorageLib implements LuaLib, Enable, Disable {
 
     private final Gson gson = new Gson();
-    private final File storageDirectory = new File(Bukkit.getWorlds().get(0).getWorldFolder(), "script_storage");
+    private final File storageDirectory = new File(Bukkit.getServer().getLevelDirectory().toFile(), "script_storage");
 
     private static final HashMap<String, LuaValue> GLOBAL_STORAGE = new HashMap<>();
     private static final HashMap<UUID, HashMap<String, LuaValue>> PLAYER_STORAGE = new HashMap<>();

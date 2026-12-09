@@ -30,10 +30,10 @@ import net.minecraft.network.protocol.game.*;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
@@ -267,7 +267,7 @@ public class REntity {
     }
 
     private ClientboundAddEntityPacket spawnPacketGenerator() {
-        ResourceLocation key = CraftNamespacedKey.toMinecraft(entityType.getKey());
+        Identifier key = CraftNamespacedKey.toMinecraft(entityType.getKey());
         net.minecraft.world.entity.EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(key).get().value();
         return new ClientboundAddEntityPacket(entityId, uuid, x, y, z, pitch, yaw, entityType, objectData, Vec3.ZERO, 0);
     }
@@ -367,22 +367,23 @@ public class REntity {
     }
 
     private Object getTeleportPacket() {
-        PositionMoveRotation rot = new PositionMoveRotation(new Vec3(x, y, z), Vec3.ZERO, yaw * 360F / 256F, pitch * 360F / 256F);
-        return new ClientboundEntityPositionSyncPacket(entityId, rot, false);
+        return new ClientboundEntityPositionSyncPacket(entityId, PositionPath.of(new Vec3(x, y, z)), yaw * 360F / 256F, pitch * 360F / 256F, false);
     }
 
     private Object getMoveLookPacket(double diffX, double diffY, double diffZ, boolean rotEq) {
-        short x = (short) (diffX * 4096);
-        short y = (short) (diffY * 4096);
-        short z = (short) (diffZ * 4096);
-
         if (diffX == 0 && diffY == 0 && diffZ == 0) {
             if (rotEq) return null;
             return new ClientboundMoveEntityPacket.Rot(entityId, yaw, pitch, false);
-        } else if (rotEq) {
-            return new ClientboundMoveEntityPacket.Pos(entityId, x, y, z, false);
+        }
+
+        // Encoded against the origin, the client adds the delta to the position it knows
+        VecDelta delta = new VecDeltaCodec().tryEncode(new Vec3(diffX, diffY, diffZ));
+        if (delta == null) return getTeleportPacket();
+
+        if (rotEq) {
+            return new ClientboundMoveEntityPacket.Pos(entityId, delta, false);
         } else {
-            return new ClientboundMoveEntityPacket.PosRot(entityId, x, y, z, yaw, pitch, false);
+            return new ClientboundMoveEntityPacket.PosRot(entityId, delta, yaw, pitch, false);
         }
     }
 

@@ -29,9 +29,15 @@ deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
+kotlin {
+    jvmToolchain(25)
 }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
 
 tasks.shadowJar {
     exclude("org/intellij/**")

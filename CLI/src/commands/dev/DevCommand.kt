@@ -179,7 +179,7 @@ class DevCommand : CliktCommand("dev") {
         18 to "/jars/paper-1.18.2.jar",
         19 to "/jars/paper-1.19.3.jar",
         20 to "/jars/paper-1.20.1.jar",
-        21 to "/jars/paper-1.21.6.jar"
+        21 to "/jars/paper-26.3.jar"
     )
 
     val additionalVersions = mapOf(

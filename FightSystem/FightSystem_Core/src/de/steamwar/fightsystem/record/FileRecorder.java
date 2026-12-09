@@ -19,6 +19,7 @@
 
 package de.steamwar.fightsystem.record;
 
+import org.bukkit.Bukkit;
 import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependent;
@@ -32,7 +33,7 @@ import java.util.zip.GZIPOutputStream;
 public class FileRecorder extends StateDependent implements Recorder {
 
     @Getter
-    private static final File file = new File(Config.world.getWorldFolder(), "recording.recording");
+    private static final File file = new File(Bukkit.getServer().getLevelDirectory().toFile(), "recording.recording");
     private DataOutputStream outputStream;
 
     public FileRecorder() {
