@@ -44,7 +44,11 @@ public class FileSource extends PacketSource {
 
         if (Config.ReplayID > 0) {
             try {
-                new FileSource(replayFile(Config.ReplayID));
+                if (Config.adminReplay()) {
+                    ScrubbableReplay.start(replayFile(Config.ReplayID));
+                } else {
+                    new FileSource(replayFile(Config.ReplayID));
+                }
             } catch (IOException e) {
                 throw new SecurityException("Could not start replay", e);
             }

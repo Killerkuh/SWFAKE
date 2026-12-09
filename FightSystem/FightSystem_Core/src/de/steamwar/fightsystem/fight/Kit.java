@@ -58,6 +58,10 @@ public class Kit {
         return activeKits.get(player);
     }
 
+    public static void clearActiveKit(Player player) {
+        activeKits.remove(player);
+    }
+
     static {
         if (!kits.exists()) {
             Bukkit.getLogger().log(Level.SEVERE, "Kitconfig fehlend!" + kits.getAbsolutePath());

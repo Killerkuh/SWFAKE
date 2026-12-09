@@ -22,6 +22,7 @@ package de.steamwar.fightsystem.commands;
 import de.steamwar.command.SWCommand;
 import de.steamwar.command.TypeValidator;
 import de.steamwar.fightsystem.ArenaMode;
+import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependent;
 import de.steamwar.sql.SteamwarUser;
@@ -52,9 +53,20 @@ public abstract class FightSWCommand extends SWCommand implements Listener {
         stateDependant(mode, states);
     }
 
+    protected FightSWCommand(boolean enabled, Set<FightState> states, String command, String... aliases) {
+        super(command, aliases);
+        this.command = command;
+        this.aliases = aliases;
+        stateDependant(enabled, states);
+    }
+
     private void stateDependant(Set<ArenaMode> mode, Set<FightState> states) {
+        stateDependant(mode.contains(Config.mode), states);
+    }
+
+    private void stateDependant(boolean enabled, Set<FightState> states) {
         FightSWCommand.this.unregister();
-        new StateDependent(mode, states) {
+        new StateDependent(enabled, states) {
             @Override
             public void enable() {
                 System.out.println("--- Enable: " + command);

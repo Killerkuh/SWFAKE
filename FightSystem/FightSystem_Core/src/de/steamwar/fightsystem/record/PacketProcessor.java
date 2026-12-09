@@ -64,6 +64,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -72,18 +73,22 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class PacketProcessor implements Listener {
+public class PacketProcessor implements Listener, ReplaySession {
 
-    private static final org.bukkit.scoreboard.Team team = FightScoreboard.getBukkitTeam("Replay");
+    static final org.bukkit.scoreboard.Team team = FightScoreboard.getBukkitTeam("Replay");
 
     static {
         team.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, ArenaMode.Test.contains(Config.mode) ? org.bukkit.scoreboard.Team.OptionStatus.ALWAYS : org.bukkit.scoreboard.Team.OptionStatus.NEVER);
     }
 
-    private static PacketProcessor currentProcessor = null;
+    private static ReplaySession currentProcessor = null;
 
-    public static PacketProcessor currentReplay() {
+    public static ReplaySession currentReplay() {
         return currentProcessor;
+    }
+
+    static void setCurrentReplay(ReplaySession session) {
+        currentProcessor = session;
     }
 
     public static boolean isReplaying() {
@@ -186,10 +191,12 @@ public class PacketProcessor implements Listener {
         entityServer.addPlayer(e.getPlayer());
     }
 
+    @Override
     public Optional<RPlayer> getPlayer(String name) {
         return getPlayers().filter(player -> player.getName().equalsIgnoreCase(name)).findAny();
     }
 
+    @Override
     public List<String> getPlayerNames() {
         return getPlayers().map(RPlayer::getName).toList();
     }
@@ -198,8 +205,25 @@ public class PacketProcessor implements Listener {
         return entities.values().stream().filter(RPlayer.class::isInstance).map(RPlayer.class::cast);
     }
 
+    @Override
     public void skipToSubtitle() {
         skipToSubtitle = true;
+    }
+
+    @Override
+    public void close() {
+        if (!source.isClosed()) {
+            source.close();
+        }
+        if (currentProcessor == this) {
+            HandlerList.unregisterAll(this);
+            entityServer.close();
+            entities.values().forEach(FightSystem.getHullHider()::despawnREntity);
+            entities.clear();
+            freezer.disable();
+            currentProcessor = null;
+            task.cancel();
+        }
     }
 
     private void winMessage() throws IOException {
@@ -731,6 +755,10 @@ public class PacketProcessor implements Listener {
     }
 
     private Message readMessage() throws IOException {
+        return readMessage(source);
+    }
+
+    static Message readMessage(DataInputStream source) throws IOException {
         String msg = source.readUTF();
         List<Object> params = new ArrayList<>();
 
@@ -761,7 +789,7 @@ public class PacketProcessor implements Listener {
                     params.add(source.readUTF());
                     break;
                 case 0x08:
-                    params.add(readMessage());
+                    params.add(readMessage(source));
                     break;
                 default:
                     throw new IOException("Unknown message param type " + type);
