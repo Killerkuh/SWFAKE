@@ -139,6 +139,8 @@ public abstract class Node {
             cmd.add("--add-opens");
             cmd.add("java.base/jdk.internal.misc=ALL-UNNAMED");
             cmd.add("-XX:-CRIUSecProvider");
+            // The worlds link their region and prototype configs from /configs, Paper would refuse to load them
+            cmd.add("-Dpaper.disableWorldSymlinkValidation=true");
         }
         cmd.add("-jar");
         cmd.add("/jars/" + serverJar);
