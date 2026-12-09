@@ -41,6 +41,7 @@ import de.steamwar.fightsystem.utils.TechHiderWrapper;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.Team;
+import net.kyori.adventure.text.Component;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -112,6 +113,9 @@ public class PacketProcessor implements Listener, ReplaySession {
     private int arenaMinZ = Config.ArenaRegion.getMinZ();
 
     private boolean skipToSubtitle = false;
+    private int currentTick = 0;
+    private int hudTickCounter = 0;
+    private int suppressHudUntilServerTick = -1;
 
     private boolean tickFinished = false;
     private final List<Integer> lastPackets = new LinkedList<>();
@@ -189,6 +193,10 @@ public class PacketProcessor implements Listener, ReplaySession {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerJoin(PlayerJoinEvent e) {
         entityServer.addPlayer(e.getPlayer());
+        if (source instanceof FileSource fileSource && !source.isClosed() && Bukkit.getCurrentTick() >= suppressHudUntilServerTick) {
+            boolean frozen = !Bukkit.getServerTickManager().isRunningNormally();
+            e.getPlayer().sendActionBar(buildFileHud(fileSource, frozen));
+        }
     }
 
     @Override
@@ -420,6 +428,10 @@ public class PacketProcessor implements Listener, ReplaySession {
     private void send(ChatMessageType type) throws IOException {
         String message = source.readUTF();
 
+        if (type == ChatMessageType.ACTION_BAR) {
+            suppressHudUntilServerTick = Bukkit.getCurrentTick() + 25;
+        }
+
         BaseComponent[] text = TextComponent.fromLegacyText(message);
         Bukkit.getOnlinePlayers().forEach(p -> de.steamwar.core.BountifulWrapper.impl.sendMessage(p, type, text));
     }
@@ -429,6 +441,7 @@ public class PacketProcessor implements Listener, ReplaySession {
         int displaytime = source.readInt();
         Message appendix = readMessage();
 
+        suppressHudUntilServerTick = Bukkit.getCurrentTick() + 25;
         Bukkit.getOnlinePlayers().forEach(p -> Countdown.sendCountdownMessage(p, message, displaytime, appendix));
     }
 
@@ -712,6 +725,7 @@ public class PacketProcessor implements Listener, ReplaySession {
     }
 
     private void tick() {
+        currentTick++;
         execSync(entityServer::tick);
 
         if (!source.async() && !skipToSubtitle) {
@@ -720,8 +734,37 @@ public class PacketProcessor implements Listener, ReplaySession {
     }
 
     private void processUnlessFrozen() {
-        if (!Bukkit.getServerTickManager().isRunningNormally()) return;
-        process();
+        boolean frozen = !Bukkit.getServerTickManager().isRunningNormally();
+        if (!frozen) {
+            boolean wasSkipping = skipToSubtitle;
+            process();
+            if (wasSkipping) {
+                sendFileHud(false);
+                return;
+            }
+        }
+        hudTickCounter++;
+        if (hudTickCounter == 1 || hudTickCounter % 10 == 0) {
+            sendFileHud(frozen);
+        }
+    }
+
+    private void sendFileHud(boolean frozen) {
+        if (!(source instanceof FileSource fileSource) || source.isClosed()) {
+            return;
+        }
+        if (Bukkit.getCurrentTick() < suppressHudUntilServerTick) {
+            return;
+        }
+        Component actionBar = buildFileHud(fileSource, frozen);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.sendActionBar(actionBar);
+        }
+    }
+
+    private Component buildFileHud(FileSource fileSource, boolean frozen) {
+        String status = frozen ? "§e⏸" : "§a▶";
+        return ScrubbableReplay.buildActionBar(status, currentTick, fileSource.totalTicks());
     }
 
     private void process() {

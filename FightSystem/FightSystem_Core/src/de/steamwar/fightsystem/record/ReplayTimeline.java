@@ -358,6 +358,123 @@ public class ReplayTimeline {
         return new ReplayTimeline(ticks, keyframes, userProfiles);
     }
 
+    static int countTicks(File replayFile) throws IOException {
+        int ticks = 0;
+        boolean hasPacketsSinceTick = false;
+
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(replayFile.toPath()), 16384), 16384))) {
+            while (true) {
+                int raw = in.read();
+                if (raw == -1) {
+                    break;
+                }
+                if (raw == 0xff) {
+                    ticks++;
+                    hasPacketsSinceTick = false;
+                    continue;
+                }
+                hasPacketsSinceTick = true;
+                switch (raw) {
+                    case 0x00, 0xb2 -> in.skipNBytes(8);
+                    case 0x01 -> in.skipNBytes(37);
+                    case 0x02, 0x05, 0x08, 0x09, 0x0b, 0xb0, 0xb1 -> in.skipNBytes(4);
+                    case 0x03, 0x04, 0x0c, 0x33, 0x35 -> in.skipNBytes(5);
+                    case 0x06 -> in.skipNBytes(28);
+                    case 0x07 -> {
+                        in.skipNBytes(4);
+                        skipUtf(in);
+                        in.skipNBytes(1);
+                        skipUtf(in);
+                    }
+                    case 0x0a -> in.skipNBytes(6);
+                    case 0x20 -> in.skipNBytes(10);
+                    case 0x21, 0x30 -> in.skipNBytes(13);
+                    case 0x31 -> {
+                        in.skipNBytes(24);
+                        skipUtf(in);
+                    }
+                    case 0x32 -> {
+                        in.skipNBytes(12);
+                        skipUtf(in);
+                        skipUtf(in);
+                        in.skipNBytes(8);
+                    }
+                    case 0x34 -> {
+                        skipUtf(in);
+                        in.skipNBytes(8);
+                    }
+                    case 0x36 -> in.skipNBytes(14);
+                    case 0xa0, 0xa1, 0xa2, 0xc0, 0xc3, 0xef, 0xfe -> skipUtf(in);
+                    case 0xa3 -> {
+                        skipUtf(in);
+                        in.skipNBytes(4);
+                        skipMessage(in);
+                    }
+                    case 0xa4, 0xa5, 0xc5 -> skipMessage(in);
+                    case 0xb3, 0xb4 -> {
+                        in.skipNBytes(4);
+                        readEmbeddedClipboard(in);
+                    }
+                    case 0xb5, 0xb6 -> in.skipNBytes(1);
+                    case 0xc1 -> {
+                        skipUtf(in);
+                        in.skipNBytes(4);
+                    }
+                    case 0xc2 -> {
+                        in.skipNBytes(16);
+                        skipUtf(in);
+                        skipUtf(in);
+                    }
+                    case 0xc4 -> {
+                        skipUtf(in);
+                        skipUtf(in);
+                    }
+                    case 0xc6 -> {
+                        in.skipNBytes(1);
+                        skipMessage(in);
+                    }
+                    case 0xc7 -> {
+                        in.skipNBytes(16);
+                        skipMessage(in);
+                        skipMessage(in);
+                    }
+                    default -> throw new IOException("Unknown replay packet " + raw);
+                }
+            }
+        } catch (EOFException ignored) {
+            // Reached EOF
+        }
+
+        if (hasPacketsSinceTick || ticks == 0) {
+            ticks++;
+        }
+        return ticks;
+    }
+
+    private static void skipUtf(DataInputStream in) throws IOException {
+        int length = in.readUnsignedShort();
+        in.skipNBytes(length);
+    }
+
+    private static void skipMessage(DataInputStream in) throws IOException {
+        skipUtf(in);
+        while (true) {
+            int type = in.readUnsignedByte();
+            switch (type) {
+                case 0x00 -> {
+                    return;
+                }
+                case 0x01, 0x02 -> in.skipNBytes(1);
+                case 0x03 -> in.skipNBytes(2);
+                case 0x04, 0x05 -> in.skipNBytes(4);
+                case 0x06 -> in.skipNBytes(8);
+                case 0x07 -> skipUtf(in);
+                case 0x08 -> skipMessage(in);
+                default -> throw new IOException("Unknown message param type " + type);
+            }
+        }
+    }
+
     private static List<StateSnapshot> buildKeyframes(List<ReplayTick> ticks) {
         List<StateSnapshot> keyframes = new ArrayList<>((ticks.size() / KEYFRAME_INTERVAL) + 1);
         StateSnapshot state = new StateSnapshot();

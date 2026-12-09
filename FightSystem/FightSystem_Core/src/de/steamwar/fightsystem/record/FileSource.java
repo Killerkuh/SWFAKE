@@ -20,13 +20,18 @@
 package de.steamwar.fightsystem.record;
 
 import de.steamwar.fightsystem.Config;
+import de.steamwar.fightsystem.FightSystem;
+import org.bukkit.Bukkit;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.logging.Level;
 import java.util.zip.GZIPInputStream;
 
 public class FileSource extends PacketSource {
+
+    private volatile int totalTicks = -1;
 
     public static File replayFile(int fightId) {
         return new File("/mnt/storage/replays", fightId + ".replay");
@@ -57,7 +62,18 @@ public class FileSource extends PacketSource {
 
     public FileSource(File fightFile) throws IOException {
         super(new GZIPInputStream(Files.newInputStream(fightFile.toPath())));
+        Bukkit.getScheduler().runTaskAsynchronously(FightSystem.getPlugin(), () -> {
+            try {
+                totalTicks = ReplayTimeline.countTicks(fightFile);
+            } catch (Exception e) {
+                Bukkit.getLogger().log(Level.WARNING, "Could not count ticks for replay " + fightFile.getName(), e);
+            }
+        });
         new PacketProcessor(this);
+    }
+
+    int totalTicks() {
+        return totalTicks;
     }
 
     @Override

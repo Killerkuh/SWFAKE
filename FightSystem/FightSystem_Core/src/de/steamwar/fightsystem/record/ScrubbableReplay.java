@@ -1127,22 +1127,6 @@ public class ScrubbableReplay implements Listener, ReplaySession {
     }
 
     private void sendHudTo(Player player) {
-        int current = getCurrentTick();
-        int total = Math.max(1, getTotalTicks() - 1);
-        double ratio = Math.clamp((double) current / total, 0.0, 1.0);
-        int filled = (int) Math.round(ratio * HUD_BAR_LENGTH);
-
-        StringBuilder bar = new StringBuilder();
-        for (int i = 0; i < HUD_BAR_LENGTH; i++) {
-            if (i == filled || (filled == HUD_BAR_LENGTH && i == HUD_BAR_LENGTH - 1)) {
-                bar.append("§f●");
-            } else if (i < filled) {
-                bar.append("§e━");
-            } else {
-                bar.append("§7━");
-            }
-        }
-
         String status;
         if (pendingSeekTarget != null) {
             status = "§6⟳";
@@ -1156,8 +1140,31 @@ public class ScrubbableReplay implements Listener, ReplaySession {
             status = "§a▶ " + formatSpeed(speed);
         }
 
-        String text = status + "  §e" + formatTime(current) + " §8[" + bar + "§8] §7" + formatTime(total);
-        player.sendActionBar(LEGACY.deserialize(text));
+        player.sendActionBar(buildActionBar(status, getCurrentTick(), getTotalTicks()));
+    }
+
+    static Component buildActionBar(String status, int currentTick, int totalTicks) {
+        if (totalTicks <= 0) {
+            return LEGACY.deserialize(status + "  §e" + formatTime(currentTick));
+        }
+
+        int total = Math.max(1, totalTicks - 1);
+        double ratio = Math.clamp((double) currentTick / total, 0.0, 1.0);
+        int filled = (int) Math.round(ratio * HUD_BAR_LENGTH);
+
+        StringBuilder bar = new StringBuilder();
+        for (int i = 0; i < HUD_BAR_LENGTH; i++) {
+            if (i == filled || (filled == HUD_BAR_LENGTH && i == HUD_BAR_LENGTH - 1)) {
+                bar.append("§f●");
+            } else if (i < filled) {
+                bar.append("§e━");
+            } else {
+                bar.append("§7━");
+            }
+        }
+
+        String text = status + "  §e" + formatTime(currentTick) + " §8[" + bar + "§8] §7" + formatTime(total);
+        return LEGACY.deserialize(text);
     }
 
     public static String formatTime(int ticks) {
