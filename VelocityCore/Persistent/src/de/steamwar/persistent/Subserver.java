@@ -29,6 +29,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.io.*;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -231,7 +232,23 @@ public class Subserver {
             }
         }
 
-        throw new IOException(serverName + " did not start correctly!");
+        throw new IOException(serverName + " did not start correctly!" + exitReport());
+    }
+
+    // The exit code and what the process printed to stderr, the JVM reports its startup errors there
+    private String exitReport() {
+        if (checkpoint) return "";
+
+        try {
+            if (!process.waitFor(5, TimeUnit.SECONDS)) return "";
+            String stderr = new String(process.getErrorStream().readNBytes(4000), StandardCharsets.UTF_8).trim();
+            return " Exit code " + process.exitValue() + (stderr.isEmpty() ? "" : ", stderr:\n" + stderr);
+        } catch (IOException e) {
+            return "";
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "";
+        }
     }
 
     private void awaitPing() throws IOException, InterruptedException {
