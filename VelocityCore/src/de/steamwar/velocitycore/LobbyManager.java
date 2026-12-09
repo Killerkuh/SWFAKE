@@ -119,7 +119,7 @@ public class LobbyManager {
         NetworkSender.send(player, new PlayerLocationsPacket(List.of(location)));
     }
 
-    @LinkedTimer(delay = 0, period = 5, unit = LinkedTimer.Unit.SECONDS)
+    @LinkedTimer(delay = 5, period = 5, unit = LinkedTimer.Unit.SECONDS)
     private void ensureLobby() {
         if (Lobbyserver.getActive() != null) return;
 
