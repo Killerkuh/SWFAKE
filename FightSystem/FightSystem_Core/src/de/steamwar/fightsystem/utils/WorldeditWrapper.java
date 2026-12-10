@@ -127,6 +127,20 @@ public class WorldeditWrapper {
         return clipboard;
     }
 
+    public void copyRegion(org.bukkit.World source, org.bukkit.World target, Region region) {
+        CuboidRegion cuboidRegion = new CuboidRegion(
+                new BukkitWorld(source),
+                BlockVector3.at(region.getMinX(), region.getMinY(), region.getMinZ()),
+                BlockVector3.at(region.getMaxX(), region.getMaxY(), region.getMaxZ()).subtract(BlockVector3.ONE)
+        );
+        EditSession sourceSession = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(source), -1);
+        EditSession targetSession = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(target), -1);
+        ForwardExtentCopy forwardExtentCopy = new ForwardExtentCopy(sourceSession, cuboidRegion, targetSession, cuboidRegion.getMinimumPoint());
+        forwardExtentCopy.setCopyingEntities(false);
+        Operations.completeBlindly(forwardExtentCopy);
+        targetSession.flushSession();
+    }
+
     public void saveSchem(SchematicNode schem, Region region, int minY) throws WorldEditException {
         World w = new BukkitWorld(Config.world);
         BlockVector3 min = BlockVector3.at(region.getMinX(), minY, region.getMinZ());
