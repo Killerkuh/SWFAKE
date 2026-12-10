@@ -29,12 +29,19 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.AbstractConfiguration;
 import org.apache.logging.log4j.core.config.Property;
 
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public class ErrorLogger extends AbstractAppender {
 
     private static final String STDERR_LOGGER = "com.velocitypowered.proxy.console.VelocityConsole";
     private static final Pattern STACK_TRACE_LINE = Pattern.compile("^\\s*(at |\\.\\.\\. \\d+ more|Caused by: |Suppressed: )");
+    // Without a throwable these only report a single connection ending: read timeouts, kicks and disconnects while
+    // switching servers. The player name is part of the message, so every player would open a new error group.
+    private static final Set<String> CONNECTION_LOGGERS = Set.of(
+            "com.velocitypowered.proxy.connection.MinecraftConnection",
+            "com.velocitypowered.proxy.connection.client.ConnectedPlayer"
+    );
 
     ErrorLogger() {
         super("SW ErrorLogger", null, null, true, Property.EMPTY_ARRAY);
@@ -58,6 +65,7 @@ public class ErrorLogger extends AbstractAppender {
     public void append(LogEvent event) {
         if (event.getLevel().intLevel() > Level.WARN.intLevel()) return;
         if (event.getThrown() == null && event.getLevel().intLevel() > Level.ERROR.intLevel()) return;
+        if (event.getThrown() == null && CONNECTION_LOGGERS.contains(event.getLoggerName())) return;
 
         String message = event.getMessage().getFormattedMessage();
         // Velocity redirects System.err line by line to this logger, so printed stack traces would become one row per line
