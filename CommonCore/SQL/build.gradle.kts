@@ -33,6 +33,7 @@ java {
 
 dependencies {
     compileOnly(libs.sqlite)
+    compileOnly(libs.hikari)
 
     implementation("org.yaml:snakeyaml:2.2")
 
