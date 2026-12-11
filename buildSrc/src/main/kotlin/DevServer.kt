@@ -55,6 +55,13 @@ open class DevServer : DefaultTask() {
     @get:Optional
     var jar: String? = null
 
+    /**
+     * The Java executable on the host, sw dev picks Java 21 for every template except the Java 8 ones.
+     */
+    @get:Input
+    @get:Optional
+    var jvm: String? = null
+
     @get:Input
     @get:Optional
     var dParams: MutableMap<String, String> = HashMap()
@@ -256,6 +263,7 @@ open class DevServer : DefaultTask() {
         if (profile != null) devPy.append(" --profile")
         if (forceUpgrade != null) devPy.append(" --forceUpgrade")
         if (jar != null) devPy.append(" --jar $jar")
+        if (jvm != null) devPy.append(" --jvm $jvm")
         devPy.append(" $template")
         for ((key, value) in dParams) {
             devPy.append(" -D$key=$value")

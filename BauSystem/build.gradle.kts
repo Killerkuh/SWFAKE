@@ -41,12 +41,14 @@ dependencies {
     implementation(project(":BauSystem:BauSystem_Main"))
 }
 
-tasks.register<DevServer>("DevBau21") {
+tasks.register<DevServer>("DevBau26") {
     group = "run"
-    description = "Run a 1.21 Dev Bau"
+    description = "Run a 26.3 Dev Bau"
     dependsOn(":SpigotCore:shadowJar")
     dependsOn(":BauSystem:shadowJar")
     dependsOn(":SchematicSystem:shadowJar")
     dependsOn(":KotlinCore:shadowJar")
-    template = "Bau21"
+    template = "Bau26"
+    jar = "/jars/paper-26.3.jar"
+    jvm = "/usr/lib/jvm/openj9-25/bin/java"
 }
