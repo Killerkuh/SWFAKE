@@ -23,7 +23,6 @@ import de.steamwar.fight.ModularFightSystem
 import de.steamwar.fight.event.FightSavedEvent
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.fight.fight.FightTeam
-import de.steamwar.gamecore.config.WorldConfig
 import de.steamwar.gamecore.lifecycle.ServerLifecycle
 import de.steamwar.gamecore.message.LocalizedMessage
 import org.bukkit.Bukkit
@@ -32,12 +31,8 @@ import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.WorldCreator
 import org.bukkit.WorldType
-import org.bukkit.event.EventPriority
-import org.bukkit.event.HandlerList
-import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
 import java.io.File
-import java.nio.file.Files
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 

@@ -59,7 +59,7 @@ class ReplayRecorder : JavaPlugin(), Listener {
     }
 
     override fun onDisable() {
-        // Finishes the file of a fight that is still running
+        // Closes the sinks of a fight that is still running, its recording is not stored
         if (::recording.isInitialized) recording.stopAll()
     }
 

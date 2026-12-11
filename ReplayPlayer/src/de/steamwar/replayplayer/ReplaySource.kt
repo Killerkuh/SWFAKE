@@ -58,7 +58,10 @@ class FileSource(file: File) : ReplaySource(GZIPInputStream(Files.newInputStream
         }
 
     companion object {
-        fun ofFight(fightId: Int) = FileSource(File("/mnt/storage/replays", "$fightId.replay"))
+        /** Where the ReplayRecorder stores the replays, the same property */
+        private val storage = File(System.getProperty("replayStorage", "/mnt/storage/replays"))
+
+        fun ofFight(fightId: Int) = FileSource(File(storage, "$fightId.replay"))
     }
 }
 
