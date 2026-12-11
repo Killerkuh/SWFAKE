@@ -56,4 +56,5 @@ dependencies {
     assayerPlugin(project(":ReplayRecorder"))
     testCompileOnly(project(":GameCore"))
     testCompileOnly(project(":ModularFightSystem"))
+    testCompileOnly(project(":ReplayRecorder"))
 }

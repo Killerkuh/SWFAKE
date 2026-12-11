@@ -35,6 +35,10 @@ import java.util.zip.GZIPOutputStream
  */
 class FileSink(file: File, private val logger: Logger) : ReplaySink {
 
+    // The fight is saved right after, with the file
+    override val closeWritesAll: Boolean
+        get() = true
+
     override val stream: OutputStream = object : BufferedOutputStream(GZIPOutputStream(FileOutputStream(file), 4096)) {
         override fun flush() {
             // Written on close
@@ -56,10 +60,13 @@ class FileSink(file: File, private val logger: Logger) : ReplaySink {
 }
 
 /**
- * Sends the recording live to the spectate server. Waits at most a millisecond on the connection, the fight must not
- * lag because of the spectators.
+ * Sends the recording live to the spectate server. A spectate server that does not keep up is dropped, the recording
+ * waits for it at most [MAX_QUEUED_BYTES].
  */
 class LiveSink(port: Int, private val logger: Logger) : ReplaySink {
+
+    override val maxQueuedBytes: Long
+        get() = MAX_QUEUED_BYTES
 
     private val socket = Socket("127.0.0.1", port).apply {
         soTimeout = 1
@@ -75,5 +82,9 @@ class LiveSink(port: Int, private val logger: Logger) : ReplaySink {
         } catch (e: IOException) {
             logger.log(Level.WARNING, "Could not close the connection to the spectate server", e)
         }
+    }
+
+    private companion object {
+        const val MAX_QUEUED_BYTES = 16L * 1024 * 1024
     }
 }
