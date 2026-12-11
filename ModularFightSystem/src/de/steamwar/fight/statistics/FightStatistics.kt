@@ -45,38 +45,51 @@ class FightStatistics(private val fight: Fight) {
             fight.phases.onEnter(phases(FightPhase.RUNNING)) { startTime = Timestamp.from(Instant.now()) }
             fight.phases.onEnter(phases(FightPhase.SPECTATE)) {
                 fight.event?.recordResult(fight.winner?.side)
+                // The result is taken now, the next fight may already have reset it a tick later
+                val result = Result()
                 // A tick later: the recording is closed first
-                Bukkit.getScheduler().runTask(fight.plugin, Runnable { save() })
+                Bukkit.getScheduler().runTask(fight.plugin, Runnable { save(result) })
             }
         }
     }
 
-    private fun save() {
-        val winner = fight.winner
-        val win = when (winner?.side) {
+    private class PlayerResult(val userId: Int, val blue: Boolean, val kit: String, val kills: Int, val out: Boolean)
+
+    private inner class Result {
+        val win = when (fight.winner?.side) {
             null -> 0
             TeamSide.BLUE -> 1
             TeamSide.RED -> 2
         }
+        val winReason = fight.winReason
+        val remaining = fight.timeOverCountdown?.remaining ?: 0
+        val blueLeader = leaderId(fight.teams.blue)
+        val redLeader = leaderId(fight.teams.red)
+        val blueSchematic = fight.teams.blue.schematic.id.takeIf { it != 0 }
+        val redSchematic = fight.teams.red.schematic.id.takeIf { it != 0 }
+        val players = fight.teams.flatMap { it.members }.map {
+            PlayerResult(it.userId, it.team.side == TeamSide.BLUE, it.kit.name, it.kills, !it.alive)
+        }
+        val eventFight = fight.event?.eventFight
+    }
 
+    private fun save(result: Result) {
         try {
             val fightId = FightRecord.create(
                 fight.config.Schematic.Type.toDB(),
                 fight.world.name,
                 startTime,
-                fight.timeOverCountdown?.remaining ?: 0,
-                leaderId(fight.teams.blue),
-                leaderId(fight.teams.red),
-                fight.teams.blue.schematic.id.takeIf { it != 0 },
-                fight.teams.red.schematic.id.takeIf { it != 0 },
-                win,
-                fight.winReason,
+                result.remaining,
+                result.blueLeader,
+                result.redLeader,
+                result.blueSchematic,
+                result.redSchematic,
+                result.win,
+                result.winReason,
             )
 
-            fight.teams.flatMap { it.members }.forEach {
-                FightPlayerRecord.create(fightId, it.userId, it.team.side == TeamSide.BLUE, it.kit.name, it.kills, !it.alive)
-            }
-            fight.event?.eventFight?.fight = fightId
+            result.players.forEach { FightPlayerRecord.create(fightId, it.userId, it.blue, it.kit, it.kills, it.out) }
+            result.eventFight?.fight = fightId
 
             Bukkit.getPluginManager().callEvent(FightSavedEvent(fightId))
         } catch (e: Exception) {

@@ -550,9 +550,12 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         try {
             cleanUp()
         } finally {
-            freeze.release()
-            if (fight.phase != FightPhase.SPECTATE) fight.phases.switchTo(FightPhase.SPECTATE)
-            onEnd()
+            try {
+                freeze.release()
+                if (fight.phase != FightPhase.SPECTATE) fight.phases.switchTo(FightPhase.SPECTATE)
+            } finally {
+                onEnd()
+            }
         }
     }
 
