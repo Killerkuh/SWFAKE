@@ -31,4 +31,6 @@ dependencies {
     implementation(libs.exposedDao)
     implementation(libs.exposedJdbc)
     implementation(libs.exposedTime)
+
+    testImplementation(libs.junit)
 }
