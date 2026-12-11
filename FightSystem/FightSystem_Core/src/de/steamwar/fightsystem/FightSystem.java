@@ -29,6 +29,7 @@ import de.steamwar.fightsystem.listener.ClickAnalyzer;
 import de.steamwar.fightsystem.listener.PistonListener;
 import de.steamwar.fightsystem.record.FileSource;
 import de.steamwar.fightsystem.record.GlobalRecorder;
+import de.steamwar.fightsystem.record.ScrubbableReplay;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.OneShotStateDependent;
 import de.steamwar.fightsystem.states.StateDependentListener;
@@ -141,6 +142,10 @@ public class FightSystem extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        ScrubbableReplay replay = ScrubbableReplay.current();
+        if (replay != null) {
+            replay.close();
+        }
         GlobalRecorder.getInstance().close();
         ClickAnalyzer.close();
         spigotLinker.unlink();

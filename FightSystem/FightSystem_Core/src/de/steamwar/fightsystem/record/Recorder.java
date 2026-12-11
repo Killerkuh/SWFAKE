@@ -87,6 +87,8 @@ public interface Recorder {
     }
 
     /*
+     * Note: Any packet type added here must be decoded in both PacketProcessor and ReplayTimeline.
+     *
      * PlayerJoinPacket (0x00) + int EntityId + int SWUserId
      * EntityMovePacket (0x01) + int EntityId + double x, y, z + float pitch, yaw + byte headyaw
      * EntityDespawnsPacket (0x02) + int EntityId

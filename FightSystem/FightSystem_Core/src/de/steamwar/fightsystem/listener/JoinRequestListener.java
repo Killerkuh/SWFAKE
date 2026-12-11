@@ -46,7 +46,7 @@ public class JoinRequestListener implements Listener {
         new OneShotStateDependent(ArenaMode.VariableTeams, FightState.PreLeaderSetup, () -> Bukkit.getScheduler().runTask(FightSystem.getPlugin(), JoinRequest::clearRequests));
         new OneShotStateDependent(ArenaMode.VariableTeams, FightState.PreRunning, () -> Bukkit.getScheduler().runTask(FightSystem.getPlugin(), JoinRequest::clearRequests));
 
-        new StateDependentListener(ArenaMode.VariableTeams, FightState.All, this);
+        new StateDependentListener(ArenaMode.VariableTeams.contains(Config.mode) && !Config.adminReplay(), FightState.All, this);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

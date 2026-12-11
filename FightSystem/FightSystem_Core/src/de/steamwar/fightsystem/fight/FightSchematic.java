@@ -21,6 +21,8 @@ package de.steamwar.fightsystem.fight;
 
 import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
+import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.math.Vector3;
 import com.sk89q.worldedit.math.transform.AffineTransform;
 import de.steamwar.fightsystem.ArenaMode;
 import de.steamwar.fightsystem.Config;
@@ -64,7 +66,7 @@ public class FightSchematic extends StateDependent {
     private int schematic = 0;
 
     public FightSchematic(FightTeam team, boolean usedRotate) {
-        super(ArenaMode.All, FightState.PostSchemSetup);
+        super(!Config.adminReplay(), FightState.PostSchemSetup);
         this.team = team;
         this.region = team.getSchemRegion();
         this.rotate = usedRotate;
@@ -180,17 +182,7 @@ public class FightSchematic extends StateDependent {
         }
         // TODO: Implement hull generation based on clipboard content!
         FightSystem.getHullHider().fill(team, false);
-        Vector dims = WorldeditWrapper.impl.getDimensions(clipboard);
-        WorldeditWrapper.impl.pasteClipboard(
-                clipboard,
-                new Location(Config.world, region.centerX(), region.getMinY(), region.centerZ()),
-                new Vector(
-                        Config.GameModeConfig.Schematic.PasteAligned && Config.BlueToRedX != 0 ? region.getSizeX() / 2.0 - dims.getBlockX() : -dims.getBlockX() / 2.0,
-                        Config.GameModeConfig.Arena.WaterDepth != 0 ? Config.GameModeConfig.Arena.WaterDepth - WorldeditWrapper.impl.getWaterDepth(clipboard) : 0,
-                        Config.GameModeConfig.Schematic.PasteAligned && Config.BlueToRedZ != 0 ? region.getSizeZ() / 2.0 - dims.getBlockZ() : -dims.getBlockZ() / 2.0
-                ).add(new Vector(usedRotate ? 1 : 0, 0, usedRotate ? 1 : 0)),
-                new AffineTransform().rotateY(usedRotate ? 180 : 0)
-        );
+        pasteClipboardSync();
         FightSystem.getHullHider().initialize(team);
         team.getPlayers().forEach(fightPlayer -> fightPlayer.ifAI(ai -> ai.schematic(clipboard)));
         if (ArenaMode.Check.contains(Config.mode) && !team.isBlue()) {
@@ -198,6 +190,56 @@ public class FightSchematic extends StateDependent {
         }
 
         Bukkit.getScheduler().runTaskLater(FightSystem.getPlugin(), freezer::disable, 3);
+    }
+
+    public void pasteClipboardSync() {
+        if (clipboard == null) return;
+
+        WorldeditWrapper.impl.pasteClipboard(
+                clipboard,
+                pasteLocation(),
+                pasteOffset(),
+                pasteTransform()
+        );
+    }
+
+    public Region getPasteBounds() {
+        if (clipboard == null) return Region.EMPTY;
+
+        Location position = pasteLocation();
+        Vector offset = pasteOffset();
+        AffineTransform transform = pasteTransform();
+
+        BlockVector3 pasteOrigin = WorldeditWrapper.impl.computePasteOrigin(clipboard, position, offset, transform);
+
+        Vector3 t1 = transform.apply(clipboard.getMinimumPoint().subtract(clipboard.getOrigin()).toVector3());
+        Vector3 t2 = transform.apply(clipboard.getMaximumPoint().subtract(clipboard.getOrigin()).toVector3());
+
+        int minX = pasteOrigin.x() + (int) Math.floor(Math.min(t1.x(), t2.x())) - 1;
+        int minY = Math.max(Config.world.getMinHeight(), pasteOrigin.y() + (int) Math.floor(Math.min(t1.y(), t2.y())) - 1);
+        int minZ = pasteOrigin.z() + (int) Math.floor(Math.min(t1.z(), t2.z())) - 1;
+        int maxX = pasteOrigin.x() + (int) Math.ceil(Math.max(t1.x(), t2.x())) + 2;
+        int maxY = Math.min(Config.world.getMaxHeight(), pasteOrigin.y() + (int) Math.ceil(Math.max(t1.y(), t2.y())) + 2);
+        int maxZ = pasteOrigin.z() + (int) Math.ceil(Math.max(t1.z(), t2.z())) + 2;
+
+        return new Region(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    private Location pasteLocation() {
+        return new Location(Config.world, region.centerX(), region.getMinY(), region.centerZ());
+    }
+
+    private Vector pasteOffset() {
+        Vector dims = WorldeditWrapper.impl.getDimensions(clipboard);
+        return new Vector(
+                Config.GameModeConfig.Schematic.PasteAligned && Config.BlueToRedX != 0 ? region.getSizeX() / 2.0 - dims.getBlockX() : -dims.getBlockX() / 2.0,
+                Config.GameModeConfig.Arena.WaterDepth != 0 ? Config.GameModeConfig.Arena.WaterDepth - WorldeditWrapper.impl.getWaterDepth(clipboard) : 0,
+                Config.GameModeConfig.Schematic.PasteAligned && Config.BlueToRedZ != 0 ? region.getSizeZ() / 2.0 - dims.getBlockZ() : -dims.getBlockZ() / 2.0
+        ).add(new Vector(usedRotate ? 1 : 0, 0, usedRotate ? 1 : 0));
+    }
+
+    private AffineTransform pasteTransform() {
+        return new AffineTransform().rotateY(usedRotate ? 180 : 0);
     }
 
     @Override

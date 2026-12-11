@@ -100,13 +100,17 @@ public class WorldeditWrapper {
         return depth;
     }
 
+    public BlockVector3 computePasteOrigin(Clipboard clipboard, Location position, Vector offset, AffineTransform aT) {
+        return BukkitAdapter.asVector(position).add(
+                aT.apply(Vector3.at(offset.getX(), offset.getY(), offset.getZ()).add(clipboard.getOrigin().toVector3()).subtract(clipboard.getMinimumPoint().toVector3()))
+        ).toBlockPoint();
+    }
+
     public void pasteClipboard(Clipboard clipboard, Location position, Vector offset, AffineTransform aT) {
         EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(position.getWorld()), -1);
         ClipboardHolder ch = new ClipboardHolder(clipboard);
         ch.setTransform(aT);
-        Operations.completeBlindly(ch.createPaste(e).to(BukkitAdapter.asVector(position).add(
-                aT.apply(Vector3.at(offset.getX(), offset.getY(), offset.getZ()).add(clipboard.getOrigin().toVector3()).subtract(clipboard.getMinimumPoint().toVector3()))
-        ).toBlockPoint()).build());
+        Operations.completeBlindly(ch.createPaste(e).to(computePasteOrigin(clipboard, position, offset, aT)).build());
         e.flushSession();
     }
 
