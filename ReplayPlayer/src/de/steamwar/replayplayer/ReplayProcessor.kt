@@ -133,10 +133,6 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
      */
     fun close() = source.close()
 
-    /** The replay is read to its end, the processor cleans up */
-    val finished: Boolean
-        get() = ended || source.closed
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onJoin(event: PlayerJoinEvent) = entityServer.addPlayer(event.player)
 
@@ -554,6 +550,8 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         try {
             cleanUp()
         } finally {
+            freeze.release()
+            if (fight.phase != FightPhase.SPECTATE) fight.phases.switchTo(FightPhase.SPECTATE)
             onEnd()
         }
     }
@@ -566,7 +564,6 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         entities.clear()
         nameTagEntries.forEach(nameTags::removeEntry)
         nameTagEntries.clear()
-        freeze.release()
 
         val blue = fight.teams.blue.coloredName
         val red = fight.teams.red.coloredName
@@ -576,6 +573,5 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         } else {
             fight.ui.bossBar(0.5, 0.5, LocalizedMessage("BAR_TIE", "", blue, red), LocalizedMessage("BAR_TIE", "", red, blue))
         }
-        if (fight.phase != FightPhase.SPECTATE) fight.phases.switchTo(FightPhase.SPECTATE)
     }
 }

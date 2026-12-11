@@ -100,5 +100,12 @@ class CheckServerSpec : PaperSpec({
         second.inventory.shouldContainItem(Material.LIME_DYE)
         fight.teams.blue.setReady(true)
         fight.phase shouldBe FightPhase.PRE_RUNNING
+
+        // The checker that left does not count as alive, the death of the new checker ends the test
+        fight.teams.blue.members.size shouldBe 1
+        fight.phases.switchTo(FightPhase.RUNNING)
+        second.health = 0.0
+        awaitCondition(message = "the death of the checker did not end the test") { fight.phase == FightPhase.SPECTATE }
+        fight.winner shouldBe fight.teams.red
     }
 })

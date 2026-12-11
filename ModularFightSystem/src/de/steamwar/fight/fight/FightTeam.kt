@@ -142,6 +142,15 @@ class FightTeam internal constructor(
         }
     }
 
+    /**
+     * Removes the members that left, the next round starts without them. Without the leader, the first member left
+     * leads.
+     */
+    fun removeOfflineMembers() {
+        members.filter { !it.online }.forEach { removeMember(it, it.name) }
+        if (leader == null) members.firstOrNull()?.let { setLeader(it, true) }
+    }
+
     private fun leaderLeft() {
         val next = members.firstOrNull()
         if (next != null) {

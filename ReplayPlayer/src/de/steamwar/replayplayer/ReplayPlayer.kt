@@ -50,6 +50,9 @@ class ReplayPlayer : JavaPlugin() {
     /** The arena is reset after the last live fight, the next one may start */
     private var arenaReset = true
 
+    /** The live fight that waits for the last one to end or the arena reset */
+    private var pending: Socket? = null
+
     override fun onLoad() {
         // Without a replay the server is a normal fight server, the plugin does nothing
         if (replay == 0) return
@@ -109,26 +112,24 @@ class ReplayPlayer : JavaPlugin() {
     }
 
     /**
-     * Plays the live fight if no other one runs and the arena is ready for it.
+     * Plays the live fight if no other one runs and the arena is ready for it. While the last fight still plays or the
+     * arena is reset, one fight waits for it: the fight server sends only once.
      *
      * @param retries how often the fight already waited for the last fight to end or the arena reset
      */
     private fun admit(fight: Fight, connection: Socket, retries: Int = 0) {
-        val current = current
+        if (pending != null && pending !== connection) {
+            reject(connection)
+            return
+        }
         when {
-            // The last fight is decided, its connection closes in a moment: the fight server sends only once
-            current != null && (fight.phase == FightPhase.SPECTATE || current.finished) -> retry(fight, connection, retries)
-            current != null -> reject(connection)
+            current != null -> retry(fight, connection, retries)
             arenaReset && fight.phase == FightPhase.PRE_LEADER_SETUP -> play(fight, LiveSource(connection))
-            // The arena is still being reset, the fight server sends only once
             fight.phase == FightPhase.PRE_LEADER_SETUP -> retry(fight, connection, retries)
             fight.phase == FightPhase.SPECTATE -> {
-                // The next fight starts while the last one is still shown: reset the arena now, the fight server sends
-                // only once
+                // The next fight starts while the last one is still shown: reset the arena now
                 fight.phases.switchTo(FightPhase.PRE_LEADER_SETUP)
-                Bukkit.getScheduler().runTaskLater(this, Runnable {
-                    if (current == null && fight.phase == FightPhase.PRE_LEADER_SETUP) play(fight, LiveSource(connection)) else reject(connection)
-                }, 3)
+                retry(fight, connection, retries)
             }
             else -> reject(connection)
         }
@@ -136,6 +137,7 @@ class ReplayPlayer : JavaPlugin() {
 
     private fun retry(fight: Fight, connection: Socket, retries: Int) {
         if (retries < MAX_RESET_RETRIES) {
+            pending = connection
             Bukkit.getScheduler().runTaskLater(this, Runnable { admit(fight, connection, retries + 1) }, 3)
         } else {
             reject(connection)
@@ -143,6 +145,7 @@ class ReplayPlayer : JavaPlugin() {
     }
 
     private fun reject(connection: Socket) {
+        if (pending === connection) pending = null
         try {
             connection.close()
         } catch (e: IOException) {
@@ -151,6 +154,7 @@ class ReplayPlayer : JavaPlugin() {
     }
 
     private fun play(fight: Fight, source: ReplaySource) {
+        pending = null
         current = ReplayProcessor(fight, source) { current = null }
     }
 
