@@ -20,7 +20,7 @@
 package de.steamwar.schematicsystem.commands.schematiccommand;
 
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
-import de.steamwar.inventory.SWInventory;
+import de.steamwar.inventory.SWDialog;
 import de.steamwar.network.NetworkSender;
 import de.steamwar.network.packets.client.PrepareSchemPacket;
 import de.steamwar.providers.BauServerInfo;
@@ -28,6 +28,7 @@ import de.steamwar.schematicsystem.SchematicSystem;
 import de.steamwar.schematicsystem.autocheck.AutoChecker;
 import de.steamwar.schematicsystem.autocheck.AutoCheckerResult;
 import de.steamwar.sql.*;
+import io.papermc.paper.dialog.DialogResponseView;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -394,19 +395,28 @@ public class SchematicCommandUtils {
     }
 
     public static void download(Player player, SchematicNode node) {
+        String link = downloadLink(player, node);
+        if (link == null) return;
+
+        SchematicSystem.MESSAGE.send("UTIL_DOWNLOAD_LINK", player);
+        player.sendMessage(link);
+    }
+
+    /**
+     * @return the download link of {@code node}, or null after telling the player in chat why they may not download it
+     */
+    public static String downloadLink(Player player, SchematicNode node) {
         SteamwarUser user = getUser(player);
         if (Punishment.isPunished(user, Punishment.PunishmentType.NoSchemSharing, punishment -> {
             SchematicSystem.MESSAGE.send("UTIL_DOWNLOAD_PUNISHED", player, punishment.getReason());
         })) {
-            return;
+            return null;
         }
         if (node.getOwner() != user.getId()) {
             SchematicSystem.MESSAGE.send("UTIL_DOWNLOAD_NOT_OWN", player);
-            return;
+            return null;
         }
-
-        SchematicSystem.MESSAGE.send("UTIL_DOWNLOAD_LINK", player);
-        player.sendMessage(NodeDownload.getLink(node));
+        return NodeDownload.getLink(node);
     }
 
     public static void changeType(Player player, SchematicNode node, SchematicType type, SchematicCommand.Extend extend) {
@@ -495,33 +505,34 @@ public class SchematicCommandUtils {
     }
 
     private static void submitSchemGUI(Player player, SchematicNode node, SchematicType type) {
-        SWInventory inv = new SWInventory(player, 9, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_TITLE", player));
-        inv.setItem(0, Material.OAK_SIGN, SchematicSystem.MESSAGE.parse(node.allowReplay() ? "UTIL_SUBMIT_REPLAY_ON" : "UTIL_SUBMIT_REPLAY_OFF", player), click -> {
-            node.setAllowReplay(!node.allowReplay());
-            submitSchemGUI(player, node, type);
-        });
-        inv.setItem(1, node.replaceColor() ? Material.PINK_WOOL : Material.LIGHT_GRAY_WOOL, SchematicSystem.MESSAGE.parse(node.replaceColor() ? "UTIL_SUBMIT_COLOR_ON" : "UTIL_SUBMIT_COLOR_OFF", player), click -> {
-            node.setReplaceColor(!node.replaceColor());
-            submitSchemGUI(player, node, type);
-        });
-        inv.setItem(7, Material.LIGHT_GRAY_DYE, (byte) 7, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_DIRECT", player), click -> {
+        SWDialog dialog = new SWDialog(player, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_TITLE", player));
+        dialog.text(SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_TEXT", player, node.getName(), type.name()));
+        dialog.booleanInput("allowReplay", SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_REPLAY", player), node.allowReplay());
+        dialog.booleanInput("replaceColor", SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_COLOR", player), node.replaceColor());
+        dialog.button(SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_DIRECT", player), SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_DIRECT_HOVER", player), response -> {
+            applySubmitOptions(node, response);
             GameModeConfig<Material, String> checkSchemType = SchematicSystem.getGameModeConfig(type);
             if (!autoCheckSchem(player, node, checkSchemType)) return;
 
             node.setSchemtype(type.checkType());
             SchematicSystem.MESSAGE.send(type.getManualCheck() ? "UTIL_SUBMIT_DIRECT_DONE" : "UTIL_SUBMIT_DIRECT_PLAYABLE", player);
-            player.closeInventory();
         });
-        inv.setItem(8, Material.LIME_DYE, (byte) 10, SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_EXTEND", player), click -> {
+        dialog.button(SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_EXTEND", player), SchematicSystem.MESSAGE.parse("UTIL_SUBMIT_EXTEND_HOVER", player), response -> {
+            applySubmitOptions(node, response);
             GameModeConfig<Material, String> checkSchemType = SchematicSystem.getGameModeConfig(type);
             if (!autoCheckSchem(player, node, checkSchemType)) return;
 
             NetworkSender.send(new PrepareSchemPacket(SteamwarUser.get(player.getUniqueId()).getId(), node.getId(), type.toDB()));
             SchematicSystem.MESSAGE.send("UTIL_SUBMIT_EXTEND_DONE", player);
-            player.closeInventory();
         });
-        inv.setCallback(-999, click -> player.closeInventory());
-        inv.open();
+        dialog.exit(SchematicSystem.MESSAGE.parse("CANCEL", player), () -> {
+        });
+        dialog.open();
+    }
+
+    private static void applySubmitOptions(SchematicNode node, DialogResponseView response) {
+        node.setAllowReplay(Boolean.TRUE.equals(response.getBoolean("allowReplay")));
+        node.setReplaceColor(Boolean.TRUE.equals(response.getBoolean("replaceColor")));
     }
 
     public static void quitPlayer(Player player) {

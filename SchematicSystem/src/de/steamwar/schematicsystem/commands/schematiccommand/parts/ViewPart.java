@@ -23,9 +23,9 @@ import de.steamwar.command.AbstractSWCommand;
 import de.steamwar.command.SWCommand;
 import de.steamwar.linkage.Linked;
 import de.steamwar.schematicsystem.SchematicSystem;
-import de.steamwar.schematicsystem.commands.schematiccommand.GUI;
 import de.steamwar.schematicsystem.commands.schematiccommand.SchematicCommand;
 import de.steamwar.schematicsystem.commands.schematiccommand.SchematicCommandUtils;
+import de.steamwar.schematicsystem.gui.SchematicBrowser;
 import de.steamwar.sql.NodeData;
 import de.steamwar.sql.SchematicNode;
 import de.steamwar.sql.SteamwarUser;
@@ -117,7 +117,7 @@ public class ViewPart extends SWCommand {
 
     @Register("gui")
     public void gui(Player player) {
-        GUI.list(player);
+        new SchematicBrowser(player).open();
     }
 
     @Register("download")
