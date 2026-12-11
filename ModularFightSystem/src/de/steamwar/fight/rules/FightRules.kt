@@ -104,6 +104,7 @@ class FightRules(private val fight: Fight) {
             val team = fight.team(event.player) ?: return
             event.player.gameMode = GameMode.SPECTATOR
             event.respawnLocation = team.spawn
+            if (fight.variableTeams && fight.phase in FightPhase.INGAME) fight.hotbars.spectator.give(event.player, fight.hotbars.service)
         }
 
         @EventHandler
@@ -413,7 +414,8 @@ class FightRules(private val fight: Fight) {
      * Before the fight, a player that leaves leaves the team.
      */
     private inner class SetupQuit : Listener {
-        @EventHandler
+        // Before the hiders and hotbars forget the player, leaving the team would add them again
+        @EventHandler(priority = EventPriority.LOW)
         fun onQuit(event: PlayerQuitEvent) {
             fight.team(event.player)?.removePlayer(event.player)
         }

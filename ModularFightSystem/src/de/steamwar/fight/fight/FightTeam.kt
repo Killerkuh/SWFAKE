@@ -172,7 +172,7 @@ class FightTeam internal constructor(
             hotbar.give(newLeader.player, fight.hotbars.service)
         }
 
-        if (fight.phase == FightPhase.PRE_LEADER_SETUP && opposite.leader != null && fight.settings.runsItself) {
+        if (fight.phase == FightPhase.PRE_LEADER_SETUP && opposite.leader?.online == true && fight.settings.runsItself) {
             fight.phases.switchTo(FightPhase.PRE_SCHEM_SETUP)
         }
     }

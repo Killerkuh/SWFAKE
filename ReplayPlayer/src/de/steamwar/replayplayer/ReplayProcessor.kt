@@ -364,8 +364,9 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
     }
 
     private fun relativeBlock(x: Int, y: Int, z: Int, state: Int) {
-        val turnedX = if (rotateZ) arena.region.sizeX - x else x
-        val turnedZ = if (rotateZ) arena.region.sizeZ - z else z
+        // Blocks are cells: the last cell of the turned arena is size - 1
+        val turnedX = if (rotateZ) arena.region.sizeX - 1 - x else x
+        val turnedZ = if (rotateZ) arena.region.sizeZ - 1 - z else z
         setBlock(turnedX + arena.region.minX, y + bluePasteMinY, turnedZ + arena.region.minZ, state)
     }
 

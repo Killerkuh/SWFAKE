@@ -134,7 +134,11 @@ class PhaseFlow(private val fight: Fight) {
         }
 
         override fun disable() {
-            fight.teams.flatMap { it.members }.forEach { it.stopBoardingCountdown() }
+            fight.teams.flatMap { it.members }.forEach {
+                val boarded = it.canBoard
+                it.stopBoardingCountdown()
+                if (boarded) fight.hiders.boardingEnded(it)
+            }
         }
     }
 

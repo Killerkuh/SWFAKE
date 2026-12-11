@@ -105,7 +105,8 @@ class TeamSchematic internal constructor(private val team: FightTeam) {
         fight.observers.forEach { it.schematicPasted(team, id, changedRotation) }
         if (!chosen) return
 
-        Bukkit.getScheduler().runTask(fight.plugin, Runnable { paste() })
+        // A fight driven by another plugin, like a replay, goes on with the pasted blocks right away
+        if (fight.settings.runsItself) Bukkit.getScheduler().runTask(fight.plugin, Runnable { paste() }) else paste()
     }
 
     /**

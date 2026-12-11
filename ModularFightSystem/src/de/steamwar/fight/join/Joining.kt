@@ -22,7 +22,6 @@ package de.steamwar.fight.join
 import de.steamwar.fight.fight.Fight
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.fight.fight.FightTeam
-import de.steamwar.gamecore.phase.allPhasesExcept
 import de.steamwar.gamecore.phase.phases
 import de.steamwar.sql.SteamwarUser
 import org.bukkit.event.EventHandler
@@ -46,7 +45,7 @@ class Joining(private val fight: Fight) {
                 fight.phases.listener(FightPhase.ALL, EventJoin())
             } else {
                 fight.phases.listener(phases(FightPhase.PRE_LEADER_SETUP), NormalJoin())
-                fight.phases.listener(allPhasesExcept(FightPhase.PRE_LEADER_SETUP), SpectatorJoin())
+                if (!fight.config.Arena.Leaveable) fight.phases.listener(phases(FightPhase.PRE_SCHEM_SETUP, FightPhase.POST_SCHEM_SETUP, FightPhase.PRE_RUNNING, FightPhase.RUNNING), SpectatorJoin())
                 fight.phases.listener(FightPhase.ALL, RequestCleanup())
             }
         }
@@ -112,8 +111,8 @@ class Joining(private val fight: Fight) {
         fun onLogin(loginEvent: PlayerLoginEvent) {
             if (event.spectatePort == 0) return
             val player = loginEvent.player
-            val teamId = SteamwarUser.get(player.uniqueId)!!.team
-            if (teamOf(teamId) != null || fight.isReferee(player)) return
+            val teamId = SteamwarUser.get(player.uniqueId)?.team
+            if (teamId != null && teamOf(teamId) != null || fight.isReferee(player)) return
             @Suppress("DEPRECATION")
             loginEvent.disallow(PlayerLoginEvent.Result.KICK_OTHER, fight.message.parse("NO_PARTICIPANT", player))
         }
@@ -126,7 +125,7 @@ class Joining(private val fight: Fight) {
             if (fight.phase in FightPhase.SETUP) {
                 val team = when {
                     event.bothTeamsPublic -> if (fight.teams.red.size < fight.teams.blue.size) fight.teams.red else fight.teams.blue
-                    else -> teamOf(SteamwarUser.get(player.uniqueId)!!.team)
+                    else -> SteamwarUser.get(player.uniqueId)?.team?.let { teamOf(it) }
                         ?: if (event.redTeam.teamId == 0) fight.teams.red else if (event.blueTeam.teamId == 0) fight.teams.blue else null
                 }
                 if (team != null && team.size < event.maximumTeamMembers) {

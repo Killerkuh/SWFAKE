@@ -51,6 +51,7 @@ import de.steamwar.gamecore.info.GameInfo
 import de.steamwar.gamecore.lifecycle.ServerLifecycle
 import de.steamwar.gamecore.message.LocalizedMessage
 import de.steamwar.gamecore.phase.PhaseMachine
+import de.steamwar.gamecore.phase.phases
 import de.steamwar.gamecore.team.GameTeam
 import de.steamwar.gamecore.team.TeamPair
 import de.steamwar.gamecore.team.TeamSide
@@ -151,11 +152,16 @@ class Fight internal constructor(
         listOf(ReadyCommand(this), LeaveCommand(this), KitCommand(this), SkipCommand(this), WinCommand(this)).forEach { it.register() }
         if (variableTeams) listOf(RemoveCommand(this), RequestsCommand(this)).forEach { it.register() }
         phases.onChange { _, _ -> Bukkit.getOnlinePlayers().forEach { it.updateCommands() } }
+        phases.onEnter(phases(FightPhase.PRE_LEADER_SETUP)) {
+            winner = null
+            winReason = ""
+        }
 
         if (settings.reportToLobby) FightInfoReporter(plugin) { gameInfo() }.start()
         if (settings.shutdownWhenEmpty && event == null && !config.Arena.Leaveable) ServerLifecycle.shutdownWhenEmpty(plugin)
 
-        world.setGameRule(GameRule.REDUCED_DEBUG_INFO, true)
+        // Coordinates would show where hidden tech is, checks show everything
+        world.setGameRule(GameRule.REDUCED_DEBUG_INFO, settings.techHider)
         world.setGameRule(GameRule.LOCATOR_BAR, false)
 
         if (event != null && settings.runsItself) phases.switchTo(FightPhase.PRE_SCHEM_SETUP)

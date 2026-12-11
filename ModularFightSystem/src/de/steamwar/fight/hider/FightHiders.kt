@@ -26,6 +26,7 @@ import de.steamwar.fight.event.TeamDeathEvent
 import de.steamwar.fight.event.TeamSpawnEvent
 import de.steamwar.fight.fight.Fight
 import de.steamwar.fight.fight.FightPhase
+import de.steamwar.fight.fight.FightPlayer
 import de.steamwar.fight.fight.FightTeam
 import de.steamwar.gamecore.region.Region
 import de.steamwar.hullhider.Hull
@@ -88,6 +89,15 @@ class FightHiders(private val fight: Fight) : Listener {
         if (!enabled) return
         update(player)
         reloadChunks(player, team.extendRegion)
+    }
+
+    /**
+     * The player may not board anymore, the other team is hidden again.
+     */
+    internal fun boardingEnded(fightPlayer: FightPlayer) {
+        if (!enabled || !fightPlayer.online) return
+        update(fightPlayer.player)
+        reloadChunks(fightPlayer.player, fightPlayer.team.opposite.extendRegion)
     }
 
     internal fun schematicPasting(team: FightTeam) {

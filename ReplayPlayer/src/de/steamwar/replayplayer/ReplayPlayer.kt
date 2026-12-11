@@ -107,14 +107,26 @@ class ReplayPlayer : JavaPlugin() {
      * Plays the live fight if no other one runs and the arena is ready for it.
      */
     private fun admit(fight: Fight, connection: Socket) {
-        if (current == null && arenaReset && fight.phase == FightPhase.PRE_LEADER_SETUP) {
-            play(fight, LiveSource(connection))
-        } else {
-            try {
-                connection.close()
-            } catch (e: IOException) {
-                logger.log(Level.WARNING, "Could not reject a live fight", e)
+        when {
+            current != null -> reject(connection)
+            arenaReset && fight.phase == FightPhase.PRE_LEADER_SETUP -> play(fight, LiveSource(connection))
+            fight.phase == FightPhase.SPECTATE -> {
+                // The next fight starts while the last one is still shown: reset the arena now, the fight server sends
+                // only once
+                fight.phases.switchTo(FightPhase.PRE_LEADER_SETUP)
+                Bukkit.getScheduler().runTaskLater(this, Runnable {
+                    if (current == null && fight.phase == FightPhase.PRE_LEADER_SETUP) play(fight, LiveSource(connection)) else reject(connection)
+                }, 3)
             }
+            else -> reject(connection)
+        }
+    }
+
+    private fun reject(connection: Socket) {
+        try {
+            connection.close()
+        } catch (e: IOException) {
+            logger.log(Level.WARNING, "Could not reject a live fight", e)
         }
     }
 

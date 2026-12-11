@@ -133,14 +133,16 @@ class JoinRequests(val fight: Fight) {
      * The menu of a spectator to ask to join a team.
      */
     fun openRequestMenu(player: Player) {
+        if (fight.phase == FightPhase.SPECTATE) return
         if (player in requests) {
             fight.message.sendPrefixless("JOIN_REQUEST_ALREADY", player, ChatMessageType.ACTION_BAR)
             return
         }
 
         val inventory = SWInventory(player, 9, fight.message.parse("JOIN_REQUEST_TITLE", player))
+        // A dead fighter asks to be revived in the own team
         val own = fight.team(player)
-        fight.teams.filter { it != own }.forEachIndexed { index, team ->
+        (if (own != null) listOf(own) else fight.teams.toList()).forEachIndexed { index, team ->
             val slot = if (own != null) 4 else index * 8
             val name = team.leader?.name ?: team.name
             inventory.setItem(slot, dye(team), fight.message.parse("JOIN_REQUEST_TEAM", player, team.prefix + name)) {
