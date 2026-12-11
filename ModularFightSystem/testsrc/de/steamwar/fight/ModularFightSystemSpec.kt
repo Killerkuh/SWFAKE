@@ -34,9 +34,12 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.chunk.LevelChunkSection
 import net.minecraft.world.level.chunk.PalettedContainerFactory
+import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.World
+import org.bukkit.WorldCreator
+import org.bukkit.WorldType
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerQuitEvent
 import kotlin.time.Duration.Companion.seconds
@@ -83,6 +86,10 @@ class ModularFightSystemSpec : PaperSpec({
         PlayerQuitEvent.getHandlerList().registeredListeners
             .filter { it.listener is ServerLifecycle.ShutdownWhenEmpty }
             .forEach { PlayerQuitEvent.getHandlerList().unregister(it.listener) }
+
+        // The arena is reset from the world in the folder backup, the test world has none. Created on the first reset
+        // it would be a normal world, a flat one like the test world resets the arena to what it was.
+        WorldCreator(world.name + "/backup").type(WorldType.FLAT).createWorld()?.let { Bukkit.unloadWorld(it, true) }
     }
 
     test("ModularFightSystem enables") {

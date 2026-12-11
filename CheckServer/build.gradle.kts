@@ -25,6 +25,7 @@ plugins {
     steamwar.kotlin
     id("io.papermc.paperweight.userdev")
     deploy
+    steamwar.assayer
 }
 
 deploy {
@@ -48,4 +49,36 @@ dependencies {
     compileOnly(project(":ModularFightSystem"))
     compileOnly(project(":HiderCore"))
     compileOnly(libs.fawe)
+
+    assayerPlugin(project(":GameCore"))
+    assayerPlugin(project(":ModularFightSystem"))
+    testCompileOnly(project(":GameCore"))
+    testCompileOnly(project(":ModularFightSystem"))
+}
+
+// The check server stops if the schematic to check does not exist. The test database is new on every start, a test-only
+// plugin puts the schematic into it before the ModularFightSystem starts the fight.
+val testSchematic: SourceSet by sourceSets.creating {
+    kotlin.srcDirs("testschematic/")
+    resources {
+        srcDirs("testschematic/")
+        exclude("**/*.kt")
+    }
+}
+
+dependencies {
+    "testSchematicCompileOnly"(libs.paperapi)
+    "testSchematicCompileOnly"(project(":SpigotCore", "default"))
+    "testSchematicCompileOnly"(libs.fawe)
+}
+
+val testSchematicJar = tasks.register<Jar>("testSchematicJar") {
+    archiveBaseName.set("CheckServerTestSchematic")
+    from(testSchematic.output)
+}
+
+assayer {
+    extraPlugins.from(testSchematicJar)
+    // The first schematic of the test database, created by the test-only plugin
+    jvmArgs.add("-DcheckSchemID=1")
 }

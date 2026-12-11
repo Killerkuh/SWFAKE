@@ -48,6 +48,8 @@ class ReplayPlayer : JavaPlugin() {
     private var arenaReset = true
 
     override fun onLoad() {
+        // Without a replay the server is a normal fight server, the plugin does nothing
+        if (replay == 0) return
         val live = replay < 0
         ModularFightSystem.configure {
             runsItself = false

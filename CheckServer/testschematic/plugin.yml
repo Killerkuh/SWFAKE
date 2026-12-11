@@ -1,0 +1,12 @@
+name: CheckServerTestSchematic
+version: '1.0.0'
+main: de.steamwar.checkserver.test.TestSchematicPlugin
+load: POSTWORLD
+api-version: '1.21'
+depend:
+  - SpigotCore
+  - SteamWarTestDatabase
+  - FastAsyncWorldEdit
+# The CheckServer reads the schematic when the ModularFightSystem starts the fight
+loadbefore:
+  - ModularFightSystem

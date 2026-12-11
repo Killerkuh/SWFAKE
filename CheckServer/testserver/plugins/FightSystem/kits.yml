@@ -1,0 +1,6 @@
+# Kits of the plugin tests
+Kits:
+  default:
+    Items: [ ]
+    LeaderAllowed: true
+    MemberAllowed: true

@@ -1,0 +1,224 @@
+# Game mode config of the plugin tests, in the folder the schematic types are read from: the default config with a
+# 20x20x20 schematic area of the type TestGear and a tech hider for redstone blocks
+Server:
+  # Base server folder
+  Folder: ""
+  # Server java archive
+  ServerJar: ""
+  # Available arenas
+  Maps: [ ]
+  # Names to address the game mode in the chat interface
+  ChatNames: [ ]
+  # If the game mode should be marked as a historic game mode
+  Historic: false # defaults to false if missing
+  # If ranked matches should be available for the game mode
+  Ranked: false # defaults to false if missing
+
+# Submission deadline for schematics in 'dd.MM.yyyy HH:mm' format
+Deadline: null # defaults to null if missing
+
+# The questions that have to be answered to accept the schematic
+CheckQuestions: [ ] # Disables check schem type if missing
+
+Times:
+  # Time in seconds the server stops after starting if nobody joins
+  NoPlayersOnlineDuration: 300 # defaults to 300 if missing
+  # Time in seconds the team leaders have to choose their schematic
+  PreSchemPasteDuration: 120 # defaults to 120 if missing
+  # Time in seconds for preparing
+  SetupDuration: 300 # defaults to 300 if missing
+  # Time in seconds the final countdown is long
+  PreFightDuration: 30 # defaults to 30 if missing
+  # Time in seconds to spectate the arena after the fight
+  SpectatorDuration: 30 # defaults to 30 if missing
+
+Arena:
+  # The amount of blocks the schematics should be pasted under the surface
+  WaterDepth: 0 # defaults to 0 if missing
+  # The outer border of the arena, measured in blocks around the schematic areas
+  Schem2Border:
+    x: 24 # defaults to 24 if missing
+    z: 24 # defaults to 24 if missing
+  # The offset the teams spawn relative to the center of their area
+  SpawnOffset:
+    x: 0 # defaults to 0 if missing
+    y: 0 # defaults to Schematic.Size.y if missing
+    z: 0 # defaults to 0 if missing
+  # The size of the team areas are expanded around the schematics
+  BorderFromSchematic: 2
+  # If ground walkable, teams can walk below the lower arena border during setup
+  GroundWalkable: true # defaults to true if missing
+  # Disable snow and ice melting
+  DisableSnowMelt: false # defaults to false if missing
+  # Disabled blocks from forming
+  DisabledBlockForms:
+    # For Cobble Generators
+    # - COBBLESTONE
+    # - BASALT
+    # - STONE
+    # - OBSIDIAN
+  # Disable ice specifically from forming
+  # Deprecated, add ICE to DisabledBlockForms list instead
+  DisableIceForm: false
+  # Allow leaving the arena area as spectator
+  Leaveable: false # defaults to false if missing
+  # Allow missiles to fly to the enemy and not stop at the schem border.
+  AllowMissiles: false # defaults to true if EnterStages are present otherwise 'false'
+  # Denotes that there is no floor for this GameMode
+  NoFloor: false # defaults to false if missing
+  # Allows Wind Charges to cross the Middle.
+  WindchargesCanCrossMiddle: false # defaults to false if missing
+  # Allows Wind Charge interaction with Blocks.
+  WindchargesInteractWithBlocks: false # defaults to false if missing
+  # Allows Wind Charges to leave the extended region.
+  WindchargesCanLeaveRegion: true # defaults to true
+  # Limits the amount of Wind Charges in each extended region. -1 is no limit
+  WindchargeLimit: -1 # defaults to -1
+
+Schematic:
+  # The size of the schematics
+  Size:
+    x: 20
+    y: 20
+    z: 20
+  # Used for GameModes with a technic area
+  Inset:
+    x: 0
+    z: 0
+    top: 0
+    bottom: 0
+  # The schematic type that can be chosen in this arena
+  Type: TestGear
+  # The schematic types that are also allowed to be chosen in this arena
+  SubTypes: [ ] # defaults to empty List
+  # Shortcut of the schematic type
+  Shortcut: "tg"
+  # Spigot (1.8) material for GUIs
+  Material: STONE_BUTTON # defaults to STONE_BUTTON if missing
+  # Manual check of schematic necessary
+  ManualCheck: true # defaults to true if missing
+  # If the schematics should be rotated during pasting
+  Rotate: true # defaults to true if missing
+  # If the schematics should be pasted aligned to the borders instead of centered
+  PasteAligned: false # defaults to false if missing
+  # If only public schematics are allowed
+  OnlyPublicSchematics: false # defaults to false if missing
+  # If the public only force should be completely disabled
+  IgnorePublicOnly: false # defaults to false if missing
+  # If obsidian and bedrock should be replaced during PRE_RUNNING
+  ReplaceObsidianBedrock: false # defaults to false if missing
+  # If the replacement should happen with block updates
+  ReplaceWithBlockupdates: false # defaults to false if missing
+  # If the schematic perparation arena mode is time limited
+  UnlimitedPrepare: false # defaults to false if missing
+  # Maximal amount of blocks allowed in the schematic
+  MaxBlocks: 0 # defaults to 0 (ignored) if missing
+  # Maximal blast resistance for the design blocks
+  MaxDesignBlastResistance: 100000000 # defaults to Double.MAX_VALUE if missing
+  # List of limited block materials
+  # InventoryMaterials are all disallowed by default to have any content but are unlimited in number
+  # Any Block that has more Blast Resistance than MaxBlastResistance will be defaulted to 0.
+  Limited:
+    - Blocks: [ DISPENSER ]
+      MaxCount: 64
+    - Blocks: [ DISPENSER ]
+      MaxCount: 16
+      Content:
+        Items: [ ARROW, FIRE_CHARGE ]
+        Amount: 128
+    - Blocks: [ storage ]
+      Content:
+        Items: [ TNT ]
+        Amount: 1728
+
+# The name of the game mode presented to the players
+GameName: WarGear # defaults to WarGear if missing
+# The months this game mode should be active and playable
+# The empty List means all of them
+ActiveMonths: [ ] # defaults to none if missing
+# The prefix used for team chats
+TeamChatPrefix: + # defaults to + if missing
+Blue:
+  Name: Blau # defaults to Blue if missing
+  Prefix: '§3' # defaults to '§3' if missing
+Red:
+  Name: Rot # defaults to Red if missing
+  Prefix: '§c' # defaults to '§c' if missing
+
+# The list of active win conditions
+WinConditions: # defaults to none if missing
+  - TIMEOUT
+  # - HEART_RATIO_TIMEOUT
+  # - PERCENT_TIMEOUT
+
+  - ALL_DEAD
+  # - CAPTAIN_DEAD
+
+  # - PERCENT_SYSTEM
+  # - POINTS
+  # - POINTS_AIRSHIP
+
+  # - WATER_TECH_KO
+  # - TIME_TECH_KO
+  # - PUMPKIN_TECH_KO
+
+  # - HELLS_BELLS
+  # - METEOR
+  # - PERSISTENT_DAMAGE
+  # - TNT_DISTRIBUTION
+
+WinConditionParams:
+  # The time of any of the timeout win conditions in seconds
+  TimeoutTime: 1200 # defaults to 1200 if missing
+  # The percentage when any of the percent win conditions limits or triggers a win
+  PercentWin: 7.0 # defaults to 7.0 if missing
+  # Does the percentage still change after the start of the enter phase
+  PercentEntern: true # defaults to true if missing
+  # Is Blocks a whitelist (true) or blacklist (false)
+  BlocksWhitelist: false # defaults to false if missing
+  # Special Blocks (Valid spigot material values) used by the percent win conditions
+  Blocks: [ ] # defaults to none if missing
+  # Time for being declared TechKo without a shot given.
+  TechKoTime: 90 # defaults to 90 if missing
+
+Kits:
+  # The kit file for this configuration
+  File: kits.yml # defaults to kits.yml if missing
+  # The default kit for team members
+  MemberDefault: default # defaults to default if missing
+  # The default kit for team leaders
+  LeaderDefault: default # defaults to default if missing
+  # If the personal kit system is active
+  PersonalKits: false # defaults to false if missing
+  # Items (Valid spigot material values) that are not allowed in the personal kit
+  ForbiddenItems: [ ] # defaults to none if missing
+
+# A list of integers containing the waiting time of this enter stage in the fight
+# The tests board two seconds into the fight
+EnterStages: [ 2 ] # defaults to no enter stages (empty list) if missing
+
+Techhider:
+  # The tech hider blocks/materials have to be valid lowercase minecraft material names
+  # Activates the tech hider
+  Active: true
+  # Which block the tech hider replaces to.
+  ObfuscateWith: end_stone # defaults to end_stone if missing
+  # A list of all hidden blocks. "water" results in the hiding of all waterlogged blocks as well.
+  HiddenBlocks: [ redstone_block ]
+  # The block entity contents that are hidden (here with minecraft:nametag)
+  HiddenBlockEntites: [ ] # defaults to none if missing
+
+# The following configuration must be in the world folder/config.yml
+#
+# # The lower arena border under which players get damage
+# UnderBorder: 0 # defaults to BlueCorner.y if missing
+# # The lowest corner in all axis of the blue team schematic area
+# BlueCorner:
+#   x: 0
+#   y: 0
+#   z: 0
+# # The offset between the lowest corner of the blue area and the lowest corner of the red area
+# BlueToRed:
+#   x: 0 # defaults to 0 if missing
+#   y: 0 # defaults to 0 if missing
+#   z: 0 # defaults to Schematic.Size.z + 50 if missing

@@ -25,6 +25,7 @@ plugins {
     steamwar.kotlin
     id("io.papermc.paperweight.userdev")
     deploy
+    steamwar.assayer
 }
 
 deploy {
@@ -48,4 +49,11 @@ dependencies {
     compileOnly(project(":ModularFightSystem"))
     compileOnly(project(":HiderCore"))
     compileOnly(libs.fawe)
+
+    // The specs record a fight and play it back
+    assayerPlugin(project(":GameCore"))
+    assayerPlugin(project(":ModularFightSystem"))
+    assayerPlugin(project(":ReplayRecorder"))
+    testCompileOnly(project(":GameCore"))
+    testCompileOnly(project(":ModularFightSystem"))
 }
