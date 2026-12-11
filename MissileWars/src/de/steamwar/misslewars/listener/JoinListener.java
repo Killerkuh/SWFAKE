@@ -68,9 +68,9 @@ public class JoinListener extends BasicListener {
         if (teamId != Config.EventTeamRedID && teamId != Config.EventTeamBlueID) {
             teamId = 0;
         }
-        if (teamId == Config.EventTeamRedID && MissileWars.getRedTeam().size() < Config.MaximumTeamMembers) {
+        if (teamId == Config.EventTeamRedID && MissileWars.getRedTeam().getSize() < Config.MaximumTeamMembers) {
             MissileWars.getRedTeam().join(p);
-        } else if (teamId == Config.EventTeamBlueID && MissileWars.getBlueTeam().size() < Config.MaximumTeamMembers) {
+        } else if (teamId == Config.EventTeamBlueID && MissileWars.getBlueTeam().getSize() < Config.MaximumTeamMembers) {
             MissileWars.getBlueTeam().join(p);
         } else {
             p.teleport(MissileWars.getRedTeam().getSpawn().toVector().midpoint(MissileWars.getBlueTeam().getSpawn().toVector()).toLocation(p.getWorld()));
@@ -88,13 +88,13 @@ public class JoinListener extends BasicListener {
     }
 
     private static void joinNormal(Player p) {
-        if (MissileWars.getRedTeam().size() == MissileWars.getBlueTeam().size()) {
+        if (MissileWars.getRedTeam().getSize() == MissileWars.getBlueTeam().getSize()) {
             if (Math.random() > 0.5) {
                 MissileWars.getRedTeam().join(p);
             } else {
                 MissileWars.getBlueTeam().join(p);
             }
-        } else if (MissileWars.getRedTeam().size() < MissileWars.getBlueTeam().size()) {
+        } else if (MissileWars.getRedTeam().getSize() < MissileWars.getBlueTeam().getSize()) {
             MissileWars.getRedTeam().join(p);
         } else {
             MissileWars.getBlueTeam().join(p);

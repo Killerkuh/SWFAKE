@@ -24,6 +24,7 @@ import de.steamwar.misslewars.FightState;
 import de.steamwar.misslewars.MWTeam;
 import de.steamwar.misslewars.MissileWars;
 import de.steamwar.misslewars.items.SpecialItem;
+import kotlin.Unit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -48,13 +49,11 @@ public class ItemListener extends BasicListener {
 
     public ItemListener() {
         super(EnumSet.of(FightState.FIGHTING));
-    }
-
-    @Override
-    public void enable() {
-        super.enable();
-        RED_ITEMS.clear();
-        BLUE_ITEMS.clear();
+        MissileWars.getPhases().onEnter(EnumSet.of(FightState.FIGHTING), () -> {
+            RED_ITEMS.clear();
+            BLUE_ITEMS.clear();
+            return Unit.INSTANCE;
+        });
     }
 
     @EventHandler

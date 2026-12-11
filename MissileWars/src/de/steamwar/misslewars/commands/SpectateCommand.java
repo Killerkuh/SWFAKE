@@ -40,7 +40,7 @@ public class SpectateCommand extends SWCommand {
     public void onCommand(@Validator Player player) {
         MWTeam mwTeam = MissileWars.getTeam(player);
         if (mwTeam == null) return;
-        if (mwTeam.size() == 1) {
+        if (mwTeam.getSize() == 1) {
             player.sendMessage("§cDu bist alleine im Team, zuschauen ist daher nicht möglich.");
             return;
         }

@@ -19,23 +19,23 @@
 
 package de.steamwar.misslewars.countdowns;
 
+import de.steamwar.gamecore.phase.PhaseFeature;
 import de.steamwar.linkage.Linked;
 import de.steamwar.misslewars.Config;
 import de.steamwar.misslewars.FightState;
 import de.steamwar.misslewars.MissileWars;
-import de.steamwar.misslewars.StateDependent;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.EnumSet;
 
 @Linked
-public class WaitingCountdown extends StateDependent {
+public class WaitingCountdown implements PhaseFeature {
 
     private BukkitTask task;
 
     public WaitingCountdown() {
-        super(EnumSet.of(FightState.WAITING));
+        MissileWars.getPhases().bind(EnumSet.of(FightState.WAITING), this);
     }
 
     @Override

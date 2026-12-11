@@ -23,29 +23,29 @@ import de.steamwar.linkage.Linked;
 import de.steamwar.misslewars.Config;
 import de.steamwar.misslewars.FightState;
 import de.steamwar.misslewars.MissileWars;
-import de.steamwar.misslewars.StateDependent;
 import de.steamwar.misslewars.items.SpecialItem;
-import org.bukkit.Bukkit;
+import kotlin.Unit;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.EnumSet;
 
 @Linked
-public class ItemCountdown extends StateDependent {
+public class ItemCountdown {
 
-    private BukkitTask task;
     private int lastTime = 0;
     private int currenTime = 0;
 
     public ItemCountdown() {
-        super(EnumSet.of(FightState.FIGHTING));
+        MissileWars.getPhases().task(EnumSet.of(FightState.FIGHTING), 0, 1, () -> {
+            run();
+            return Unit.INSTANCE;
+        });
     }
 
     private void run() {
         currenTime++;
 
-        int teamCount = Math.max(MissileWars.getBlueTeam().size(), MissileWars.getRedTeam().size());
+        int teamCount = Math.max(MissileWars.getBlueTeam().getSize(), MissileWars.getRedTeam().getSize());
         if (teamCount == 0) return;
         int timeDelay = Config.ItemTime / teamCount;
 
@@ -59,15 +59,5 @@ public class ItemCountdown extends StateDependent {
 
         MissileWars.getBlueTeam().countdown(timeDelay, currenTime - lastTime);
         MissileWars.getRedTeam().countdown(timeDelay, currenTime - lastTime);
-    }
-
-    @Override
-    public void enable() {
-        task = Bukkit.getScheduler().runTaskTimer(MissileWars.getPlugin(), this::run, 0, 1);
-    }
-
-    @Override
-    public void disable() {
-        if (task != null && !task.isCancelled()) task.cancel();
     }
 }

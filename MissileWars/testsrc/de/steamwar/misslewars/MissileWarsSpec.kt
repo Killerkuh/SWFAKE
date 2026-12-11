@@ -19,34 +19,20 @@
 package de.steamwar.misslewars
 
 import de.chaoscaot.assayer.*
-import de.steamwar.misslewars.listener.ConnectionListener
-import de.steamwar.misslewars.listener.WaitingListener
+import de.steamwar.gamecore.lifecycle.ServerLifecycle
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.EventHandler
-import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.scoreboard.Team
 import kotlin.time.Duration.Companion.seconds
 
 class MissileWarsSpec : PaperSpec({
     beforeAll {
-        // MissileWars stops the server when the last player leaves, the specs need it after their players left.
-        // The state changes register the WaitingListener again, so its quit handler is removed every tick.
-        val missileWars = plugin("MissileWars")
-        missileWars.server.scheduler.runTaskTimer(missileWars, Runnable {
-            PlayerQuitEvent.getHandlerList().registeredListeners
-                .filter { it.listener is ConnectionListener || it.listener is WaitingListener }
-                .forEach { PlayerQuitEvent.getHandlerList().unregister(it) }
-        }, 0, 1)
-        // The team handling of the removed ConnectionListener.onLeave without the shutdown
-        missileWars.server.pluginManager.registerEvents(object : Listener {
-            @EventHandler
-            fun onQuit(event: PlayerQuitEvent) {
-                MWTeam.removeInvitations(event.player)
-                MissileWars.leave(event.player)
-            }
-        }, missileWars)
+        // MissileWars stops the server when the last player leaves, the specs need it after their players left
+        PlayerQuitEvent.getHandlerList().registeredListeners
+            .filter { it.listener is ServerLifecycle.ShutdownWhenEmpty }
+            .forEach { PlayerQuitEvent.getHandlerList().unregister(it) }
     }
 
     // The arena reset after a round generates the backup world of the test world, which takes a few seconds
@@ -54,8 +40,6 @@ class MissileWarsSpec : PaperSpec({
         awaitCondition(timeout = 30.seconds, message = "MissileWars is back in the waiting state") {
             MissileWars.getFightState() == FightState.WAITING
         }
-        // Let the quit handler removal run after the state change registered the WaitingListener again
-        awaitTicks(2)
     }
 
     fun Player.team() = MissileWars.getTeam(this)
@@ -74,6 +58,24 @@ class MissileWarsSpec : PaperSpec({
             player.location.distance(team.spawn) shouldBe 0.0
         }
         MissileWars.getFightState() shouldBe FightState.WAITING
+    }
+
+    test("the scoreboard team colors the player and keeps the name tags visible") {
+        awaitWaiting()
+        val player = player()
+        eventually {
+            val team = player.team() ?: throw AssertionError("${player.name} is in no team")
+            team.scoreboardTeam.hasEntry(player.name) shouldBe true
+            team.scoreboardTeam.getOption(Team.Option.NAME_TAG_VISIBILITY) shouldBe Team.OptionStatus.ALWAYS
+            // The legacy display name ends with the color of the scoreboard team
+            player.displayName.startsWith(team.prefix + player.name) shouldBe true
+        }
+        val team = player.team()!!
+        player.quit()
+        eventually {
+            team.scoreboardTeam.hasEntry(player.name) shouldBe false
+            (player in team) shouldBe false
+        }
     }
 
     test("a second player joins the other team and starts the round") {

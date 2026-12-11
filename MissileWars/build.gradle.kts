@@ -31,9 +31,12 @@ dependencies {
     compileOnly(libs.classindex)
     annotationProcessor(libs.classindex)
     compileOnly(project(":SpigotCore", "default"))
-
+    compileOnly(project(":GameCore"))
 
     compileOnly(libs.fawe)
+
+    assayerPlugin(project(":GameCore"))
+    testCompileOnly(project(":GameCore"))
 }
 
 tasks.register<FightServer>("MissileWars21") {

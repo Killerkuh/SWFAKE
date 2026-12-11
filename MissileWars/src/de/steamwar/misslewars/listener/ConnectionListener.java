@@ -24,7 +24,6 @@ import de.steamwar.misslewars.Config;
 import de.steamwar.misslewars.FightState;
 import de.steamwar.misslewars.MWTeam;
 import de.steamwar.misslewars.MissileWars;
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -54,10 +53,6 @@ public class ConnectionListener extends BasicListener {
     public void onLeave(PlayerQuitEvent e) {
         MWTeam.removeInvitations(e.getPlayer());
         MissileWars.leave(e.getPlayer());
-
-        if (Bukkit.getOnlinePlayers().isEmpty() || (Bukkit.getOnlinePlayers().contains(e.getPlayer()) && Bukkit.getOnlinePlayers().size() == 1)) {
-            Bukkit.shutdown();
-        }
     }
 
 }

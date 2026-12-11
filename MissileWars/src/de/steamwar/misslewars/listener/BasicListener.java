@@ -21,27 +21,16 @@ package de.steamwar.misslewars.listener;
 
 import de.steamwar.misslewars.FightState;
 import de.steamwar.misslewars.MissileWars;
-import de.steamwar.misslewars.StateDependent;
-import org.bukkit.Bukkit;
-import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 
 import java.util.Set;
 
-public abstract class BasicListener extends StateDependent implements Listener {
-
+/**
+ * A listener that is registered while the fight is in one of the active states.
+ */
+public abstract class BasicListener implements Listener {
 
     protected BasicListener(final Set<FightState> active) {
-        super(active);
-    }
-
-    @Override
-    public void enable() {
-        Bukkit.getPluginManager().registerEvents(this, MissileWars.getPlugin());
-    }
-
-    @Override
-    public void disable() {
-        HandlerList.unregisterAll(this);
+        MissileWars.getPhases().listener(active, this);
     }
 }

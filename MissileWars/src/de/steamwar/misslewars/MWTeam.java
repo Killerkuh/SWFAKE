@@ -19,8 +19,9 @@
 
 package de.steamwar.misslewars;
 
+import de.steamwar.gamecore.team.GameTeam;
+import de.steamwar.gamecore.team.TeamMember;
 import lombok.Getter;
-import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -31,10 +32,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scoreboard.Team;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
-public class MWTeam {
+public class MWTeam extends GameTeam<MWTeam.Member> {
     public static final ItemStack bow = new ItemStack(Material.BOW);
 
     static {
@@ -47,31 +49,31 @@ public class MWTeam {
         bow.setItemMeta(bowMeta);
     }
 
-    private final String color;
-    private final String teamName;
-    private final Team sbteam; //scoreboard-Team
     @Getter
     private final Location spawn;
     @Getter
     private final int portalZ;
 
+    /**
+     * The players in the order they get the next items
+     */
     @Getter
     private final LinkedList<Player> players = new LinkedList<>();
     private final Set<Player> openInvitations = new HashSet<>();
 
     MWTeam(String color, Location spawn, String teamName, int portalZ) {
-        this.teamName = teamName;
-        this.color = color;
+        super(teamName, teamName, color.charAt(1));
         this.spawn = spawn;
         this.portalZ = portalZ;
-        if (FightScoreboard.getScoreboard().getTeam(teamName) == null) {
-            sbteam = FightScoreboard.getScoreboard().registerNewTeam(teamName);
-        } else {
-            sbteam = FightScoreboard.getScoreboard().getTeam(teamName);
+        // The name tags of the enemies stay visible
+        getScoreboardTeam().setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
+    }
+
+    public record Member(Player player) implements TeamMember {
+        @Override
+        public @NotNull UUID getUuid() {
+            return player.getUniqueId();
         }
-        assert sbteam != null;
-        sbteam.setAllowFriendlyFire(false);
-        sbteam.setColor(ChatColor.getByChar(color.charAt(1)));
     }
 
     public void countdown(int timeDelay, int offset) {
@@ -164,12 +166,8 @@ public class MWTeam {
 
     public void teamScoreboard(HashMap<String, Integer> data) {
         players.forEach(player -> {
-            data.put(getColorCode() + player.getName(), 1);
+            data.put(getPrefix() + player.getName(), 1);
         });
-    }
-
-    public int size() {
-        return players.size();
     }
 
     public void join(Player p) {
@@ -177,8 +175,8 @@ public class MWTeam {
         p.teleport(spawn);
         p.setGameMode(GameMode.SURVIVAL);
         p.getInventory().setItem(0, bow);
-        sbteam.addPlayer(p);
-        p.setDisplayName(color + p.getName());
+        putMember(new Member(p), p.getName());
+        p.setDisplayName(getPrefix() + p.getName());
         if (MissileWars.getFightState() == FightState.WAITING && !enemy().players.isEmpty()) {
             MissileWars.startRound();
         }
@@ -202,7 +200,7 @@ public class MWTeam {
             MissileWars.end(WinReasons.NO_ENEMY, enemy());
         }
 
-        sbteam.removePlayer(p);
+        removeMember(new Member(p), p.getName());
     }
 
     public void reset() {
@@ -226,24 +224,11 @@ public class MWTeam {
     }
 
     private MWTeam enemy() {
-        if (this == MissileWars.getRedTeam()) return MissileWars.getBlueTeam();
-        return MissileWars.getRedTeam();
-    }
-
-    public String getColorCode() {
-        return color;
-    }
-
-    public boolean hasPlayer(Player p) {
-        return players.contains(p);
+        return MissileWars.getTeams().opposite(this);
     }
 
     public boolean hasInvite(Player p) {
         return openInvitations.contains(p);
-    }
-
-    public String getColoredName() {
-        return color + teamName;
     }
 
     public static void removeInvitations(Player p) {

@@ -19,20 +19,24 @@
 
 package de.steamwar.misslewars.countdowns;
 
+import de.steamwar.gamecore.phase.PhaseFeature;
+import de.steamwar.gamecore.region.Region;
+import de.steamwar.gamecore.world.ArenaReset;
 import de.steamwar.linkage.Linked;
 import de.steamwar.misslewars.*;
+import kotlin.Unit;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.EnumSet;
 
 @Linked
-public class EndCountdown extends StateDependent {
+public class EndCountdown implements PhaseFeature {
 
     private BukkitTask task;
 
     public EndCountdown() {
-        super(EnumSet.of(FightState.END));
+        MissileWars.getPhases().bind(EnumSet.of(FightState.END), this);
     }
 
     @Override
@@ -45,7 +49,9 @@ public class EndCountdown extends StateDependent {
     }
 
     private void restart() {
-        FightWorld.resetWorld();
+        // Every chunk the arena touches, up to the chunk of the maximum coordinate rounded up
+        Region chunks = new Region(Config.ArenaMinX, 0, Config.ArenaMinZ, Config.ArenaMaxX + 15, 0, Config.ArenaMaxZ + 15);
+        ArenaReset.INSTANCE.reset(Bukkit.getWorlds().get(0), chunks, entity -> true, () -> Unit.INSTANCE);
         MissileWars.waiting();
     }
 

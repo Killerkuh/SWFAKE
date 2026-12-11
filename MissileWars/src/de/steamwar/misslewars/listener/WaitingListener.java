@@ -21,10 +21,8 @@ package de.steamwar.misslewars.listener;
 
 import de.steamwar.linkage.Linked;
 import de.steamwar.misslewars.FightState;
-import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.EnumSet;
 
@@ -32,13 +30,6 @@ import java.util.EnumSet;
 public class WaitingListener extends BasicListener {
     public WaitingListener() {
         super(EnumSet.of(FightState.WAITING));
-    }
-
-    @EventHandler
-    public void onDisconnect(PlayerQuitEvent e) {
-        if (Bukkit.getOnlinePlayers().isEmpty() || (Bukkit.getOnlinePlayers().contains(e.getPlayer()) && Bukkit.getOnlinePlayers().size() == 1)) {
-            Bukkit.shutdown();
-        }
     }
 
     @EventHandler

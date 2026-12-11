@@ -27,10 +27,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.scoreboard.Scoreboard;
 
 import java.util.HashMap;
-import java.util.Objects;
 
 /**
  * Modified Version of the Fight-System Scoreboard
@@ -41,8 +39,6 @@ public class FightScoreboard implements Listener {
     public FightScoreboard() {
         Bukkit.getPluginManager().registerEvents(this, MissileWars.getPlugin());
     }
-
-    private static final Scoreboard scoreboard = Objects.requireNonNull(Bukkit.getScoreboardManager()).getMainScoreboard();
 
     private static long startTime = 0;
 
@@ -81,10 +77,6 @@ public class FightScoreboard implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         SWScoreboard.impl.removeScoreboard(event.getPlayer());
-    }
-
-    static Scoreboard getScoreboard() {
-        return scoreboard;
     }
 
     static void startTime() {

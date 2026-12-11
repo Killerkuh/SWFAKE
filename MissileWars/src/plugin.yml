@@ -10,6 +10,8 @@ api-version: "1.13"
 depend:
   - WorldEdit
   - SpigotCore
+  - KotlinCore
+  - GameCore
 commands:
   spectate:
   invite:

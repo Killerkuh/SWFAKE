@@ -19,6 +19,7 @@
 
 package de.steamwar.misslewars;
 
+import de.steamwar.gamecore.config.WorldConfig;
 import de.steamwar.sql.Event;
 import de.steamwar.sql.EventFight;
 import de.steamwar.sql.Team;
@@ -75,7 +76,7 @@ public class Config {
     public static final int MaximumTeamMembers;
 
     static {
-        File configfile = new File(Bukkit.getServer().getLevelDirectory().toFile(), "config.yml");
+        File configfile = WorldConfig.INSTANCE.file("config.yml");
         if (!configfile.exists()) {
             Bukkit.getLogger().log(Level.SEVERE, "Config fehlt!");
             Bukkit.shutdown();
@@ -108,17 +109,13 @@ public class Config {
         BluePortalZ = blue.getInt("PortalZ");
         BlueSpawn = new Location(Bukkit.getWorlds().get(0), blue.getDouble("SpawnX"), blue.getDouble("SpawnY"), blue.getDouble("SpawnZ"), (float) blue.getDouble("SpawnYaw"), (float) blue.getDouble("SpawnPitch"));
 
-        String blueLeader = System.getProperty("blueLeader", null);
-        String redLeader = System.getProperty("redLeader", null);
-        if (blueLeader != null) BlueLeader = UUID.fromString(blueLeader);
-        else BlueLeader = null;
-        if (redLeader != null) RedLeader = UUID.fromString(redLeader);
-        else RedLeader = null;
+        BlueLeader = WorldConfig.INSTANCE.uuidArgument("blueLeader");
+        RedLeader = WorldConfig.INSTANCE.uuidArgument("redLeader");
 
         Barrier = config.getBoolean("Barrier", false);
         Space = config.getBoolean("Space", false);
 
-        EventKampfID = Integer.parseInt(System.getProperty("fightID", "0"));
+        EventKampfID = WorldConfig.INSTANCE.intArgument("fightID", 0);
         if (EventKampfID >= 1) {
             EventKampf = EventFight.byId(EventKampfID);
             if (EventKampf == null) {

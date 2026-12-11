@@ -19,7 +19,12 @@
 
 package de.steamwar.misslewars;
 
-import de.steamwar.core.WorldIdentifier;
+import de.steamwar.gamecore.info.FightInfoReporter;
+import de.steamwar.gamecore.info.FightInfoReporterKt;
+import de.steamwar.gamecore.info.GameInfo;
+import de.steamwar.gamecore.lifecycle.ServerLifecycle;
+import de.steamwar.gamecore.phase.PhaseMachine;
+import de.steamwar.gamecore.team.TeamPair;
 import de.steamwar.linkage.AbstractLinker;
 import de.steamwar.linkage.SpigotLinker;
 import de.steamwar.misslewars.items.CustomItem;
@@ -33,15 +38,16 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class MissileWars extends JavaPlugin {
     private static MissileWars plugin;
-    private static MWTeam redTeam; //red has South side -> spawns missles towards north
-    private static MWTeam blueTeam;
-    private static FightState fightState;
+    private static TeamPair<MWTeam> teams; //red has South side -> spawns missles towards north
+    private static PhaseMachine<FightState> phases;
 
     /**
      * create teams, ect
@@ -49,18 +55,17 @@ public class MissileWars extends JavaPlugin {
     @Override
     public void onLoad() {
         plugin = this;
-        fightState = FightState.WAITING;
     }
 
     @Override
     public void onEnable() {
-        redTeam = new MWTeam(Config.TeamRedColor, Config.RedSpawn, Config.TeamRedName, Config.RedPortalZ);
-        blueTeam = new MWTeam(Config.TeamBlueColor, Config.BlueSpawn, Config.TeamBlueName, Config.BluePortalZ);
+        phases = new PhaseMachine<>(this, FightState.WAITING);
+        teams = new TeamPair<>(
+                new MWTeam(Config.TeamBlueColor, Config.BlueSpawn, Config.TeamBlueName, Config.BluePortalZ),
+                new MWTeam(Config.TeamRedColor, Config.RedSpawn, Config.TeamRedName, Config.RedPortalZ)
+        );
 
-        String arenaMap = System.getProperty("arenaMap");
-        if (arenaMap != null) {
-            WorldIdentifier.setArena(arenaMap);
-        }
+        ServerLifecycle.INSTANCE.applyArenaMap();
 
         SpigotLinker spigotLinker = new SpigotLinker(this, null) {
             @Override
@@ -79,7 +84,10 @@ public class MissileWars extends JavaPlugin {
         Missile.init();
         CustomItem.init();
 
-        StateDependent.setupState(fightState);
+        ServerLifecycle.INSTANCE.shutdownWhenEmpty(this);
+        blueLeader = Config.BlueLeader != null ? SteamwarUser.get(Config.BlueLeader).getId() : 0;
+        redLeader = Config.RedLeader != null ? SteamwarUser.get(Config.RedLeader).getId() : 0;
+        new FightInfoReporter(this, MissileWars::gameInfo).start();
 
         Bukkit.getWorlds().forEach(world -> {
             world.setGameRule(GameRule.KEEP_INVENTORY, true);
@@ -91,9 +99,8 @@ public class MissileWars extends JavaPlugin {
     }
 
     public static void waiting() {
-        if (fightState == FightState.END) {
-            fightState = FightState.WAITING;
-            StateDependent.setupState(fightState);
+        if (getFightState() == FightState.END) {
+            phases.switchTo(FightState.WAITING);
 
             SlowMoRunner.resetSlowMoTime();
 
@@ -103,8 +110,8 @@ public class MissileWars extends JavaPlugin {
                 Config.BlueLeader = null;
             }
 
-            redTeam.reset();
-            blueTeam.reset();
+            getRedTeam().reset();
+            getBlueTeam().reset();
         }
     }
 
@@ -112,10 +119,10 @@ public class MissileWars extends JavaPlugin {
      * call to change fightstate from WAITING to INGAME
      */
     static void startRound() {
-        if (fightState != FightState.WAITING) // anti dual-call
+        if (getFightState() != FightState.WAITING) // anti dual-call
             return;
-        fightState = FightState.FIGHTING;
-        StateDependent.setupState(fightState);
+        FightScoreboard.startTime();
+        phases.switchTo(FightState.FIGHTING);
     }
 
     /**
@@ -125,22 +132,21 @@ public class MissileWars extends JavaPlugin {
      * @param winner Gewinner (oder null)
      */
     public static void end(WinReasons reason, MWTeam winner) {
-        if (fightState == FightState.END) //verhindern dass es mehrfach gecallt wird
+        if (getFightState() == FightState.END) //verhindern dass es mehrfach gecallt wird
             return;
-        fightState = FightState.END;
-        StateDependent.setupState(fightState);
+        phases.switchTo(FightState.END);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.playSound(player.getLocation(), Sound.ENTITY_ENDER_DRAGON_DEATH, 100f, 1f);
             player.setGameMode(GameMode.SPECTATOR);
         }
 
-        byte ergebnis = winner == blueTeam ? (byte) 1 : (byte) 2;
+        byte ergebnis = winner == getBlueTeam() ? (byte) 1 : (byte) 2;
         if (Config.isEvent()) {
             Config.EventKampf.setErgebnis(ergebnis);
         }
         if (Config.isEvent() || Config.isChallenge()) {
-            FightEndsPacket packet = FightEndsPacket.builder().gameMode("MissileWars").duration((int) ((System.currentTimeMillis() - FightScoreboard.getStartTime()) / 1000)).win(ergebnis).bluePlayers(blueTeam.getPlayers().stream().map(Player::getUniqueId).map(SteamwarUser::get).map(SteamwarUser::getId).collect(Collectors.toList())).redPlayers(redTeam.getPlayers().stream().map(Player::getUniqueId).map(SteamwarUser::get).map(SteamwarUser::getId).collect(Collectors.toList())).blueSchem(-1).redSchem(-1).build();
+            FightEndsPacket packet = FightEndsPacket.builder().gameMode("MissileWars").duration((int) ((System.currentTimeMillis() - FightScoreboard.getStartTime()) / 1000)).win(ergebnis).bluePlayers(getBlueTeam().getPlayers().stream().map(Player::getUniqueId).map(SteamwarUser::get).map(SteamwarUser::getId).collect(Collectors.toList())).redPlayers(getRedTeam().getPlayers().stream().map(Player::getUniqueId).map(SteamwarUser::get).map(SteamwarUser::getId).collect(Collectors.toList())).blueSchem(-1).redSchem(-1).build();
             NetworkSender.send(packet);
         }
 
@@ -155,37 +161,76 @@ public class MissileWars extends JavaPlugin {
         }
     }
 
+    // The lobby gets the leaders the server was started with
+    private static int blueLeader;
+    private static int redLeader;
+
+    private static GameInfo gameInfo() {
+        if (Config.test()) {
+            return null;
+        }
+
+        int countdown = FightScoreboard.getStartTime() == 0 ? 0 : (int) ((System.currentTimeMillis() - FightScoreboard.getStartTime()) / 1000);
+        return new GameInfo(
+                "missilewars",
+                Bukkit.getWorlds().get(0).getName(),
+                getBlueTeam().getColoredName(),
+                getRedTeam().getColoredName(),
+                getFightState().name().toLowerCase(),
+                countdown,
+                blueLeader,
+                redLeader,
+                0,
+                0,
+                userIds(getBlueTeam()),
+                userIds(getRedTeam()),
+                Bukkit.getServer().getName()
+        );
+    }
+
+    private static List<Integer> userIds(MWTeam team) {
+        return team.getPlayers().stream().map(FightInfoReporterKt::getUserId).filter(Objects::nonNull).collect(Collectors.toList());
+    }
+
     public static MissileWars getPlugin() {
         return plugin;
     }
 
+    public static PhaseMachine<FightState> getPhases() {
+        return phases;
+    }
+
     public static FightState getFightState() {
-        return fightState;
+        return phases.getCurrent();
+    }
+
+    public static TeamPair<MWTeam> getTeams() {
+        return teams;
     }
 
     public static MWTeam getRedTeam() {
-        return redTeam;
+        return teams.getRed();
     }
 
     public static MWTeam getBlueTeam() {
-        return blueTeam;
+        return teams.getBlue();
     }
 
     public static MWTeam getTeam(Player p) {
-        if (blueTeam.hasPlayer(p)) return blueTeam;
-        if (redTeam.hasPlayer(p)) return redTeam;
-        return null;
+        return teams.of(p);
     }
 
     public static MWTeam getInvitation(Player p) {
-        if (blueTeam.hasInvite(p)) return blueTeam;
-        if (redTeam.hasInvite(p)) return redTeam;
+        for (MWTeam team : teams) {
+            if (team.hasInvite(p)) return team;
+        }
         return null;
     }
 
     public static void leave(Player p) {
-        MissileWars.getBlueTeam().leave(p);
-        MissileWars.getRedTeam().leave(p);
+        for (MWTeam team : teams) {
+            team.leave(p);
+        }
     }
 
 }
