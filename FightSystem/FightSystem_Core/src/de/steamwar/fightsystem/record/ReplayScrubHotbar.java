@@ -22,6 +22,8 @@ package de.steamwar.fightsystem.record;
 import de.steamwar.core.SWPlayer;
 import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.fight.Kit;
+import de.steamwar.sql.SteamwarUser;
+import de.steamwar.sql.UserPerm;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -96,7 +98,7 @@ public class ReplayScrubHotbar implements Listener {
             return false;
         }
         enableForPlayer(player);
-        return true;
+        return isEnabled(player);
     }
 
     public boolean isEnabled(Player player) {
@@ -132,7 +134,16 @@ public class ReplayScrubHotbar implements Listener {
         }
     }
 
+    private boolean hasModerationPermission(Player player) {
+        SteamwarUser user = SteamwarUser.get(player.getUniqueId());
+        return user != null && user.hasPerm(UserPerm.MODERATION);
+    }
+
     private void enableForPlayer(Player player) {
+        if (!hasModerationPermission(player)) {
+            clearScrubItems(player);
+            return;
+        }
         SWPlayer swPlayer = SWPlayer.of(player);
         if (swPlayer.getComponent(HotbarState.class).isPresent()) {
             return;
