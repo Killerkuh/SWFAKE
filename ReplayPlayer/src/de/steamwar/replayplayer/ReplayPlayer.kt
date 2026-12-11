@@ -33,7 +33,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.logging.Level
 
-/** How often a live fight waits three ticks for the arena reset before it is rejected */
+/** How often a live fight waits three ticks for the last fight to end and the arena reset before it is rejected */
 private const val MAX_RESET_RETRIES = 20
 
 /**
@@ -111,20 +111,17 @@ class ReplayPlayer : JavaPlugin() {
     /**
      * Plays the live fight if no other one runs and the arena is ready for it.
      *
-     * @param retries how often the fight already waited for the arena reset
+     * @param retries how often the fight already waited for the last fight to end or the arena reset
      */
     private fun admit(fight: Fight, connection: Socket, retries: Int = 0) {
+        val current = current
         when {
+            // The last fight is decided, its connection closes in a moment: the fight server sends only once
+            current != null && (fight.phase == FightPhase.SPECTATE || current.finished) -> retry(fight, connection, retries)
             current != null -> reject(connection)
             arenaReset && fight.phase == FightPhase.PRE_LEADER_SETUP -> play(fight, LiveSource(connection))
-            fight.phase == FightPhase.PRE_LEADER_SETUP -> {
-                // The arena is still being reset, the fight server sends only once
-                if (retries < MAX_RESET_RETRIES) {
-                    Bukkit.getScheduler().runTaskLater(this, Runnable { admit(fight, connection, retries + 1) }, 3)
-                } else {
-                    reject(connection)
-                }
-            }
+            // The arena is still being reset, the fight server sends only once
+            fight.phase == FightPhase.PRE_LEADER_SETUP -> retry(fight, connection, retries)
             fight.phase == FightPhase.SPECTATE -> {
                 // The next fight starts while the last one is still shown: reset the arena now, the fight server sends
                 // only once
@@ -134,6 +131,14 @@ class ReplayPlayer : JavaPlugin() {
                 }, 3)
             }
             else -> reject(connection)
+        }
+    }
+
+    private fun retry(fight: Fight, connection: Socket, retries: Int) {
+        if (retries < MAX_RESET_RETRIES) {
+            Bukkit.getScheduler().runTaskLater(this, Runnable { admit(fight, connection, retries + 1) }, 3)
+        } else {
+            reject(connection)
         }
     }
 

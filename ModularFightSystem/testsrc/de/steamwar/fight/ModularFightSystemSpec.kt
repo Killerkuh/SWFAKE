@@ -130,6 +130,29 @@ class ModularFightSystemSpec : PaperSpec({
         }
     }
 
+    describe("join requests") {
+        test("declining a request again leaves the next request of the player open") {
+            awaitLeaderSetup()
+            player("Tester1")
+            player("Tester2")
+            val spectator = player("Tester3")
+            fight.team(spectator) shouldBe null
+            val team = fight.teams.blue
+
+            fight.joinRequests.request(spectator, team)
+            val stale = fight.joinRequests[spectator].shouldNotBeNull()
+            stale.decline()
+            fight.joinRequests[spectator] shouldBe null
+
+            // The leader declines the first request a second time from a menu opened before
+            fight.joinRequests.request(spectator, team)
+            val next = fight.joinRequests[spectator].shouldNotBeNull()
+            stale.decline()
+            (fight.joinRequests[spectator] === next) shouldBe true
+            next.decline()
+        }
+    }
+
     describe("tech hider") {
         test("hides the blocks in the area of the other team") {
             awaitLeaderSetup()

@@ -22,8 +22,12 @@ import de.chaoscaot.assayer.*
 import de.steamwar.fight.ModularFightSystem
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.gamecore.lifecycle.ServerLifecycle
+import de.steamwar.gamecore.message.LocalizedMessage
+import de.steamwar.sql.SteamwarUser
+import de.steamwar.sql.UserPerm
 import org.bukkit.Material
 import org.bukkit.event.player.PlayerQuitEvent
+import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
 private val fight get() = ModularFightSystem.fight
@@ -68,5 +72,33 @@ class CheckServerSpec : PaperSpec({
             region.forEachBlock { x, y, z -> if (world.getBlockAt(x, y, z).type == Material.STONE) stone++ }
             stone == SCHEMATIC_BLOCKS
         }
+    }
+
+    test("a checker that joined during the result leads the next test after the last checker left") {
+        // The last spec's checker left during the preparation, the check waits for the next one
+        awaitCondition(message = "the check did not wait for a checker") { fight.phase == FightPhase.PRE_LEADER_SETUP }
+        val first = player("Tester1")
+        fight.phase shouldBe FightPhase.POST_SCHEM_SETUP
+        fight.win(null, "Test", LocalizedMessage("WIN_FIGHTLEADER"))
+        fight.phase shouldBe FightPhase.SPECTATE
+
+        // Tester2 may check as administrator
+        val user = SteamwarUser.getOrCreate(UUID.nameUUIDFromBytes("OfflinePlayer:Tester2".toByteArray()), "Tester2") {}
+        UserPerm.addPerm(user, UserPerm.ADMINISTRATION)
+        val second = player("Tester2")
+        fight.team(second) shouldBe null
+        first.quit()
+        fight.teams.blue.leader?.online shouldBe false
+
+        second.command("/state")
+        awaitCondition(message = "the state menu did not open") { second.openInventory.topInventory.size == 9 }
+        // The first item goes back to the preparation
+        second.click(0, Click.LEFT)
+        awaitCondition(message = "the check did not go back to the preparation") { fight.phase == FightPhase.POST_SCHEM_SETUP }
+
+        fight.teams.blue.leader?.player shouldBe second
+        second.inventory.shouldContainItem(Material.LIME_DYE)
+        fight.teams.blue.setReady(true)
+        fight.phase shouldBe FightPhase.PRE_RUNNING
     }
 })

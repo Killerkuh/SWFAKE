@@ -56,6 +56,8 @@ class JoinRequest internal constructor(private val requests: JoinRequests, val p
     }
 
     fun decline() {
+        // A menu opened earlier can still show a request that was decided or replaced since
+        if (requests[player] !== this) return
         requests.fight.message.sendPrefixless("REQUEST_YOUR_DECLINED", player, ChatMessageType.ACTION_BAR)
         waitingFor.forEach { it.broadcastSystem("REQUEST_DECLINED", player.name) }
         close()
@@ -114,7 +116,7 @@ class JoinRequests(val fight: Fight) {
     }
 
     internal fun remove(request: JoinRequest) {
-        requests.remove(request.player)
+        requests.remove(request.player, request)
     }
 
     /**

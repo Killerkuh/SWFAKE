@@ -56,9 +56,32 @@ class StateCommand(private val fight: Fight, private val messages: Message) : SW
         player.closeInventory()
         val nextTest = fight.phase == FightPhase.SPECTATE
         if (nextTest) reviveFighters()
-        // Back in the preparation the checker readies again to start the fight
-        if (nextTest || phase == FightPhase.POST_SCHEM_SETUP) fight.teams.filter { it.ready }.forEach { it.setReady(false) }
+        if (nextTest || phase == FightPhase.POST_SCHEM_SETUP) {
+            seatChecker(player)
+            // Back in the preparation the checker readies again to start the fight
+            fight.teams.filter { it.ready }.forEach { it.setReady(false) }
+        }
         fight.phases.switchTo(phase)
+        // Leaving the fight cleared the inventories, the leader got their hotbar with the phase
+        if (phase == FightPhase.POST_SCHEM_SETUP) giveMemberHotbars()
+    }
+
+    /**
+     * The checker of the last test may have left after it, the checker that goes on leads blue to ready the next test.
+     */
+    private fun seatChecker(player: Player) {
+        val blue = fight.teams.blue
+        if (blue.leader?.online == true) return
+        val team = fight.team(player)
+        if (team != null && team != blue) return
+        if (team == null) blue.addMember(player)
+        blue[player]?.let { if (!it.isLeader) blue.setLeader(it, false) }
+    }
+
+    private fun giveMemberHotbars() {
+        fight.teams.flatMap { it.members }.filter { it.online && !it.isLeader }.forEach {
+            fight.hotbars.member.give(it.player, fight.hotbars.service)
+        }
     }
 
     /**
