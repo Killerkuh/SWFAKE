@@ -19,36 +19,18 @@
 
 package de.steamwar.towerrun.winconditions;
 
-import de.steamwar.towerrun.state.GameStateBukkitListener;
-import de.steamwar.towerrun.state.GameStates;
 import lombok.Getter;
 import lombok.Setter;
-
-import java.util.EnumSet;
+import org.bukkit.event.Listener;
 
 @Getter
-public abstract class WinCondition extends GameStateBukkitListener {
+public abstract class WinCondition implements Listener {
 
     private final String name;
     @Setter
     private boolean active = false;
 
     protected WinCondition(String name) {
-        super(EnumSet.of(GameStates.RUNNING));
         this.name = name;
-    }
-
-    @Override
-    public void enable() {
-        if (active) {
-            super.enable();
-        }
-    }
-
-    @Override
-    public void disable() {
-        if (active) {
-            super.disable();
-        }
     }
 }

@@ -19,44 +19,42 @@
 
 package de.steamwar.towerrun.countdowns;
 
-import de.steamwar.linkage.Linked;
+import de.steamwar.gamecore.countdown.Countdown;
 import de.steamwar.towerrun.TowerRun;
 import de.steamwar.towerrun.config.Config;
 import de.steamwar.towerrun.game.TowerRunGame;
-import de.steamwar.towerrun.state.GameStates;
+import kotlin.Unit;
 
-import java.util.EnumSet;
-
-@Linked
 public class GameCountdown extends Countdown {
 
     private long startTime = 0;
 
     public GameCountdown() {
-        super(EnumSet.of(GameStates.RUNNING));
+        super(TowerRun.getInstance(), Config.GAME_TIMER, countdown -> Unit.INSTANCE, () -> {
+            if (TowerRunGame.PLAYERS_ESCAPED.isEmpty()) {
+                TowerRunGame.tie();
+            } else {
+                TowerRunGame.win(TowerRunGame.PLAYERS_ESCAPED.get(TowerRunGame.PLAYERS_ESCAPED.size() - 1));
+            }
+            return Unit.INSTANCE;
+        });
+    }
+
+    /**
+     * Sets the remaining time, which may also be longer than the time left.
+     */
+    public void setTime(int seconds) {
+        // Skipping a negative time adds it
+        skip(getRemaining() - seconds);
     }
 
     @Override
-    int defaultTime() {
-        return Config.GAME_TIMER;
-    }
-
-    @Override
-    void timerEnd() {
-        if (TowerRunGame.PLAYERS_ESCAPED.isEmpty()) {
-            TowerRunGame.tie();
-        } else {
-            TowerRunGame.win(TowerRunGame.PLAYERS_ESCAPED.get(TowerRunGame.PLAYERS_ESCAPED.size() - 1));
+    protected void announce() {
+        int time = getRemaining();
+        if (time == 0) {
+            return;
         }
-    }
 
-    @Override
-    boolean timerShouldCancel() {
-        return false;
-    }
-
-    @Override
-    void run() {
         int timeMinutes = Math.floorDiv(time, 60);
         int timeSeconds = time % 60;
 
@@ -64,15 +62,12 @@ public class GameCountdown extends Countdown {
     }
 
     @Override
-    public void enable() {
-        super.enable();
+    protected void started() {
         startTime = System.currentTimeMillis();
     }
 
     @Override
-    public void disable() {
-        super.disable();
-        setTime(defaultTime());
+    protected void stopped() {
         startTime = 0;
     }
 

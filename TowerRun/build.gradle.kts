@@ -32,7 +32,12 @@ dependencies {
     annotationProcessor(libs.classindex)
 
     compileOnly(project(":SpigotCore", "default"))
+    // The Kotlin standard library for calling GameCore, KotlinCore provides it on the server
+    compileOnly(project(":KotlinCore", "default"))
+    compileOnly(project(":GameCore"))
 
     compileOnly(libs.fawe)
 
+    assayerPlugin(project(":GameCore"))
+    testCompileOnly(project(":GameCore"))
 }

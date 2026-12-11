@@ -19,14 +19,12 @@
 
 package de.steamwar.towerrun.listener;
 
+import de.steamwar.gamecore.phase.PhaseFeature;
 import de.steamwar.inventory.SWItem;
-import de.steamwar.linkage.Linked;
 import de.steamwar.towerrun.TowerRun;
 import de.steamwar.towerrun.config.Config;
 import de.steamwar.towerrun.config.WorldConfig;
 import de.steamwar.towerrun.game.TowerRunGame;
-import de.steamwar.towerrun.state.GameStateBukkitListener;
-import de.steamwar.towerrun.state.GameStates;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import org.bukkit.*;
@@ -34,6 +32,8 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPhysicsEvent;
@@ -49,8 +49,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-@Linked
-public class IngameListener extends GameStateBukkitListener {
+public class IngameListener implements Listener, PhaseFeature {
 
     private int time = 0;
     private final Map<Pos, Integer> blocksToMelt = new HashMap<>();
@@ -65,13 +64,9 @@ public class IngameListener extends GameStateBukkitListener {
         private final int z;
     }
 
-    public IngameListener() {
-        super(EnumSet.of(GameStates.RUNNING));
-    }
-
     @Override
     public void enable() {
-        super.enable();
+        Bukkit.getPluginManager().registerEvents(this, TowerRun.getInstance());
         blocksToMeltRunnable = new BukkitRunnable() {
             @Override
             public void run() {
@@ -119,7 +114,7 @@ public class IngameListener extends GameStateBukkitListener {
 
     @Override
     public void disable() {
-        super.disable();
+        HandlerList.unregisterAll(this);
         blocksToMeltRunnable.cancel();
         blocksToMeltRunnable = null;
         blocksToMelt.clear();

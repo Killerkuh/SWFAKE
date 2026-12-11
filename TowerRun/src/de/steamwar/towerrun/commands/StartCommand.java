@@ -22,18 +22,13 @@ package de.steamwar.towerrun.commands;
 import de.steamwar.command.SWCommand;
 import de.steamwar.command.TypeValidator;
 import de.steamwar.linkage.Linked;
-import de.steamwar.linkage.LinkedInstance;
 import de.steamwar.sql.SteamwarUser;
 import de.steamwar.sql.UserPerm;
 import de.steamwar.towerrun.TowerRun;
-import de.steamwar.towerrun.countdowns.LobbyCountdown;
 import org.bukkit.entity.Player;
 
 @Linked
 public class StartCommand extends SWCommand {
-
-    @LinkedInstance
-    private LobbyCountdown countdown;
 
     public StartCommand() {
         super("start", "skip");
@@ -41,10 +36,7 @@ public class StartCommand extends SWCommand {
 
     @Register
     public void command(@Validator Player player) {
-        if (countdown.getTime() > 10) {
-            countdown.setOverride(true);
-            countdown.setTime(10);
-        }
+        TowerRun.getLobbyCountdown().skipTo(10);
         TowerRun.getMessage().send("COMMAND_START", player);
     }
 

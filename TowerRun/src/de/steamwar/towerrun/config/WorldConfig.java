@@ -19,6 +19,7 @@
 
 package de.steamwar.towerrun.config;
 
+import de.steamwar.gamecore.config.WorldConfigKt;
 import de.steamwar.sql.SchematicType;
 import de.steamwar.towerrun.TowerRun;
 import de.steamwar.towerrun.winconditions.FirstOutsideWincondition;
@@ -66,24 +67,21 @@ public class WorldConfig {
         WINCONDITIONS.add(new FirstOutsideWincondition());
     }
 
-    private static Location parseLocation(ConfigurationSection section) {
-        Location loc = new Location(
-                Bukkit.getWorlds().get(0),
-                section.getDouble("x"),
-                section.getDouble("y"),
-                section.getDouble("z")
-        );
-        if (section.contains("yaw")) {
-            loc.setYaw((float) section.getDouble("yaw"));
+    /**
+     * The locations of the sections in the section at the path, none if it is missing.
+     */
+    private static Location[] locations(ConfigurationSection parent, String path) {
+        ConfigurationSection section = parent.getConfigurationSection(path);
+        if (section == null) {
+            return new Location[0];
         }
-        if (section.contains("pitch")) {
-            loc.setPitch((float) section.getDouble("pitch"));
-        }
-        return loc;
+        return section.getKeys(false).stream()
+                .map(key -> WorldConfigKt.location(section, key, Bukkit.getWorlds().get(0)))
+                .toArray(Location[]::new);
     }
 
     static {
-        File configFile = new File(Bukkit.getServer().getLevelDirectory().toFile(), "config.yml");
+        File configFile = de.steamwar.gamecore.config.WorldConfig.INSTANCE.file("config.yml");
         if (!configFile.exists()) {
             TowerRun.getInstance().getLogger().severe("World config not found!");
             Bukkit.shutdown();
@@ -127,32 +125,9 @@ public class WorldConfig {
         }
 
         ESCAPE_HEIGHT = tower.getInt("escapeHeight");
-        SPAWN = parseLocation(tower.getConfigurationSection("spawn"));
-        ConfigurationSection doorSection = tower.getConfigurationSection("doors");
-        if (doorSection != null) {
-            List<ConfigurationSection> doors = doorSection.getKeys(false).stream()
-                    .map(tower.getConfigurationSection("doors")::getConfigurationSection)
-                    .toList();
-            DOORS = new Location[doors.size()];
-            for (int i = 0; i < doors.size(); i++) {
-                DOORS[i] = parseLocation(doors.get(i));
-            }
-        } else {
-            DOORS = new Location[0];
-        }
-
-        ConfigurationSection keysSection = tower.getConfigurationSection("keys");
-        if (keysSection != null) {
-            List<ConfigurationSection> keys = keysSection.getKeys(false).stream()
-                    .map(tower.getConfigurationSection("keys")::getConfigurationSection)
-                    .toList();
-            KEYS = new Location[keys.size()];
-            for (int i = 0; i < keys.size(); i++) {
-                KEYS[i] = parseLocation(keys.get(i));
-            }
-        } else {
-            KEYS = new Location[0];
-        }
+        SPAWN = WorldConfigKt.location(tower, "spawn", Bukkit.getWorlds().get(0));
+        DOORS = locations(tower, "doors");
+        KEYS = locations(tower, "keys");
 
         LAVA_Y = tower.getInt("lavaY");
         LAVE_SPACE = tower.getInt("laveSpace");

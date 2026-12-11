@@ -19,55 +19,87 @@
 
 package de.steamwar.towerrun.countdowns;
 
-import de.steamwar.linkage.Linked;
+import de.steamwar.gamecore.countdown.Countdown;
 import de.steamwar.towerrun.TowerRun;
 import de.steamwar.towerrun.config.Config;
 import de.steamwar.towerrun.game.TowerRunGame;
-import de.steamwar.towerrun.state.GameStates;
-import lombok.Getter;
-import lombok.Setter;
+import kotlin.Unit;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
+import org.bukkit.scheduler.BukkitTask;
 
-import java.util.EnumSet;
-
-@Getter
-@Linked
+/**
+ * Starts the round once enough players are online, and starts over whenever too few are left. Bound to the lobby, it
+ * checks the players every second while the lobby lasts.
+ */
 public class LobbyCountdown extends Countdown {
 
-    @Setter
     private boolean override = false;
+    private BukkitTask waiting;
 
     public LobbyCountdown() {
-        super(EnumSet.of(GameStates.WAITING));
+        super(TowerRun.getInstance(), Config.LOBBY_TIMER, countdown -> Unit.INSTANCE, () -> {
+            TowerRunGame.prepareTowerOrStart();
+            return Unit.INSTANCE;
+        });
     }
 
-    @Override
-    int defaultTime() {
-        return Config.LOBBY_TIMER;
-    }
+    /**
+     * Shortens the countdown to the seconds, and starts it even with too few players.
+     */
+    public void skipTo(int seconds) {
+        if (waiting == null || (getRunning() ? getRemaining() : getDuration()) <= seconds) {
+            return;
+        }
 
-    @Override
-    void timerEnd() {
-        TowerRunGame.prepareTowerOrStart();
-        override = false;
-    }
-
-    @Override
-    boolean timerShouldCancel() {
-        return !override && Bukkit.getOnlinePlayers().size() < Config.MIN_PLAYERS;
-    }
-
-    @Override
-    void run() {
-        TowerRun.getMessage().broadcastActionbar("GAME_STARTING", time);
-        if (time < 10) {
-            Bukkit.getOnlinePlayers().forEach(player -> player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1));
+        override = true;
+        if (getRunning()) {
+            skip(getRemaining() - seconds);
+        } else {
+            start(seconds);
         }
     }
 
     @Override
-    void timerReset() {
-        TowerRun.getMessage().broadcastActionbar("GAME_WAITING");
+    public void enable() {
+        waiting = Bukkit.getScheduler().runTaskTimer(TowerRun.getInstance(), this::waitForPlayers, 0, 20);
+    }
+
+    @Override
+    public void disable() {
+        waiting.cancel();
+        waiting = null;
+        stop();
+        override = false;
+    }
+
+    private boolean canStart() {
+        return override || Bukkit.getOnlinePlayers().size() >= Config.MIN_PLAYERS;
+    }
+
+    private void waitForPlayers() {
+        if (!canStart()) {
+            stop();
+            TowerRun.getMessage().broadcastActionbar("GAME_WAITING");
+        } else if (!getRunning()) {
+            start(getDuration());
+        }
+    }
+
+    @Override
+    protected void announce() {
+        if (!canStart()) {
+            // Players left since the last check, the round must not start
+            stop();
+            return;
+        }
+        if (getRemaining() == 0) {
+            return;
+        }
+
+        TowerRun.getMessage().broadcastActionbar("GAME_STARTING", getRemaining());
+        if (getRemaining() < 10) {
+            Bukkit.getOnlinePlayers().forEach(player -> player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1));
+        }
     }
 }

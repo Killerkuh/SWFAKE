@@ -19,16 +19,12 @@
 
 package de.steamwar.towerrun.state;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-
-@AllArgsConstructor
-@Getter
+/**
+ * The phases of a round, in the order they follow each other.
+ */
 public enum GameStates {
-    END(null),
-    RUNNING(END),
-    GENERATING_TOWER(RUNNING),
-    WAITING(GENERATING_TOWER);
-
-    private final GameStates nextState;
+    WAITING,
+    GENERATING_TOWER,
+    RUNNING,
+    END
 }

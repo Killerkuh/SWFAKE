@@ -19,13 +19,9 @@
 
 package de.steamwar.towerrun.listener;
 
-import de.steamwar.linkage.Linked;
 import de.steamwar.towerrun.config.WorldConfig;
 import de.steamwar.towerrun.game.TowerRunGame;
 import de.steamwar.towerrun.game.TowerRunPlayer;
-import de.steamwar.towerrun.state.GameStateBukkitListener;
-import de.steamwar.towerrun.state.GameStates;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -33,13 +29,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 
-import java.util.EnumSet;
-
-@Linked
-public class GlobalListener extends GameStateBukkitListener implements Listener {
-    public GlobalListener() {
-        super(EnumSet.allOf(GameStates.class));
-    }
+public class GlobalListener implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
@@ -47,10 +37,6 @@ public class GlobalListener extends GameStateBukkitListener implements Listener 
             TowerRunGame.remove(TowerRunPlayer.get(event.getPlayer()));
         }
         TowerRunPlayer.remove(event.getPlayer());
-
-        if (Bukkit.getOnlinePlayers().isEmpty() || (Bukkit.getOnlinePlayers().size() == 1 && Bukkit.getOnlinePlayers().stream().allMatch(player -> player == event.getPlayer()))) {
-            Bukkit.shutdown();
-        }
     }
 
     @EventHandler

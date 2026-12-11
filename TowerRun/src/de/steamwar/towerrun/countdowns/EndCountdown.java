@@ -19,59 +19,40 @@
 
 package de.steamwar.towerrun.countdowns;
 
-import de.steamwar.linkage.Linked;
-import de.steamwar.linkage.LinkedInstance;
+import de.steamwar.gamecore.countdown.Countdown;
 import de.steamwar.towerrun.TowerRun;
 import de.steamwar.towerrun.config.Config;
 import de.steamwar.towerrun.game.TowerRunGame;
-import de.steamwar.towerrun.state.GameStates;
+import kotlin.Unit;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 
 import java.nio.file.Files;
-import java.util.EnumSet;
 
-@Linked
 public class EndCountdown extends Countdown {
-
-    @LinkedInstance
-    private LobbyCountdown lobbyCountdown;
 
     // Paper moves the legacy <world>/backup folder to dimensions/minecraft/<world>/backup when it first loads the backup
     private static final boolean RESETS = Files.isDirectory(Bukkit.getServer().getLevelDirectory().resolve("backup"))
             || Files.isDirectory(Bukkit.getServer().getLevelDirectory().resolve("dimensions/minecraft/" + Bukkit.getWorlds().get(0).getName() + "/backup"));
 
     public EndCountdown() {
-        super(EnumSet.of(GameStates.END));
-    }
-
-    @Override
-    int defaultTime() {
-        return 30;
-    }
-
-    @Override
-    void timerEnd() {
-        Bukkit.getOnlinePlayers().forEach(player -> player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1));
-        if (RESETS) {
-            if (Config.event()) {
-                Bukkit.shutdown();
-            } else {
+        super(TowerRun.getInstance(), 30, countdown -> Unit.INSTANCE, () -> {
+            Bukkit.getOnlinePlayers().forEach(player -> player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1));
+            if (RESETS && !Config.event()) {
                 TowerRunGame.reset();
+            } else {
+                Bukkit.shutdown();
             }
-            lobbyCountdown.setTime(lobbyCountdown.defaultTime());
-        } else {
-            Bukkit.shutdown();
+            return Unit.INSTANCE;
+        });
+    }
+
+    @Override
+    protected void announce() {
+        if (getRemaining() == 0) {
+            return;
         }
-    }
 
-    @Override
-    boolean timerShouldCancel() {
-        return false;
-    }
-
-    @Override
-    void run() {
-        TowerRun.getMessage().broadcastActionbar(RESETS ? "SERVER_RESET" : "SERVER_STOPPING", time);
+        TowerRun.getMessage().broadcastActionbar(RESETS ? "SERVER_RESET" : "SERVER_STOPPING", getRemaining());
     }
 }

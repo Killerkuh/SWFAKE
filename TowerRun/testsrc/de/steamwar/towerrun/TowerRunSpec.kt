@@ -19,35 +19,23 @@
 package de.steamwar.towerrun
 
 import de.chaoscaot.assayer.*
+import de.steamwar.gamecore.lifecycle.ServerLifecycle
 import de.steamwar.towerrun.game.TowerRunGame
 import de.steamwar.towerrun.game.TowerRunPlayer
-import de.steamwar.towerrun.listener.GlobalListener
-import de.steamwar.towerrun.state.GameState
 import de.steamwar.towerrun.state.GameStates
 import org.bukkit.ChatColor
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.EventHandler
-import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
 import kotlin.time.Duration.Companion.seconds
 
 class TowerRunSpec : PaperSpec({
     beforeAll {
         // TowerRun stops the server when the last player leaves, the specs need it after their players left
-        val towerRun = plugin("TowerRun")
         PlayerQuitEvent.getHandlerList().registeredListeners
-            .filter { it.listener is GlobalListener }
+            .filter { it.listener is ServerLifecycle.ShutdownWhenEmpty }
             .forEach { PlayerQuitEvent.getHandlerList().unregister(it) }
-        // The player handling of the removed GlobalListener.onPlayerQuit without the shutdown
-        towerRun.server.pluginManager.registerEvents(object : Listener {
-            @EventHandler
-            fun onQuit(event: PlayerQuitEvent) {
-                TowerRunGame.remove(TowerRunPlayer.get(event.player))
-                TowerRunPlayer.remove(event.player)
-            }
-        }, towerRun)
     }
 
     fun message(player: Player, key: String, vararg params: Any) =
@@ -55,14 +43,16 @@ class TowerRunSpec : PaperSpec({
 
     fun Player.alive() = TowerRunGame.isAlive(TowerRunPlayer.get(this))
 
+    fun phase() = TowerRun.getPhases().current
+
     // Without a backup world the end countdown stops the server after 30 seconds, the specs reset the game themselves.
     // The reset runs without players online, so the lobby countdown starts over.
     suspend fun TestContext.startRound(): Pair<Player, Player> {
-        if (GameState.getCurrentState() != GameStates.WAITING) TowerRunGame.reset()
+        if (phase() != GameStates.WAITING) TowerRunGame.reset()
         val first = player()
         val second = player()
-        awaitCondition(timeout = 10.seconds, message = "the lobby countdown starts the game, state ${GameState.getCurrentState()} alive ${TowerRunGame.PLAYERS_ALIVE.map { it.player().name }}") {
-            GameState.getCurrentState() == GameStates.RUNNING
+        awaitCondition(timeout = 10.seconds, message = "the lobby countdown starts the game, state ${phase()} alive ${TowerRunGame.PLAYERS_ALIVE.map { it.player().name }}") {
+            phase() == GameStates.RUNNING
         }
         return first to second
     }
@@ -78,7 +68,7 @@ class TowerRunSpec : PaperSpec({
             player.gameMode shouldBe GameMode.SURVIVAL
             player.location.y shouldBe -40.0
         }
-        GameState.getCurrentState() shouldBe GameStates.WAITING
+        phase() shouldBe GameStates.WAITING
     }
 
     test("the lobby countdown starts the game with enough players") {
@@ -100,7 +90,7 @@ class TowerRunSpec : PaperSpec({
 
         loser.quit()
         eventually {
-            GameState.getCurrentState() shouldBe GameStates.END
+            phase() shouldBe GameStates.END
             winner.gameMode shouldBe GameMode.SPECTATOR
             winner.messages() shouldContainMessage message(winner, "GAME_WIN", winner.name)
         }
@@ -117,5 +107,46 @@ class TowerRunSpec : PaperSpec({
         player.breakBlock(stone) shouldBe false
         planks.type shouldBe Material.AIR
         stone.type shouldBe Material.STONE
+    }
+
+    test("a round goes through the phases and back to the lobby") {
+        if (phase() != GameStates.WAITING) TowerRunGame.reset()
+        val changes = mutableListOf<Pair<GameStates, GameStates>>()
+        TowerRun.getPhases().onChange { old, new -> changes += old to new }
+
+        val (winner, loser) = startRound()
+        // The lobby countdown is over, it does not start another round
+        TowerRun.getLobbyCountdown().running shouldBe false
+        TowerRun.getGameCountdown().running shouldBe true
+
+        loser.quit()
+        eventually { phase() shouldBe GameStates.END }
+        TowerRun.getGameCountdown().running shouldBe false
+        winner.alive() shouldBe false
+
+        TowerRunGame.reset()
+        phase() shouldBe GameStates.WAITING
+        winner.alive() shouldBe true
+        changes shouldBe listOf(
+            GameStates.WAITING to GameStates.GENERATING_TOWER,
+            GameStates.GENERATING_TOWER to GameStates.RUNNING,
+            GameStates.RUNNING to GameStates.END,
+            GameStates.END to GameStates.WAITING,
+        )
+    }
+
+    test("the lobby countdown waits for enough players") {
+        if (phase() != GameStates.WAITING) TowerRunGame.reset()
+        val player = player()
+        eventually { player.alive() shouldBe true }
+        // One player is not enough, the countdown does not run however long the lobby lasts
+        awaitTicks(80)
+        TowerRun.getLobbyCountdown().running shouldBe false
+        phase() shouldBe GameStates.WAITING
+
+        player()
+        awaitCondition(timeout = 10.seconds, message = "the second player starts the countdown") {
+            phase() == GameStates.RUNNING
+        }
     }
 })
