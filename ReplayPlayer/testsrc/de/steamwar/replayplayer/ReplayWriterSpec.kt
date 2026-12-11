@@ -71,10 +71,22 @@ class ReplayWriterSpec : PaperSpec({
     test("a buffered sink gets the last packets before it is closed") {
         val received = ByteArrayOutputStream()
         val closed = CountDownLatch(1)
+        val removed = CountDownLatch(1)
         var receivedOnClose = -1
-        // Like the live sink: closing the connection discards what is still buffered
+        // Like the live sink: closing the connection discards what is still buffered. The first write waits until the
+        // sink is removed, so the end is queued behind the last packets.
         val live = object : ReplaySink {
-            override val stream = BufferedOutputStream(received, 1024)
+            override val stream = object : BufferedOutputStream(received, 1024) {
+                private var first = true
+
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    if (first) {
+                        first = false
+                        removed.await(10, TimeUnit.SECONDS)
+                    }
+                    super.write(b, off, len)
+                }
+            }
             override val maxQueuedBytes = Long.MAX_VALUE
             override fun abort() {}
             override fun close() {
@@ -89,6 +101,7 @@ class ReplayWriterSpec : PaperSpec({
             writer.write(0x20, it)
         }
         writer.remove(live)
+        removed.countDown()
         closed.await(10, TimeUnit.SECONDS) shouldBe true
         receivedOnClose shouldBe 500
     }

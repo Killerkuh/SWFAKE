@@ -183,7 +183,7 @@ class ReplayWriter(private val logger: Logger) {
                     sink.stream.write(bytes)
                     if (queue.isEmpty()) sink.stream.flush()
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 if (!failed) logger.log(Level.SEVERE, "Could not write the recording into ${sink.javaClass.simpleName}", e)
                 failed = true
             } finally {

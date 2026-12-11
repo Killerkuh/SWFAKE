@@ -102,6 +102,7 @@ class LiveSink(private val port: Int, private val logger: Logger) : ReplaySink {
     }
 
     override fun abort() {
+        if (socket.isClosed) return
         try {
             // Resets the connection at once, a write that hangs fails
             socket.setSoLinger(true, 0)
