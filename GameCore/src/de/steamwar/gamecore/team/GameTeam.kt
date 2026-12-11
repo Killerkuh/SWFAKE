@@ -40,7 +40,7 @@ interface TeamMember {
  * @param joinScoreboardTeam false keeps the members out of the scoreboard team, for games whose name tags, name colors
  * and friendly fire do not depend on the team
  */
-open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Char, private val joinScoreboardTeam: Boolean = true) {
+open class GameTeam<M : TeamMember> @JvmOverloads constructor(val key: String, name: String, colorCode: Char, private val joinScoreboardTeam: Boolean = true) {
 
     var name: String = name
         private set
