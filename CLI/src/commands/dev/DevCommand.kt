@@ -122,7 +122,7 @@ class DevCommand : CliktCommand("dev") {
                 args, jvmArgs, listOf(
                     jarFile,
                     *(if (forceUpgrade) arrayOf("-forceUpgrade") else arrayOf()),
-                    "--log-strip-color",
+                    *(if (supportsLogStripColor(version)) arrayOf("--log-strip-color") else arrayOf()),
                     "--port", port.toString(),
                     "--level-name", worldFile.name,
                     "--world-dir", worldDir.absolutePath,
@@ -192,6 +192,9 @@ class DevCommand : CliktCommand("dev") {
     fun isJava8(server: String): Boolean =
         findVersion(server)?.let { it <= 10 }
             ?: false
+
+    fun supportsLogStripColor(version: Int): Boolean =
+        version < 21
 
     fun isVelocity(server: String): Boolean =
         server.endsWith("Velocity")
