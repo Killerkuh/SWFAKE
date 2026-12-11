@@ -73,8 +73,14 @@ class ReplayRecorder : JavaPlugin(), Listener {
 
         // Bound before the listener: phase bindings stop in reverse order, the sinks still get what the listener
         // records when the fight ends
-        fight.phases.bind(FightPhase.RECORDED, SinkFeature({ FileSink(newRecordingFile(), logger) }) { sink ->
-            finishedRecording = (sink as FileSink).takeIf { it.completed }?.file
+        fight.phases.bind(FightPhase.RECORDED, SinkFeature(::openRecordingFile) { sink, inTime ->
+            sink as FileSink
+            if (inTime && sink.completed) {
+                finishedRecording = sink.file
+            } else if (sink.completed) {
+                // Given up just as it was finished
+                sink.file.delete()
+            }
         })
         val spectatePort = fight.event?.spectatePort ?: 0
         if (spectatePort != 0) fight.phases.bind(FightPhase.NOT_SPECTATE, SinkFeature({ LiveSink(spectatePort, logger) }))
@@ -89,7 +95,7 @@ class ReplayRecorder : JavaPlugin(), Listener {
      */
     private inner class SinkFeature(
         private val open: () -> ReplaySink,
-        private val stopped: (ReplaySink) -> Unit = {},
+        private val stopped: (ReplaySink, Boolean) -> Unit = { _, _ -> },
     ) : PhaseFeature {
         private var sink: ReplaySink? = null
 
@@ -103,10 +109,7 @@ class ReplayRecorder : JavaPlugin(), Listener {
         }
 
         override fun disable() {
-            sink?.let {
-                recording.stop(it)
-                stopped(it)
-            }
+            sink?.let { stopped(it, recording.stop(it)) }
             sink = null
         }
     }
@@ -130,9 +133,14 @@ class ReplayRecorder : JavaPlugin(), Listener {
     }
 
     /**
-     * Each recording has its own file, a recording that is given up late can not touch the next one.
+     * Each recording has its own file, a recording that is given up late can not touch the next one. The recording of
+     * a round that ended without being saved, like when a leader left during the preparation, is deleted.
      */
-    private fun newRecordingFile(): File = WorldConfig.file("recording-${UUID.randomUUID()}.recording")
+    private fun openRecordingFile(): ReplaySink {
+        finishedRecording?.delete()
+        finishedRecording = null
+        return FileSink(WorldConfig.file("recording-${UUID.randomUUID()}.recording"), logger)
+    }
 
     /**
      * Chat is handled by Velocity, which sends the messages written on this server here to be recorded. The packets

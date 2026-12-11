@@ -79,10 +79,12 @@ class ReplayWriter(private val logger: Logger) {
     /**
      * Stops writing into the sink once the packets written so far are written. Waits for that if the sink
      * [writes all][ReplaySink.closeWritesAll], and aborts the sink if it does not finish in time.
+     *
+     * @return the sink was still written and finished in time, false if it failed or was given up before
      */
-    fun remove(sink: ReplaySink) {
-        val channel = synchronized(this) { channels.remove(sink) } ?: return
-        channel.finish(if (sink.closeWritesAll) CLOSE_TIMEOUT_MILLIS else 0)
+    fun remove(sink: ReplaySink): Boolean {
+        val channel = synchronized(this) { channels.remove(sink) } ?: return false
+        return channel.finish(if (sink.closeWritesAll) CLOSE_TIMEOUT_MILLIS else 0)
     }
 
     /**
@@ -147,10 +149,12 @@ class ReplayWriter(private val logger: Logger) {
 
         /**
          * Ends the sink after the queued packets, waiting at most [timeoutMillis] for it.
+         *
+         * @return the sink did not fail and, if waited for, finished in time
          */
-        fun finish(timeoutMillis: Long) {
+        fun finish(timeoutMillis: Long): Boolean {
             queue.put(END)
-            if (timeoutMillis <= 0) return
+            if (timeoutMillis <= 0) return !failed
             try {
                 thread.join(timeoutMillis)
             } catch (_: InterruptedException) {
@@ -160,6 +164,7 @@ class ReplayWriter(private val logger: Logger) {
                 logger.severe("The recording into ${sink.javaClass.simpleName} was not written in time, it is given up")
                 abort()
             }
+            return !failed
         }
 
         private fun abort() {

@@ -69,7 +69,7 @@ class FightRecording(private val fight: Fight, private val writer: ReplayWriter)
         }
     }
 
-    fun stop(sink: ReplaySink) = writer.remove(sink)
+    fun stop(sink: ReplaySink): Boolean = writer.remove(sink)
 
     /**
      * Stops recording into all sinks, like when the server stops in the middle of the fight.

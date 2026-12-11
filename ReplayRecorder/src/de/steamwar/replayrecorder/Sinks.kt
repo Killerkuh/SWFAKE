@@ -26,6 +26,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.logging.Level
 import java.util.logging.Logger
 import java.util.zip.GZIPOutputStream
@@ -101,8 +102,11 @@ class LiveSink(private val port: Int, private val logger: Logger) : ReplaySink {
         BufferedOutputStream(socket.getOutputStream(), 1024)
     }
 
+    private val aborted = AtomicBoolean()
+
     override fun abort() {
-        if (socket.isClosed) return
+        // The server thread and the thread of the sink may both give it up
+        if (!aborted.compareAndSet(false, true)) return
         try {
             // Resets the connection at once, a write that hangs fails
             socket.setSoLinger(true, 0)
