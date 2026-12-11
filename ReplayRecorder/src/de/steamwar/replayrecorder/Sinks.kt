@@ -32,9 +32,9 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * The recording of the fight in a gzipped file. Written to disk only when the buffer is full and on close, flushing
- * every packet would be too slow. A recording that failed or was given up is deleted, so it is not stored as replay.
+ * every packet would be too slow. A recording that failed or was given up deletes its file.
  */
-class FileSink(private val file: File, private val logger: Logger) : ReplaySink {
+class FileSink(val file: File, private val logger: Logger) : ReplaySink {
 
     // The fight is saved right after, with the file
     override val closeWritesAll: Boolean
@@ -45,6 +45,11 @@ class FileSink(private val file: File, private val logger: Logger) : ReplaySink 
 
     @Volatile
     private var aborted = false
+
+    /** Everything was written and the file closed, it may be stored as replay */
+    @Volatile
+    var completed = false
+        private set
 
     override val stream: OutputStream = object : BufferedOutputStream(GZIPOutputStream(FileOutputStream(file), 4096)) {
         override fun flush() {
@@ -58,8 +63,8 @@ class FileSink(private val file: File, private val logger: Logger) : ReplaySink 
     }
 
     override fun abort() {
+        // The thread of the sink deletes the file, the disk may hang
         aborted = true
-        file.delete()
     }
 
     override fun close() {
@@ -69,7 +74,7 @@ class FileSink(private val file: File, private val logger: Logger) : ReplaySink 
             logger.log(Level.SEVERE, "Could not close the recording", e)
             aborted = true
         }
-        if (aborted) file.delete()
+        if (aborted) file.delete() else completed = true
     }
 
     private companion object {

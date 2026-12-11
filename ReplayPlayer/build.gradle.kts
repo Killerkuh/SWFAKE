@@ -58,3 +58,8 @@ dependencies {
     testCompileOnly(project(":ModularFightSystem"))
     testCompileOnly(project(":ReplayRecorder"))
 }
+
+assayer {
+    // The ReplayRecorder stores the replays of the saved fights here instead of the storage of the production servers
+    jvmArgs.add(layout.buildDirectory.dir("assayer/replays").map { "-DreplayStorage=${it.asFile.absolutePath}" })
+}

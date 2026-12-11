@@ -36,6 +36,7 @@ import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.UUID
 import java.util.logging.Level
 import de.steamwar.sql.Fight as FightRecord
 
@@ -45,8 +46,11 @@ import de.steamwar.sql.Fight as FightRecord
  */
 class ReplayRecorder : JavaPlugin(), Listener {
 
-    private val recordingFile: File
-        get() = WorldConfig.file("recording.recording")
+    /** Where the replays of saved fights are stored */
+    private val storage = File(System.getProperty("replayStorage", "/mnt/storage/replays"))
+
+    /** The recording of the last fight, written completely, until the fight is saved */
+    private var finishedRecording: File? = null
 
     private lateinit var recording: FightRecording
 
@@ -60,14 +64,20 @@ class ReplayRecorder : JavaPlugin(), Listener {
     }
 
     private fun start(fight: Fight) {
+        // Recordings of a server that stopped during a fight are not stored
+        WorldConfig.file(".").listFiles { file -> file.name.startsWith("recording") && file.name.endsWith(".recording") }
+            ?.forEach { it.delete() }
+
         recording = FightRecording(fight, ReplayWriter(logger))
         fight.observers += recording
 
         // Bound before the listener: phase bindings stop in reverse order, the sinks still get what the listener
         // records when the fight ends
-        fight.phases.bind(FightPhase.RECORDED, SinkFeature { FileSink(recordingFile, logger) })
+        fight.phases.bind(FightPhase.RECORDED, SinkFeature({ FileSink(newRecordingFile(), logger) }) { sink ->
+            finishedRecording = (sink as FileSink).takeIf { it.completed }?.file
+        })
         val spectatePort = fight.event?.spectatePort ?: 0
-        if (spectatePort != 0) fight.phases.bind(FightPhase.NOT_SPECTATE, SinkFeature { LiveSink(spectatePort, logger) })
+        if (spectatePort != 0) fight.phases.bind(FightPhase.NOT_SPECTATE, SinkFeature({ LiveSink(spectatePort, logger) }))
         RecordingListener(fight, recording)
 
         fight.phases.listener(FightPhase.ALL, this)
@@ -77,7 +87,10 @@ class ReplayRecorder : JavaPlugin(), Listener {
     /**
      * Records into a sink while the fight is in the phases of the feature.
      */
-    private inner class SinkFeature(private val open: () -> ReplaySink) : PhaseFeature {
+    private inner class SinkFeature(
+        private val open: () -> ReplaySink,
+        private val stopped: (ReplaySink) -> Unit = {},
+    ) : PhaseFeature {
         private var sink: ReplaySink? = null
 
         override fun enable() {
@@ -90,7 +103,10 @@ class ReplayRecorder : JavaPlugin(), Listener {
         }
 
         override fun disable() {
-            sink?.let(recording::stop)
+            sink?.let {
+                recording.stop(it)
+                stopped(it)
+            }
             sink = null
         }
     }
@@ -100,16 +116,23 @@ class ReplayRecorder : JavaPlugin(), Listener {
      */
     @EventHandler
     fun onFightSaved(event: FightSavedEvent) {
-        val file = recordingFile
-        if (!file.exists()) return
+        // Only a recording that was written completely is stored
+        val file = finishedRecording ?: return
+        finishedRecording = null
 
         try {
-            Files.move(file.toPath(), File("/mnt/storage/replays", "${event.fightId}.replay").toPath())
+            storage.mkdirs()
+            Files.move(file.toPath(), File(storage, "${event.fightId}.replay").toPath())
             FightRecord.markReplayAvailable(event.fightId)
         } catch (e: IOException) {
             logger.log(Level.SEVERE, "Could not store the replay of fight ${event.fightId}", e)
         }
     }
+
+    /**
+     * Each recording has its own file, a recording that is given up late can not touch the next one.
+     */
+    private fun newRecordingFile(): File = WorldConfig.file("recording-${UUID.randomUUID()}.recording")
 
     /**
      * Chat is handled by Velocity, which sends the messages written on this server here to be recorded. The packets

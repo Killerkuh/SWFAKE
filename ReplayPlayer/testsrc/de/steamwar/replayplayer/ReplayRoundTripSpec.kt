@@ -43,14 +43,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private val fight get() = ModularFightSystem.fight
 
-/** Where the spec stores the replays of the saved fights, the production servers store them in /mnt/storage/replays */
-private val replays: File = Files.createTempDirectory("replays").toFile()
-
-/**
- * Stores the recording of a saved fight like the ReplayRecorder does on the production servers, before it tries to
- * move it to the storage the test server does not have.
- */
-private val storeReplay = object : Listener {}
+/** Where the ReplayRecorder stores the replays of the saved fights, set by the build of the specs */
+private val replays = File(System.getProperty("replayStorage"))
 
 /** A location inside the area of the team, at its side facing the other team */
 private fun FightTeam.frontLocation(world: World): Location {
@@ -73,17 +67,9 @@ class ReplayRoundTripSpec : PaperSpec({
         // The arena is reset from the world in the folder backup, the test world has none. Created on the first reset
         // it would be a normal world, a flat one like the test world resets the arena to what it was.
         WorldCreator(world.name + "/backup").type(WorldType.FLAT).createWorld()?.let { Bukkit.unloadWorld(it, true) }
-
-        server.pluginManager.registerEvent(FightSavedEvent::class.java, storeReplay, EventPriority.LOWEST, { _, event ->
-            val recording = WorldConfig.file("recording.recording")
-            if (event is FightSavedEvent && recording.exists()) {
-                Files.move(recording.toPath(), File(replays, "${event.fightId}.replay").toPath())
-            }
-        }, harness)
     }
 
     afterAll {
-        HandlerList.unregisterAll(storeReplay)
         replays.deleteRecursively()
     }
 
