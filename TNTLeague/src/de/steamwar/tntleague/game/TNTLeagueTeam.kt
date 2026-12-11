@@ -154,7 +154,8 @@ class TNTLeagueTeam(val config: TeamConfig, val side: TeamSide) :
         }
         if (TNTLeagueGame.state == TNTLeagueGame.GameState.LOBBY) {
             if (members.isEmpty()) {
-                plugin.server.onlinePlayers.firstOrNull { it != player && TNTLeagueGame.getTeam(it) == null }?.run {
+                // Only a player that may join this team, like a member of the event team, fills it
+                plugin.server.onlinePlayers.firstOrNull { it != player && TNTLeagueGame.getTeam(it) == null && TNTLeagueGame.getFreeTeam(it) == this }?.run {
                     join(this)
                 }
             }
