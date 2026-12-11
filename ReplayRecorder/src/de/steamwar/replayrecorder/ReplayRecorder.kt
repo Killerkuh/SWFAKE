@@ -129,6 +129,7 @@ class ReplayRecorder : JavaPlugin(), Listener {
             FightRecord.markReplayAvailable(event.fightId)
         } catch (e: IOException) {
             logger.log(Level.SEVERE, "Could not store the replay of fight ${event.fightId}", e)
+            if (file.exists() && !file.delete()) logger.severe("Could not delete the recording $file")
         }
     }
 

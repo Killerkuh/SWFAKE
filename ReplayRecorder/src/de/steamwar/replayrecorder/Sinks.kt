@@ -44,7 +44,7 @@ class FileSink(val file: File, private val logger: Logger) : ReplaySink {
     override val maxQueuedBytes: Long
         get() = MAX_QUEUED_BYTES
 
-    @Volatile
+    // Either the sink completes or it is aborted, whichever comes first decides who deletes the file
     private var aborted = false
 
     /** Everything was written and the file closed, it may be stored as replay */
@@ -63,19 +63,25 @@ class FileSink(val file: File, private val logger: Logger) : ReplaySink {
         }
     }
 
+    @Synchronized
     override fun abort() {
-        // The thread of the sink deletes the file, the disk may hang
-        aborted = true
+        // The thread of the sink deletes the file, the disk may hang. A completed file is deleted by its owner.
+        if (!completed) aborted = true
     }
 
     override fun close() {
-        try {
+        val written = try {
             stream.close()
+            true
         } catch (e: IOException) {
             logger.log(Level.SEVERE, "Could not close the recording", e)
-            aborted = true
+            false
         }
-        if (aborted) file.delete() else completed = true
+        val keep = synchronized(this) {
+            if (written && !aborted) completed = true
+            completed
+        }
+        if (!keep) file.delete()
     }
 
     private companion object {
