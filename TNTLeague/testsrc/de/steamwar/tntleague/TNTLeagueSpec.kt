@@ -19,16 +19,16 @@
 package de.steamwar.tntleague
 
 import de.chaoscaot.assayer.*
+import de.steamwar.gamecore.lifecycle.ServerLifecycle
+import de.steamwar.tntleague.config.TNTLeagueConfig
 import de.steamwar.tntleague.config.TNTLeagueWorldConfig
-import de.steamwar.tntleague.events.GlobalListener
 import de.steamwar.tntleague.game.TNTLeagueGame
 import org.bukkit.ChatColor
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Item
 import org.bukkit.entity.Player
-import org.bukkit.event.EventHandler
-import org.bukkit.event.Listener
+import org.bukkit.event.HandlerList
 import org.bukkit.event.player.PlayerQuitEvent
 import kotlin.time.Duration.Companion.seconds
 
@@ -40,12 +40,10 @@ class TNTLeagueSpec : PaperSpec({
     beforeAll {
         // TNTLeague stops the server when the last player leaves, the specs need it after their players left
         val tntLeague = plugin("TNTLeague")
-        PlayerQuitEvent.getHandlerList().unregister(GlobalListener)
-        // The team handling of the removed GlobalListener.onPlayerQuit without the shutdown
-        tntLeague.server.pluginManager.registerEvents(object : Listener {
-            @EventHandler
-            fun onQuit(event: PlayerQuitEvent) = TNTLeagueGame.playerLeave(event.player)
-        }, tntLeague)
+        PlayerQuitEvent.getHandlerList().registeredListeners
+            .filter { it.plugin == tntLeague && it.listener is ServerLifecycle.ShutdownWhenEmpty }
+            .also { it.size shouldBe 1 }
+            .forEach { HandlerList.unregisterAll(it.listener) }
     }
 
     test("TNTLeague enables") {
@@ -56,8 +54,8 @@ class TNTLeagueSpec : PaperSpec({
         val blue = player()
         val red = player()
         eventually {
-            TNTLeagueGame.blueTeam.leader shouldBe blue
-            TNTLeagueGame.redTeam.leader shouldBe red
+            TNTLeagueGame.blueTeam.leaderPlayer shouldBe blue
+            TNTLeagueGame.redTeam.leaderPlayer shouldBe red
         }
         for (leader in listOf(blue, red)) {
             leader.gameMode shouldBe GameMode.ADVENTURE
@@ -80,11 +78,11 @@ class TNTLeagueSpec : PaperSpec({
         val blue = player()
         player()
         val waiting = player()
-        eventually { TNTLeagueGame.blueTeam.leader shouldBe blue }
+        eventually { TNTLeagueGame.blueTeam.leaderPlayer shouldBe blue }
 
         blue.quit()
         eventually {
-            TNTLeagueGame.blueTeam.leader shouldBe waiting
+            TNTLeagueGame.blueTeam.leaderPlayer shouldBe waiting
             waiting.gameMode shouldBe GameMode.ADVENTURE
         }
     }
@@ -93,12 +91,18 @@ class TNTLeagueSpec : PaperSpec({
     test("a round starts when both leaders are ready and ends when a team leaves") {
         val blue = player()
         val red = player()
-        eventually { TNTLeagueGame.redTeam.leader shouldBe red }
+        eventually { TNTLeagueGame.redTeam.leaderPlayer shouldBe red }
 
         blue.command("ready")
         eventually { TNTLeagueGame.blueTeam.isReady shouldBe true }
         red.command("ready")
         eventually { TNTLeagueGame.state shouldBe TNTLeagueGame.GameState.STARTING }
+        val startDelay = TNTLeagueConfig.config.startDelay
+        eventually {
+            blue.messages() shouldContainMessage message(blue, "GAME_STARTING", startDelay.toString())
+            // The level shows the remaining seconds of the countdown
+            (blue.level in 1 until startDelay) shouldBe true
+        }
 
         awaitCondition(timeout = 20.seconds, message = "the start countdown ends") {
             TNTLeagueGame.state == TNTLeagueGame.GameState.RUNNING
@@ -107,7 +111,9 @@ class TNTLeagueSpec : PaperSpec({
             blue.gameMode shouldBe GameMode.SURVIVAL
             red.gameMode shouldBe GameMode.SURVIVAL
             blue.messages() shouldContainMessage message(blue, "GAME_STARTED")
+            blue.level shouldBe 0
         }
+        eventually { (TNTLeagueGame.gameTimeRemaining < TNTLeagueConfig.config.gameTime) shouldBe true }
         // The coin spawner drops raw gold at the item spawns of both teams
         eventually {
             for (team in listOf(TNTLeagueWorldConfig.blueTeam, TNTLeagueWorldConfig.redTeam)) {
@@ -120,7 +126,9 @@ class TNTLeagueSpec : PaperSpec({
         eventually {
             TNTLeagueGame.state shouldBe TNTLeagueGame.GameState.END
             blue.gameMode shouldBe GameMode.SPECTATOR
-            blue.messages() shouldContainMessage message(blue, "TEAM_WIN", TNTLeagueGame.blueTeam.name)
+            blue.messages() shouldContainMessage message(blue, "TEAM_WIN", TNTLeagueGame.blueTeam.localizedName)
         }
+        // The shutdown is announced from one second after the end on
+        eventually(5.seconds) { blue.messages() shouldContainMessage message(blue, "SHUTDOWN", 10) }
     }
 })

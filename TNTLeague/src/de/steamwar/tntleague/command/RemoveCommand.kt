@@ -32,8 +32,8 @@ object RemoveCommand : SWCommand("remove") {
         if (sender == target) return
         val team = TNTLeagueGame.getTeam(sender)
             ?: return
-        if (team.leader != sender) return
-        if (target !in team.members) return
+        if (team.leaderPlayer != sender) return
+        if (target !in team) return
 
         team.remove(target)
     }

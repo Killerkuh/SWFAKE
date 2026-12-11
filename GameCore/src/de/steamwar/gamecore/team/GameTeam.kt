@@ -37,8 +37,10 @@ interface TeamMember {
  * Members, leader and ready state of a team, and the scoreboard team that colors the name tags of its members.
  *
  * @param key name of the scoreboard team, unique on the server
+ * @param joinScoreboardTeam false keeps the members out of the scoreboard team, for games whose name tags, name colors
+ * and friendly fire do not depend on the team
  */
-open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Char) {
+open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Char, private val joinScoreboardTeam: Boolean = true) {
 
     var name: String = name
         private set
@@ -92,12 +94,12 @@ open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Ch
 
     protected fun putMember(member: M, entryName: String) {
         membersByUuid[member.uuid] = member
-        scoreboardTeam.addEntry(entryName)
+        if (joinScoreboardTeam) scoreboardTeam.addEntry(entryName)
     }
 
     protected fun removeMember(member: M, entryName: String) {
         membersByUuid.remove(member.uuid)
-        scoreboardTeam.removeEntry(entryName)
+        if (joinScoreboardTeam) scoreboardTeam.removeEntry(entryName)
         if (leader == member) leader = null
     }
 

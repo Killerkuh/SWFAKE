@@ -11,3 +11,6 @@ dependencies:
     KotlinCore:
       required: true
       load: BEFORE
+    GameCore:
+      required: true
+      load: BEFORE

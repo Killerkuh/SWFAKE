@@ -19,13 +19,14 @@
 
 package de.steamwar.tntleague.config
 
+import de.steamwar.gamecore.config.WorldConfig
+import de.steamwar.gamecore.config.location
 import de.steamwar.tntleague.plugin
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
-import java.io.File
 import kotlin.math.abs
 import kotlin.properties.Delegates
 
@@ -43,13 +44,7 @@ val targetedBlocks: Int
 
 object TNTLeagueWorldConfig {
     private val config: YamlConfiguration by lazy {
-        YamlConfiguration.loadConfiguration(
-            // Since 26.1 the world folder is the dimension folder inside the world, the config is in the world itself
-            File(
-                plugin.server.levelDirectory.toFile(),
-                "tntleague.yml"
-            )
-        )
+        YamlConfiguration.loadConfiguration(WorldConfig.file("tntleague.yml"))
     }
 
     lateinit var blueTeam: TeamWorldConfig
@@ -76,19 +71,5 @@ object TNTLeagueWorldConfig {
     }
 }
 
-fun ConfigurationSection.getWorldLocation(s: String, default: Location? = null): Location {
-    val section = getConfigurationSection(s)
-        ?: return default!!
-
-    val x = section.getDouble("x")
-    val y = section.getDouble("y")
-    val z = section.getDouble("z")
-    val pitch = section.getDouble("pitch")
-    val yaw = section.getDouble("yaw")
-
-    return Location(
-        plugin.server.worlds.first(),
-        x, y, z,
-        yaw.toFloat(), pitch.toFloat()
-    )
-}
+fun ConfigurationSection.getWorldLocation(s: String, default: Location? = null): Location =
+    location(s, world) ?: default!!

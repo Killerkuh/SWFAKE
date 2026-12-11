@@ -40,4 +40,8 @@ dependencies {
     compileOnly(libs.paperapi)
     compileOnly(project(":SpigotCore", "default"))
     compileOnly(project(":KotlinCore", "default"))
+    compileOnly(project(":GameCore"))
+
+    assayerPlugin(project(":GameCore"))
+    testCompileOnly(project(":GameCore"))
 }

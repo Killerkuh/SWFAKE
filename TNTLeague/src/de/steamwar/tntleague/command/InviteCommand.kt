@@ -43,8 +43,8 @@ object InviteCommand : SWCommand("invite") {
 
         message
             .send(
-                "INVITED", target, message.parse("INVITED_HOVER", target, team.name),
-                ClickEvent(ClickEvent.Action.RUN_COMMAND, "/accept " + sender.name), sender.name.colorByTeam(team), team.name
+                "INVITED", target, message.parse("INVITED_HOVER", target, team.localizedName),
+                ClickEvent(ClickEvent.Action.RUN_COMMAND, "/accept " + sender.name), sender.name.colorByTeam(team), team.localizedName
             )
 
         message.send("INVITED_PLAYER", sender, target.name)
@@ -52,5 +52,5 @@ object InviteCommand : SWCommand("invite") {
 
     // The commands read their validators when they first run, so the validator of every command is registered on enable
     fun isLeader(): TypeValidator<Player> =
-        TypeValidator<Player> { _, player, _ -> TNTLeagueGame.getTeam(player)?.leader == player }
+        TypeValidator<Player> { _, player, _ -> TNTLeagueGame.getTeam(player)?.leaderPlayer == player }
 }

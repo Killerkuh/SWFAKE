@@ -19,20 +19,23 @@
 
 package de.steamwar.tntleague.game
 
+import de.steamwar.gamecore.countdown.Countdown
+import de.steamwar.gamecore.info.FightInfoReporter
+import de.steamwar.gamecore.info.GameInfo
+import de.steamwar.gamecore.info.userId
+import de.steamwar.gamecore.phase.phases
+import de.steamwar.gamecore.team.TeamPair
+import de.steamwar.gamecore.team.TeamSide
 import de.steamwar.kotlin.util.Area
-import de.steamwar.network.NetworkSender
-import de.steamwar.network.packets.common.FightInfoPacket
 import de.steamwar.scoreboard.SWScoreboard
 import de.steamwar.sql.SteamwarUser
 import de.steamwar.tntleague.colorByTeam
 import de.steamwar.tntleague.config.TNTLeagueConfig
 import de.steamwar.tntleague.config.TNTLeagueWorldConfig
 import de.steamwar.tntleague.config.world
-import de.steamwar.tntleague.events.DummyListener
-import de.steamwar.tntleague.events.IngameListener
-import de.steamwar.tntleague.events.LobbyListener
 import de.steamwar.tntleague.inventory.DealerInventory
 import de.steamwar.tntleague.message
+import de.steamwar.tntleague.phase
 import de.steamwar.tntleague.plugin
 import de.steamwar.tntleague.util.TNTLeagueScoreboard
 import org.bukkit.GameMode
@@ -41,38 +44,77 @@ import org.bukkit.Sound
 import org.bukkit.entity.Item
 import org.bukkit.entity.Player
 import org.bukkit.entity.TNTPrimed
-import org.bukkit.event.HandlerList
-import org.bukkit.event.Listener
 import org.bukkit.inventory.ItemStack
-import org.bukkit.scheduler.BukkitTask
 import java.sql.Timestamp
 import java.time.Instant
 
 object TNTLeagueGame {
-    var state: GameState = GameState.LOBBY
-        set(value) {
-            if (field.listener != value.listener) {
-                HandlerList.unregisterAll(field.listener)
-                plugin.server.pluginManager.registerEvents(value.listener, plugin)
-            }
-            field = value
-        }
+    val state: GameState
+        get() = phase.current
 
-    var gameTimeRemaining: Int = TNTLeagueConfig.config.gameTime
-
-    val blueTeam = TNTLeagueTeam(TNTLeagueConfig.config.blueTeam)
-    val redTeam = TNTLeagueTeam(TNTLeagueConfig.config.redTeam)
+    val teams = TeamPair(TNTLeagueTeam(TNTLeagueConfig.config.blueTeam, TeamSide.BLUE), TNTLeagueTeam(TNTLeagueConfig.config.redTeam, TeamSide.RED))
+    val blueTeam: TNTLeagueTeam
+        get() = teams.blue
+    val redTeam: TNTLeagueTeam
+        get() = teams.red
 
     private lateinit var start: Timestamp
 
-    private var task: Int? = null
-    private lateinit var spawnerTask: BukkitTask
-    private lateinit var timerTask: BukkitTask
+    private var spawnCount = 0
+
+    private val startCountdown = Countdown(plugin, TNTLeagueConfig.config.startDelay, onTick = { countdown ->
+        if (countdown.elapsed == 0) {
+            message.broadcast("GAME_STARTING", countdown.remaining.toString())
+        } else {
+            plugin.server.onlinePlayers.forEach { it.playSound(it.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f) }
+            if (countdown.remaining > 0) {
+                plugin.server.onlinePlayers.forEach { it.level = countdown.remaining }
+            }
+        }
+    }) {
+        plugin.server.onlinePlayers.forEach { it.level = 0 }
+        setup()
+    }
+
+    private val gameTimer = Countdown(plugin, TNTLeagueConfig.config.gameTime, onTick = { timer ->
+        if (timer.elapsed > 0 && timer.remaining > 0 && timer.remaining % 300 == 0) {
+            message.broadcast("TIME_REMAINING", (timer.remaining / 60))
+            plugin.server.onlinePlayers.forEach { it.playSound(it.location, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f) }
+        }
+    }) {
+        if (blueTeam.damagedBlocks > redTeam.damagedBlocks) {
+            win(blueTeam, WinReason.TIMEOUT)
+        } else if (redTeam.damagedBlocks > blueTeam.damagedBlocks) {
+            win(redTeam, WinReason.TIMEOUT)
+        } else {
+            draw(WinReason.TIMEOUT)
+        }
+    }
+
+    val gameTimeRemaining: Int
+        get() = gameTimer.remaining
+
+    // Announces the shutdown from one second after the end on, the server stops after the announcement of 0
+    private val shutdownCountdown = Countdown(plugin, SHUTDOWN_DELAY + 1, onTick = { countdown ->
+        if (countdown.elapsed > 0) message.broadcast("SHUTDOWN", countdown.remaining)
+    }) {
+        plugin.server.shutdown()
+    }
+
+    private val fightInfo = FightInfoReporter(plugin) { gameInfo() }
+
+    init {
+        phase.bind(phases(GameState.STARTING), startCountdown)
+        // The game time keeps running after the end
+        phase.bind(phases(GameState.RUNNING, GameState.END), gameTimer)
+        phase.task(phases(GameState.RUNNING), 5, 10) { spawnCoins() }
+        phase.bind(phases(GameState.END), shutdownCountdown)
+    }
 
     private fun setup() {
         assert(state == GameState.STARTING) { "Game is already running" }
 
-        state = GameState.RUNNING
+        phase.switchTo(GameState.RUNNING)
 
         plugin.server.onlinePlayers.forEach { SWScoreboard.impl.createScoreboard(it, TNTLeagueScoreboard(it)) }
 
@@ -84,52 +126,29 @@ object TNTLeagueGame {
         message.broadcast("GAME_STARTED")
 
         start = Timestamp.from(Instant.now())
-
-        var spawnCount = 0
-        spawnerTask = plugin.server.scheduler.runTaskTimer(plugin, bukkit {
-            val coinsToSpawn = if (spawnCount % 28 == 0) {
-                DealerInventory.huge_coins
-            } else if (spawnCount % 7 == 0) {
-                DealerInventory.big_coins
-            } else {
-                DealerInventory.coins
-            }
-            spawnCount++
-
-            if (world.getNearbyEntitiesByType(Item::class.java, TNTLeagueWorldConfig.blueTeam.itemSpawn, 3.0).sumOf { it.itemStack.amount } <= 256) {
-                spawnItems(TNTLeagueWorldConfig.blueTeam.itemSpawn, coinsToSpawn)
-            }
-            if (world.getNearbyEntitiesByType(Item::class.java, TNTLeagueWorldConfig.redTeam.itemSpawn, 3.0).sumOf { it.itemStack.amount } <= 256) {
-                spawnItems(TNTLeagueWorldConfig.redTeam.itemSpawn, coinsToSpawn)
-            }
-        }, 5, 10)
-
-        timerTask = plugin.server.scheduler.runTaskTimer(plugin, bukkit {
-            gameTimeRemaining--
-            if (gameTimeRemaining == 0) {
-                if (blueTeam.damagedBlocks > redTeam.damagedBlocks) {
-                    win(blueTeam, WinReason.TIMEOUT)
-                } else if (redTeam.damagedBlocks > blueTeam.damagedBlocks) {
-                    win(redTeam, WinReason.TIMEOUT)
-                } else {
-                    draw(WinReason.TIMEOUT)
-                }
-                return@bukkit
-            }
-
-            if (gameTimeRemaining % 300 == 0) {
-                message.broadcast("TIME_REMAINING", (gameTimeRemaining / 60))
-                plugin.server.onlinePlayers.forEach { it.playSound(it.location, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f) }
-            }
-        }, 20, 20)
     }
 
-    private fun bukkit(f: () -> Unit): () -> Unit =
-        f
+    private fun spawnCoins() {
+        val coinsToSpawn = if (spawnCount % 28 == 0) {
+            DealerInventory.huge_coins
+        } else if (spawnCount % 7 == 0) {
+            DealerInventory.big_coins
+        } else {
+            DealerInventory.coins
+        }
+        spawnCount++
+
+        if (world.getNearbyEntitiesByType(Item::class.java, TNTLeagueWorldConfig.blueTeam.itemSpawn, 3.0).sumOf { it.itemStack.amount } <= 256) {
+            spawnItems(TNTLeagueWorldConfig.blueTeam.itemSpawn, coinsToSpawn)
+        }
+        if (world.getNearbyEntitiesByType(Item::class.java, TNTLeagueWorldConfig.redTeam.itemSpawn, 3.0).sumOf { it.itemStack.amount } <= 256) {
+            spawnItems(TNTLeagueWorldConfig.redTeam.itemSpawn, coinsToSpawn)
+        }
+    }
 
     private fun end() {
         if (state != GameState.RUNNING) return
-        state = GameState.END
+        phase.switchTo(GameState.END)
 
         plugin.server.onlinePlayers.forEach {
             it.gameMode = GameMode.SPECTATOR
@@ -139,20 +158,6 @@ object TNTLeagueGame {
 
         message.broadcast("GAME_ENDED")
 
-        spawnerTask.cancel()
-
-        var shutdown = 10
-
-        plugin.server.scheduler.runTaskTimer(plugin, bukkit {
-            if (shutdown == 0) {
-                plugin.server.shutdown()
-            }
-
-            message.broadcast("SHUTDOWN", shutdown)
-
-            shutdown--
-        }, 20, 20)
-
         updateFightinfo()
     }
 
@@ -160,7 +165,7 @@ object TNTLeagueGame {
         plugin.server.worlds.first().dropItem(loc, item)
 
     fun getTeam(player: Player) =
-        if (player in blueTeam.members) blueTeam else if (player in redTeam.members) redTeam else null
+        teams.of(player)
 
     fun getFreeTeam(player: Player) =
         if (TNTLeagueConfig.isEvent()) getEventFreeTeam(player) else getNormalFreeTeam(player)
@@ -172,33 +177,16 @@ object TNTLeagueGame {
 
     private fun getEventFreeTeam(player: Player) =
         SteamwarUser.get(player.uniqueId)!!.let { user ->
-            if (user.team == TNTLeagueConfig.config.eventTeamBlue.teamId && blueTeam.members.size < TNTLeagueConfig.config.event.maximumTeamMembers) blueTeam
-            else if (user.team == TNTLeagueConfig.config.eventTeamRed.teamId && redTeam.members.size < TNTLeagueConfig.config.event.maximumTeamMembers) redTeam
+            if (user.team == TNTLeagueConfig.config.eventTeamBlue.teamId && blueTeam.size < TNTLeagueConfig.config.event.maximumTeamMembers) blueTeam
+            else if (user.team == TNTLeagueConfig.config.eventTeamRed.teamId && redTeam.size < TNTLeagueConfig.config.event.maximumTeamMembers) redTeam
             else null
         }
 
     fun checkStart() {
         if (blueTeam.isReady && redTeam.isReady) {
-            blueTeam.leader?.inventory?.clear()
-            redTeam.leader?.inventory?.clear()
-            state = GameState.STARTING
-
-            var countdown = TNTLeagueConfig.config.startDelay
-            message.broadcast("GAME_STARTING", countdown.toString())
-            task = plugin.server.scheduler.scheduleSyncRepeatingTask(plugin, {
-                plugin.server.onlinePlayers.forEach { it.playSound(it.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f) }
-                if (--countdown == 0) {
-                    plugin.server.onlinePlayers.forEach { it.level = 0 }
-                    task = task?.also { plugin.server.scheduler.cancelTask(it) }.let { null }
-                    setup()
-                } else {
-                    plugin.server.onlinePlayers.forEach { it.level = countdown }
-                }
-            }, 20, 20)
-
-            if (task == -1) {
-                error("Failed to start countdown task")
-            }
+            blueTeam.leaderPlayer?.inventory?.clear()
+            redTeam.leaderPlayer?.inventory?.clear()
+            phase.switchTo(GameState.STARTING)
 
             updateFightinfo()
         }
@@ -215,10 +203,7 @@ object TNTLeagueGame {
     fun reset() {
         assert(state == GameState.LOBBY || state == GameState.STARTING) { "Game is not in lobby or starting state" }
 
-        if (state == GameState.STARTING) {
-            task = task?.also { plugin.server.scheduler.cancelTask(it) }.let { null }
-            state = GameState.LOBBY
-        }
+        phase.switchTo(GameState.LOBBY)
 
         updateFightinfo()
     }
@@ -226,7 +211,7 @@ object TNTLeagueGame {
     fun win(tntLeagueTeam: TNTLeagueTeam, reason: WinReason) {
         if (state != GameState.RUNNING) return
         end()
-        plugin.server.onlinePlayers.forEach { message.send("TEAM_WIN", it, tntLeagueTeam.name) }
+        plugin.server.onlinePlayers.forEach { message.send("TEAM_WIN", it, tntLeagueTeam.localizedName) }
         explode(tntLeagueTeam.opposite)
 
         if (TNTLeagueConfig.isEvent()) {
@@ -255,33 +240,30 @@ object TNTLeagueGame {
             }
     }
 
-    fun updateFightinfo() {
-        NetworkSender.send(
-            FightInfoPacket(
-                plugin.server.worlds.first().name,
-                "TNTLeague",
-                "",
-                blueTeam.name.message.colorByTeam(blueTeam),
-                redTeam.name.message.colorByTeam(redTeam),
-                state.lobbyName,
-                TNTLeagueConfig.config.gameTime - gameTimeRemaining,
-                blueTeam.leader?.let { SteamwarUser.get(it.uniqueId)!!.getId() }
-                    ?: 0,
-                redTeam.leader?.let { SteamwarUser.get(it.uniqueId)!!.getId() }
-                    ?: 0,
-                0,
-                0,
-                blueTeam.members.map { SteamwarUser.get(it.uniqueId)!!.getId() },
-                redTeam.members.map { SteamwarUser.get(it.uniqueId)!!.getId() },
-                plugin.server.onlinePlayers.filter { !blueTeam.members.contains(it) && !redTeam.members.contains(it) }.map { SteamwarUser.get(it.uniqueId)!!.getId() }
-            ))
-    }
+    fun updateFightinfo() =
+        fightInfo.report()
 
-    enum class GameState(val listener: Listener, val lobbyName: String) {
-        LOBBY(LobbyListener, "PRE_LEADER_SETUP"),
-        STARTING(LobbyListener, "POST_SCHEM_SETUP"),
-        RUNNING(IngameListener, "RUNNING"),
-        END(DummyListener, "SPECTATE");
+    private fun gameInfo() =
+        GameInfo(
+            gameMode = "TNTLeague",
+            arena = "",
+            blueName = blueTeam.localizedName.message.colorByTeam(blueTeam),
+            redName = redTeam.localizedName.message.colorByTeam(redTeam),
+            state = state.lobbyName,
+            countdown = gameTimer.elapsed,
+            blueLeader = blueTeam.leaderPlayer?.userId ?: 0,
+            redLeader = redTeam.leaderPlayer?.userId ?: 0,
+            bluePlayers = blueTeam.userIds,
+            redPlayers = redTeam.userIds,
+        )
+
+    private const val SHUTDOWN_DELAY = 10
+
+    enum class GameState(val lobbyName: String) {
+        LOBBY("PRE_LEADER_SETUP"),
+        STARTING("POST_SCHEM_SETUP"),
+        RUNNING("RUNNING"),
+        END("SPECTATE");
     }
 
     enum class WinReason {

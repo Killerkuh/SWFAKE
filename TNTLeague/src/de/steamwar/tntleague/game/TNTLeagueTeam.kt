@@ -19,6 +19,10 @@
 
 package de.steamwar.tntleague.game
 
+import de.steamwar.gamecore.info.userId
+import de.steamwar.gamecore.team.GameTeam
+import de.steamwar.gamecore.team.TeamMember
+import de.steamwar.gamecore.team.TeamSide
 import de.steamwar.message.SubMessage
 import de.steamwar.tntleague.colorByTeam
 import de.steamwar.tntleague.config.TNTLeagueWorldConfig
@@ -35,36 +39,34 @@ import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
+import java.util.UUID
 
-data class TNTLeagueTeam(val config: TeamConfig) {
+class TNTLeagueMember(val player: Player) : TeamMember {
+    override val uuid: UUID = player.uniqueId
+}
 
-    var leader: Player? = null
-        set(player) {
-            field = player
-            if (player != null) {
-                with(player.inventory) {
-                    clear()
-                    setItem(4, readyItem())
-                }
-            }
-        }
+// TNTLeague has no scoreboard teams: the name tags of all players stay visible and friendly fire stays on
+class TNTLeagueTeam(val config: TeamConfig, val side: TeamSide) :
+    GameTeam<TNTLeagueMember>("TNTLeague${side.name}", message.parse(config.name.message, null, *config.name.params), config.color, joinScoreboardTeam = false) {
 
-    val members = mutableListOf<Player>()
     val invites = mutableListOf<Player>()
 
-    val name: SubMessage
+    val localizedName: SubMessage
         get() = config.name
 
-    val color: Char
-        get() = config.color
+    val leaderPlayer: Player?
+        get() = leader?.player
+
+    val userIds: List<Int>
+        get() = members.mapNotNull { it.player.userId }
 
     var isReady: Boolean = false
         set(value) {
             field = value
-            leader?.inventory?.setItem(4, readyItem())
-            leader?.let { it.playSound(it.location, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f) }
+            leaderPlayer?.inventory?.setItem(4, readyItem())
+            leaderPlayer?.let { it.playSound(it.location, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f) }
 
-            message.broadcastActionbar(if (value) "IS_READY" else "IS_NOT_READY", name)
+            message.broadcastActionbar(if (value) "IS_READY" else "IS_NOT_READY", localizedName)
 
             if (value && opposite.isReady) {
                 TNTLeagueGame.checkStart()
@@ -82,31 +84,27 @@ data class TNTLeagueTeam(val config: TeamConfig) {
     var coins: Int = 0
 
     val opposite: TNTLeagueTeam
-        get() = when (this) {
-            TNTLeagueGame.redTeam -> TNTLeagueGame.blueTeam
-            TNTLeagueGame.blueTeam -> TNTLeagueGame.redTeam
-            else -> error("Invalid Team")
-        }
+        get() = TNTLeagueGame.teams.opposite(this)
 
     val ergebnisInt: Int
-        get() = when (this) {
-            TNTLeagueGame.redTeam -> 2
-            TNTLeagueGame.blueTeam -> 3
-            else -> error("Invalid Team")
+        get() = when (side) {
+            TeamSide.RED -> 2
+            TeamSide.BLUE -> 3
         }
 
     fun join(player: Player): Boolean {
-        members.add(player)
+        val member = TNTLeagueMember(player)
+        putMember(member, player.name)
 
         with(player) {
             teleport(config.worldConfig.spawnLocation)
             gameMode = GameMode.ADVENTURE
             inventory.clear()
-            message.broadcast("JOIN_TEAM", name.colorByTeam(this@TNTLeagueTeam), this@TNTLeagueTeam.name)
+            message.broadcast("JOIN_TEAM", player.name.colorByTeam(this@TNTLeagueTeam), localizedName)
         }
 
         if (leader == null) {
-            leader = player
+            lead(member)
         }
 
         updateFightinfo()
@@ -114,38 +112,48 @@ data class TNTLeagueTeam(val config: TeamConfig) {
         return true
     }
 
+    private fun lead(member: TNTLeagueMember?) {
+        leader = member
+        member?.player?.inventory?.apply {
+            clear()
+            setItem(4, readyItem())
+        }
+    }
+
     fun readyItem() =
         if (isReady) {
             ItemStack.of(Material.LIME_DYE).apply {
                 itemMeta = itemMeta.apply {
-                    displayName(Component.text(message.parse("READY", leader!!)))
+                    displayName(Component.text(message.parse("READY", leaderPlayer)))
                 }
             }
         } else {
             ItemStack.of(Material.RED_DYE).apply {
                 itemMeta = itemMeta.apply {
-                    displayName(Component.text(message.parse("NOT_READY", leader!!)))
+                    displayName(Component.text(message.parse("NOT_READY", leaderPlayer)))
                 }
             }
         }
 
     fun start() =
         members.forEach {
-            with(it) {
+            with(it.player) {
                 gameMode = GameMode.SURVIVAL
             }
         }
 
     fun leave(player: Player) {
-        members.remove(player)
+        val wasLeader = leaderPlayer == player
+        this[player]?.let { removeMember(it, player.name) }
         if (TNTLeagueGame.state == TNTLeagueGame.GameState.LOBBY) {
             if (members.isEmpty()) {
                 plugin.server.onlinePlayers.firstOrNull { it != player && TNTLeagueGame.getTeam(it) == null }?.run {
                     join(this)
                 }
             }
-            if (leader == player) {
-                leader = members.firstOrNull()
+            if (wasLeader) {
+                // A player that joined the empty team already leads it
+                if (leader == null) lead(members.firstOrNull())
 
                 if (leader == null && TNTLeagueGame.state == TNTLeagueGame.GameState.LOBBY) {
                     isReady = false
@@ -164,7 +172,7 @@ data class TNTLeagueTeam(val config: TeamConfig) {
             teleport(TNTLeagueWorldConfig.lobby)
             gameMode = GameMode.SPECTATOR
             inventory.clear()
-            message.broadcast("QUIT_TEAM", name.colorByTeam(this@TNTLeagueTeam), this@TNTLeagueTeam.name)
+            message.broadcast("QUIT_TEAM", player.name.colorByTeam(this@TNTLeagueTeam), localizedName)
         }
         updateFightinfo()
     }

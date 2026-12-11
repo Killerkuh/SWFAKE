@@ -43,7 +43,7 @@ data class TNTLeagueScoreboard(val p: Player) : ScoreboardCallback {
             else -> lines.add(
                 message.parse(
                     "SCOREBOARD_COINS", p,
-                    "§${TNTLeagueGame.blueTeam.color}${TNTLeagueGame.blueTeam.coins}§8:§${TNTLeagueGame.redTeam.color}${TNTLeagueGame.redTeam.coins}"
+                    "${TNTLeagueGame.blueTeam.prefix}${TNTLeagueGame.blueTeam.coins}§8:${TNTLeagueGame.redTeam.prefix}${TNTLeagueGame.redTeam.coins}"
                 )
             )
         }
@@ -51,10 +51,10 @@ data class TNTLeagueScoreboard(val p: Player) : ScoreboardCallback {
         lines.add("§3")
 
         with(TNTLeagueGame.redTeam) {
-            lines.add(message.parse("SCOREBOARD_TEAM", p, name, targetedBlocks - damagedBlocks))
+            lines.add(message.parse("SCOREBOARD_TEAM", p, localizedName, targetedBlocks - damagedBlocks))
         }
         with(TNTLeagueGame.blueTeam) {
-            lines.add(message.parse("SCOREBOARD_TEAM", p, name, targetedBlocks - damagedBlocks))
+            lines.add(message.parse("SCOREBOARD_TEAM", p, localizedName, targetedBlocks - damagedBlocks))
         }
 
         lines.add("§4")

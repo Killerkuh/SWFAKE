@@ -19,6 +19,7 @@
 
 package de.steamwar.tntleague.config
 
+import de.steamwar.gamecore.config.WorldConfig
 import de.steamwar.message.SubMessage
 import de.steamwar.sql.Event
 import de.steamwar.sql.EventFight
@@ -38,10 +39,10 @@ data class TNTLeagueConfig(
 
     val prices: Map<Material, Price>,
 
-    val blueLeader: UUID? = System.getProperty("blueLeader")?.let { UUID.fromString(it) },
-    val redLeader: UUID? = System.getProperty("redLeader")?.let { UUID.fromString(it) },
+    val blueLeader: UUID? = WorldConfig.uuidArgument("blueLeader"),
+    val redLeader: UUID? = WorldConfig.uuidArgument("redLeader"),
 
-    val eventFightId: Int? = System.getProperty("fightID")?.toInt()
+    val eventFightId: Int = WorldConfig.intArgument("fightID")
 ) {
     lateinit var eventFight: EventFight
     lateinit var event: Event
@@ -52,7 +53,7 @@ data class TNTLeagueConfig(
     val redTeam: TeamConfig
 
     init {
-        if (eventFightId != null && eventFightId > 0) {
+        if (eventFightId > 0) {
             eventFight = EventFight.byId(eventFightId)
                 ?: throw IllegalArgumentException("EventFight with ID $eventFightId not found")
 
@@ -93,8 +94,7 @@ data class TNTLeagueConfig(
         }
 
         fun isEvent() =
-            (config.eventFightId
-                ?: 0) > 0
+            config.eventFightId > 0
     }
 
     data class Price(

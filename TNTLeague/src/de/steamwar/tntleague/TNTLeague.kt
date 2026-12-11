@@ -20,17 +20,24 @@
 package de.steamwar.tntleague
 
 import de.steamwar.command.SWCommandUtils
-import de.steamwar.core.WorldIdentifier
+import de.steamwar.gamecore.lifecycle.ServerLifecycle
+import de.steamwar.gamecore.phase.PhaseMachine
+import de.steamwar.gamecore.phase.phases
 import de.steamwar.message.Message
 import de.steamwar.tntleague.command.*
 import de.steamwar.tntleague.events.GlobalListener
+import de.steamwar.tntleague.events.IngameListener
 import de.steamwar.tntleague.events.LobbyListener
+import de.steamwar.tntleague.game.TNTLeagueGame.GameState
 import de.steamwar.tntleague.game.TNTLeagueTeam
 import org.bukkit.Bukkit
 import org.bukkit.plugin.java.JavaPlugin
 
 lateinit var plugin: TNTLeague
 lateinit var message: Message
+
+/** The state of the game, with the listeners of each state */
+lateinit var phase: PhaseMachine<GameState>
 
 class TNTLeague : JavaPlugin() {
     init {
@@ -40,15 +47,15 @@ class TNTLeague : JavaPlugin() {
     override fun onEnable() {
         message = Message("de.steamwar.tntleague.TNTLeague", classLoader)
 
-        server.pluginManager.registerEvents(LobbyListener, this)
+        phase = PhaseMachine(this, GameState.LOBBY)
+        phase.listener(phases(GameState.LOBBY, GameState.STARTING), LobbyListener)
+        phase.listener(phases(GameState.RUNNING), IngameListener)
         server.pluginManager.registerEvents(GlobalListener, this)
+        ServerLifecycle.shutdownWhenEmpty(this)
 
         logger.info("TNTLeague enabled")
 
-        val arenaMap = System.getProperty("arenaMap")
-        if (arenaMap != null) {
-            WorldIdentifier.setArena(arenaMap)
-        }
+        ServerLifecycle.applyArenaMap()
 
         SWCommandUtils.addValidator("isLeader", InviteCommand.isLeader())
         ReadyCommand.register()
@@ -67,5 +74,5 @@ class TNTLeague : JavaPlugin() {
 fun String.colorByTeam(team: TNTLeagueTeam?) =
     when (team) {
         null -> "§7${this}"
-        else -> "§${team.color}${this}"
+        else -> "${team.prefix}${this}"
     }

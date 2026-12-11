@@ -31,7 +31,7 @@ object AcceptCommand : SWCommand("accept") {
 
         val team = TNTLeagueGame.getTeam(target)
             ?: return
-        if (team.leader != target) return
+        if (team.leaderPlayer != target) return
         if (sender !in team.invites) return
 
         team.invites.remove(sender)
