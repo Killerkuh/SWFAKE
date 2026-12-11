@@ -40,7 +40,8 @@ public class TowerRunGame {
     public static final List<TowerRunPlayer> PLAYERS_ALIVE = new ArrayList<>();
     public static final List<TowerRunPlayer> PLAYERS_ESCAPED = new ArrayList<>();
     private static final World world = Bukkit.getWorlds().get(0);
-    private static final Region MAP = new Region(WorldConfig.MAP_MIN_X, world.getMinHeight(), WorldConfig.MAP_MIN_Z, WorldConfig.MAP_MAX_X, world.getMaxHeight(), WorldConfig.MAP_MAX_Z);
+    // The old reset rounded the maximum chunk up, the region resets up to the chunk of its maximum
+    private static final Region MAP = new Region(WorldConfig.MAP_MIN_X, world.getMinHeight(), WorldConfig.MAP_MIN_Z, WorldConfig.MAP_MAX_X + 15, world.getMaxHeight(), WorldConfig.MAP_MAX_Z + 15);
 
     public static boolean isEscaped(TowerRunPlayer player) {
         return PLAYERS_ESCAPED.contains(player);
@@ -105,6 +106,8 @@ public class TowerRunGame {
     }
 
     public static void tie() {
+        // A round ends once, even if a win condition triggers again while it ends
+        if (TowerRun.getPhases().getCurrent() != GameStates.RUNNING) return;
         Bukkit.getOnlinePlayers().forEach(player -> player.setGameMode(GameMode.SPECTATOR));
         PLAYERS_ALIVE.clear();
         Bukkit.getOnlinePlayers().forEach(player -> player.sendTitle(TowerRun.getMessage().parse("GAME_TIE", player), "", 10, 70, 20));
@@ -116,6 +119,8 @@ public class TowerRunGame {
     }
 
     public static void win(TowerRunPlayer tPlayer) {
+        // A round ends once, even if a win condition triggers again while it ends
+        if (TowerRun.getPhases().getCurrent() != GameStates.RUNNING) return;
         Bukkit.getOnlinePlayers().forEach(player -> player.setGameMode(GameMode.SPECTATOR));
         PLAYERS_ALIVE.clear();
         tPlayer.player().setGameMode(GameMode.SPECTATOR);

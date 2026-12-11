@@ -32,6 +32,7 @@ import de.steamwar.tntleague.game.TNTLeagueGame.WinReason
 import de.steamwar.tntleague.game.TNTLeagueGame.updateFightinfo
 import de.steamwar.tntleague.game.TNTLeagueGame.win
 import de.steamwar.tntleague.message
+import de.steamwar.tntleague.phase
 import de.steamwar.tntleague.plugin
 import net.kyori.adventure.text.Component
 import org.bukkit.GameMode
@@ -145,6 +146,12 @@ class TNTLeagueTeam(val config: TeamConfig, val side: TeamSide) :
     fun leave(player: Player) {
         val wasLeader = leaderPlayer == player
         this[player]?.let { removeMember(it, player.name) }
+        // The start countdown ran for the departed captain, the team readies again
+        val restarted = wasLeader && TNTLeagueGame.state == TNTLeagueGame.GameState.STARTING
+        if (restarted) {
+            phase.switchTo(TNTLeagueGame.GameState.LOBBY)
+            opposite.leaderPlayer?.inventory?.setItem(4, opposite.readyItem())
+        }
         if (TNTLeagueGame.state == TNTLeagueGame.GameState.LOBBY) {
             if (members.isEmpty()) {
                 plugin.server.onlinePlayers.firstOrNull { it != player && TNTLeagueGame.getTeam(it) == null }?.run {
@@ -155,7 +162,7 @@ class TNTLeagueTeam(val config: TeamConfig, val side: TeamSide) :
                 // A player that joined the empty team already leads it
                 if (leader == null) lead(members.firstOrNull())
 
-                if (leader == null && TNTLeagueGame.state == TNTLeagueGame.GameState.LOBBY) {
+                if (leader == null || restarted) {
                     isReady = false
                 }
             }

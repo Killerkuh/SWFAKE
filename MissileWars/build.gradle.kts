@@ -43,6 +43,8 @@ tasks.register<FightServer>("MissileWars21") {
     group = "run"
     description = "Run a 1.21 Dev MissileWars"
     dependsOn(":SpigotCore:shadowJar")
+    dependsOn(":KotlinCore:shadowJar")
+    dependsOn(":GameCore:jar")
     dependsOn(":MissileWars:jar")
     template = "MissileWars"
     worldName = "Great_Wall"

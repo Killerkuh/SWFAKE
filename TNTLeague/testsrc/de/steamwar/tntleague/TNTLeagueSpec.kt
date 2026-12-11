@@ -87,6 +87,26 @@ class TNTLeagueSpec : PaperSpec({
         }
     }
 
+    test("a captain leaving during the start countdown stops it and the new captain readies again") {
+        val blue = player()
+        val red = player()
+        eventually { TNTLeagueGame.redTeam.leaderPlayer shouldBe red }
+        blue.command("ready")
+        red.command("ready")
+        eventually { TNTLeagueGame.state shouldBe TNTLeagueGame.GameState.STARTING }
+
+        blue.quit()
+        eventually {
+            TNTLeagueGame.state shouldBe TNTLeagueGame.GameState.LOBBY
+            TNTLeagueGame.blueTeam.isReady shouldBe false
+        }
+        val next = player()
+        eventually { TNTLeagueGame.blueTeam.leaderPlayer shouldBe next }
+        next.inventory.getItem(4)?.type shouldBe Material.RED_DYE
+        red.inventory.getItem(4)?.type shouldBe Material.LIME_DYE
+        TNTLeagueGame.state shouldBe TNTLeagueGame.GameState.LOBBY
+    }
+
     // A finished round stops the server after 10 seconds and TNTLeague has no way back into the lobby, so this test is last
     test("a round starts when both leaders are ready and ends when a team leaves") {
         val blue = player()
