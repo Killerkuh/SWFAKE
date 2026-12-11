@@ -23,7 +23,6 @@ import de.steamwar.core.CraftbukkitWrapper
 import de.steamwar.entity.REntity
 import de.steamwar.fight.event.BoardingEvent
 import de.steamwar.fight.event.TeamDeathEvent
-import de.steamwar.fight.event.TeamLeaveEvent
 import de.steamwar.fight.event.TeamSpawnEvent
 import de.steamwar.fight.fight.Fight
 import de.steamwar.fight.fight.FightPhase
@@ -82,11 +81,13 @@ class FightHiders(private val fight: Fight) : Listener {
     }
 
     /**
-     * The team of the player changed, what the player may see too.
+     * The player joined or left the team, what the player may see changed. The client gets the area of the team again,
+     * as it got it with the old view.
      */
-    fun teamChanged(player: Player) {
+    fun teamChanged(player: Player, team: FightTeam) {
         if (!enabled) return
         update(player)
+        reloadChunks(player, team.extendRegion)
     }
 
     internal fun schematicPasting(team: FightTeam) {
@@ -158,11 +159,13 @@ class FightHiders(private val fight: Fight) : Listener {
     @EventHandler
     fun onTeamSpawn(event: TeamSpawnEvent) = update(event.fightPlayer.player)
 
+    /** The client got the chunks of the other team hidden before boarding */
     @EventHandler
-    fun onTeamLeave(event: TeamLeaveEvent) = update(event.fightPlayer.player)
-
-    @EventHandler
-    fun onBoarding(event: BoardingEvent) = update(event.fightPlayer.player)
+    fun onBoarding(event: BoardingEvent) {
+        val player = event.fightPlayer.player
+        update(player)
+        reloadChunks(player, event.fightPlayer.team.opposite.extendRegion)
+    }
 
     /** A dead player may not see the schematic of the other team anymore */
     @EventHandler

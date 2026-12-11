@@ -105,6 +105,12 @@ class Fight internal constructor(
         createTeam(TeamSide.RED, config.Red.Name, config.Red.Prefix, redLeader),
     )
 
+    /**
+     * Players choose their teams themselves: they lead free teams and ask to join others. Event teams are fixed.
+     */
+    val variableTeams: Boolean
+        get() = settings.automaticTeams && event == null
+
     val actions = PlayerActions(this)
     val joinRequests = JoinRequests(this)
     val hotbars = FightHotbars(this)
@@ -119,7 +125,8 @@ class Fight internal constructor(
     var mainCountdown: Countdown? = null
         internal set
 
-    /** The countdown that ends the fight when the time is up, null if the game mode has no time limit */
+    /** The countdown that ends the fight when the time is up, null if the game mode has no time limit. It stays after
+     * the fight with the time that was left. */
     var timeOverCountdown: Countdown? = null
         internal set
 
@@ -141,8 +148,8 @@ class Fight internal constructor(
         Spectators(this)
         Joining(this)
         FightStatistics(this)
-        listOf(ReadyCommand(this), LeaveCommand(this), KitCommand(this), SkipCommand(this), RemoveCommand(this), RequestsCommand(this), WinCommand(this))
-            .forEach { it.register() }
+        listOf(ReadyCommand(this), LeaveCommand(this), KitCommand(this), SkipCommand(this), WinCommand(this)).forEach { it.register() }
+        if (variableTeams) listOf(RemoveCommand(this), RequestsCommand(this)).forEach { it.register() }
         phases.onChange { _, _ -> Bukkit.getOnlinePlayers().forEach { it.updateCommands() } }
 
         if (settings.reportToLobby) FightInfoReporter(plugin) { gameInfo() }.start()

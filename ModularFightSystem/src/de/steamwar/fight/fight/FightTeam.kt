@@ -113,7 +113,7 @@ class FightTeam internal constructor(
         }
 
         if (fight.phase == FightPhase.RUNNING) fightPlayer.startBoardingCountdown()
-        fight.hiders.teamChanged(player)
+        fight.hiders.teamChanged(player, this)
 
         if (leader == null) {
             setLeader(fightPlayer, silent)
@@ -137,8 +137,8 @@ class FightTeam internal constructor(
         player.gameMode = GameMode.SPECTATOR
         player.inventory.clear()
         if (player.isOnline) {
-            fight.hiders.teamChanged(player)
-            if (fight.settings.automaticTeams) fight.hotbars.spectator.give(player, fight.hotbars.service)
+            fight.hiders.teamChanged(player, this)
+            if (fight.variableTeams) fight.hotbars.spectator.give(player, fight.hotbars.service)
         }
     }
 
@@ -153,7 +153,7 @@ class FightTeam internal constructor(
 
     fun setLeader(newLeader: FightPlayer, silent: Boolean) {
         leader?.let { old ->
-            if (old.online) fight.hotbars.member.give(old.player, fight.hotbars.service)
+            if (old.online && fight.phase in FightPhase.SETUP) fight.hotbars.member.give(old.player, fight.hotbars.service)
             fight.kits.byName(fight.config.Kits.MemberDefault)?.let { old.kit = it }
         }
 
@@ -166,7 +166,8 @@ class FightTeam internal constructor(
         publicsOnly = SchematicNode.getAllAccessibleSchematicsOfType(newLeader.userId, fight.config.Schematic.Type.toDB()).isEmpty()
         fight.kits.byName(fight.config.Kits.LeaderDefault)?.let { newLeader.kit = it }
 
-        if (newLeader.online) {
+        // In the fight the leader keeps the kit
+        if (newLeader.online && fight.phase in FightPhase.SETUP) {
             val hotbar = if (fight.phase == FightPhase.POST_SCHEM_SETUP) fight.hotbars.leaderNotReady else fight.hotbars.leaderChoosingSchematic
             hotbar.give(newLeader.player, fight.hotbars.service)
         }
@@ -246,7 +247,7 @@ class FightTeam internal constructor(
         previousLeader?.let { addMember(it.player, silent = true) }
         remaining.forEach { addMember(it, silent = true) }
 
-        if (fight.settings.automaticTeams && leader == null) {
+        if (fight.variableTeams && leader == null) {
             Bukkit.getOnlinePlayers().shuffled().firstOrNull { fight.team(it) == null && canBeLeader(it) }?.let { addMember(it) }
         }
     }

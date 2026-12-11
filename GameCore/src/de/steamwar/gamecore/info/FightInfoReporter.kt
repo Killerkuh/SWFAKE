@@ -43,16 +43,19 @@ data class GameInfo(
     val redSchematic: Int = 0,
     val bluePlayers: List<Int>,
     val redPlayers: List<Int>,
+    /** The server the lobby sends players to */
+    val serverName: String = Bukkit.getWorlds().first().name,
 ) {
     /**
      * The online players of neither team.
      */
     val spectators: List<Int>
-        get() = Bukkit.getOnlinePlayers().map { it.userId }.filter { it !in bluePlayers && it !in redPlayers }
+        get() = Bukkit.getOnlinePlayers().mapNotNull { it.userId }.filter { it !in bluePlayers && it !in redPlayers }
 }
 
-val Player.userId: Int
-    get() = SteamwarUser.get(uniqueId)!!.getId()
+/** The SteamWar user id of the player, null while the user is not known yet */
+val Player.userId: Int?
+    get() = SteamwarUser.get(uniqueId)?.getId()
 
 /**
  * Sends the [GameInfo] of the game to the lobby every second.
@@ -74,7 +77,7 @@ class FightInfoReporter(private val plugin: Plugin, private val info: () -> Game
         val info = info() ?: return
         NetworkSender.send(
             FightInfoPacket(
-                Bukkit.getWorlds().first().name,
+                info.serverName,
                 info.gameMode,
                 info.arena,
                 info.blueName,

@@ -108,11 +108,17 @@ class PhaseMachine<P : Enum<P>>(val plugin: Plugin, initial: P) {
     }
 
     /**
-     * Runs the action whenever the game enters one of the phases from a phase outside of them.
+     * Runs the action whenever the game enters one of the phases from a phase outside of them. Being in one of the
+     * phases when binding is no entering.
      */
     fun onEnter(phases: Set<P>, action: () -> Unit) {
+        val alreadyIn = current in phases
         bind(phases, object : PhaseFeature {
-            override fun enable() = action()
+            private var skip = alreadyIn
+
+            override fun enable() {
+                if (skip) skip = false else action()
+            }
 
             override fun disable() {
                 // Runs once on entering

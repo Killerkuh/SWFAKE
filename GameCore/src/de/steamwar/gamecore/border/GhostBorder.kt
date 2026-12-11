@@ -74,6 +74,11 @@ class GhostBorder(
     override fun disable() {
         task?.cancel()
         task = null
+        ghostBarriers.forEach { (uuid, blocks) ->
+            val player = Bukkit.getPlayer(uuid) ?: return@forEach
+            blocks.forEach { sendChange(player, it, Material.AIR) }
+            blocks.clear()
+        }
     }
 
     private fun run() {

@@ -42,22 +42,26 @@ interface ReplaySink {
 
 /**
  * Writes the packets of the recording into its sinks. A sink that fails is closed and dropped, the others go on.
+ * Sinks may be added, removed and written from any thread.
  */
 class ReplayWriter(private val logger: Logger) {
 
     private val sinks = mutableListOf<ReplaySink>()
 
     val recording: Boolean
-        get() = sinks.isNotEmpty()
+        @Synchronized get() = sinks.isNotEmpty()
 
+    @Synchronized
     fun add(sink: ReplaySink) {
         sinks += sink
     }
 
+    @Synchronized
     fun remove(sink: ReplaySink) {
         if (sinks.remove(sink)) sink.close()
     }
 
+    @Synchronized
     fun removeAll() {
         sinks.toList().forEach(::remove)
     }
@@ -65,6 +69,7 @@ class ReplayWriter(private val logger: Logger) {
     /**
      * Writes a packet with its fields into all sinks.
      */
+    @Synchronized
     fun write(packet: Int, vararg fields: Any) {
         if (!recording) return
         val bytes = encode(packet, fields)
@@ -74,6 +79,7 @@ class ReplayWriter(private val logger: Logger) {
     /**
      * Writes a packet into one sink, like the state of the fight into a sink that starts in the middle of it.
      */
+    @Synchronized
     fun writeTo(sink: ReplaySink, packet: Int, vararg fields: Any) {
         send(sink, encode(packet, fields))
     }

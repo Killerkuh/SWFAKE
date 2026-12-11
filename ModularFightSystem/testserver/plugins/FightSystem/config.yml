@@ -194,7 +194,8 @@ Kits:
   ForbiddenItems: [ ] # defaults to none if missing
 
 # A list of integers containing the waiting time of this enter stage in the fight
-EnterStages: [ ] # defaults to no enter stages (empty list) if missing
+# The tests board two seconds into the fight
+EnterStages: [ 2 ] # defaults to no enter stages (empty list) if missing
 
 Techhider:
   # The tech hider blocks/materials have to be valid lowercase minecraft material names

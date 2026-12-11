@@ -19,14 +19,18 @@
 
 package de.steamwar.replayplayer
 
+import de.steamwar.core.Core
 import de.steamwar.fight.ModularFightSystem
 import de.steamwar.fight.fight.Fight
+import de.steamwar.fight.fight.FightPhase
 import de.steamwar.gamecore.config.WorldConfig
+import de.steamwar.gamecore.phase.phases
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.IOException
 import java.net.ServerSocket
+import java.net.Socket
 import java.util.logging.Level
 
 /**
@@ -36,8 +40,12 @@ import java.util.logging.Level
 class ReplayPlayer : JavaPlugin() {
 
     private val replay = WorldConfig.intArgument("replay")
+    private var fight: Fight? = null
     private var current: ReplayProcessor? = null
     private var server: ServerSocket? = null
+
+    /** The arena is reset after the last live fight, the next one may start */
+    private var arenaReset = true
 
     override fun onLoad() {
         val live = replay < 0
@@ -50,7 +58,19 @@ class ReplayPlayer : JavaPlugin() {
             shutdownWhenEmpty = !live
             skipAction = ::skip
         }
-        ModularFightSystem.onStart(::start)
+        // The fight exists while the ModularFightSystem is enabled, before this plugin can schedule tasks
+        ModularFightSystem.onStart { fight = it }
+    }
+
+    override fun onEnable() {
+        val fight = fight ?: return
+        if (replay > 0) {
+            Core.setServerName("Replay")
+            play(fight, FileSource.ofFight(replay))
+        } else if (replay < 0) {
+            Core.setServerName("Spectate")
+            startLiveServer(fight)
+        }
     }
 
     override fun onDisable() {
@@ -59,14 +79,15 @@ class ReplayPlayer : JavaPlugin() {
         } catch (e: IOException) {
             logger.log(Level.WARNING, "Could not close the live server", e)
         }
+        current?.close()
     }
 
-    private fun start(fight: Fight) {
-        if (replay > 0) {
-            play(fight, FileSource.ofFight(replay))
-            return
+    private fun startLiveServer(fight: Fight) {
+        // The fight system resets the arena a tick after the fight, the next fight starts after that
+        fight.phases.onLeave(phases(FightPhase.PRE_LEADER_SETUP)) { arenaReset = false }
+        fight.phases.onEnter(phases(FightPhase.PRE_LEADER_SETUP)) {
+            Bukkit.getScheduler().runTaskLater(this, Runnable { arenaReset = fight.phase == FightPhase.PRE_LEADER_SETUP }, 2)
         }
-        if (replay == 0) return
 
         val socket = ServerSocket(-replay)
         server = socket
@@ -74,14 +95,27 @@ class ReplayPlayer : JavaPlugin() {
             try {
                 while (!socket.isClosed) {
                     val connection = socket.accept()
-                    Bukkit.getScheduler().runTask(this, Runnable {
-                        if (current != null) connection.close() else play(fight, LiveSource(connection))
-                    })
+                    Bukkit.getScheduler().runTask(this, Runnable { admit(fight, connection) })
                 }
             } catch (e: IOException) {
                 logger.log(Level.INFO, "Stopped accepting live fights", e)
             }
         })
+    }
+
+    /**
+     * Plays the live fight if no other one runs and the arena is ready for it.
+     */
+    private fun admit(fight: Fight, connection: Socket) {
+        if (current == null && arenaReset && fight.phase == FightPhase.PRE_LEADER_SETUP) {
+            play(fight, LiveSource(connection))
+        } else {
+            try {
+                connection.close()
+            } catch (e: IOException) {
+                logger.log(Level.WARNING, "Could not reject a live fight", e)
+            }
+        }
     }
 
     private fun play(fight: Fight, source: ReplaySource) {

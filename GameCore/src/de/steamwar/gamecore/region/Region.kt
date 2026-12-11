@@ -62,7 +62,7 @@ data class Region(val minX: Int, val minY: Int, val minZ: Int, val maxX: Int, va
 
     fun in2d(x: Int, z: Int) = x in minX until maxX && z in minZ until maxZ
 
-    fun in2d(x: Double, z: Double) = minX <= x && x < maxX && minZ <= z && z <= maxZ
+    fun in2d(x: Double, z: Double) = minX <= x && x < maxX && minZ <= z && z < maxZ
 
     fun in2d(location: Location) = in2d(location.x, location.z)
 

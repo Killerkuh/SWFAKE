@@ -60,7 +60,7 @@ class FightHotbars(private val fight: Fight) {
 
     /** A leader that has a schematic and is not ready yet */
     val leaderNotReady: Hotbar = Hotbar().withKitButton(true).with(7, respawn)
-        .let { if (fight.settings.automaticTeams) it.with(2, item(Material.PAPER, "REQUESTS") { player -> fight.joinRequests.openDecisionMenu(player) }) else it }
+        .let { if (fight.variableTeams) it.with(2, item(Material.PAPER, "REQUESTS") { player -> fight.joinRequests.openDecisionMenu(player) }) else it }
         .with(3, HotbarItem({ player ->
             SWItem.getPlayerSkull("AdmiralSeekrank").itemStack.apply { editMeta { it.setDisplayName(fight.message.parse("MANAGE_PLAYERS", player)) } }
         }) { player -> TeamMenu.open(fight, player) })

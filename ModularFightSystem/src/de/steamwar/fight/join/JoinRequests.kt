@@ -68,6 +68,7 @@ class JoinRequests(val fight: Fight) {
 
     init {
         fight.phases.onEnter(phases(FightPhase.PRE_LEADER_SETUP)) { requests.clear() }
+        fight.phases.onEnter(phases(FightPhase.PRE_RUNNING)) { requests.clear() }
         fight.phases.onEnter(phases(FightPhase.SPECTATE)) { requests.clear() }
     }
 

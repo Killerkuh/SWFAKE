@@ -44,7 +44,7 @@ object FightTable : IntIdTable("Fight", "FightId") {
     val redSchem = optReference("RedSchem", SchematicNodeTable, onDelete = ReferenceOption.SET_NULL).index()
     val win = enumeration("Win", Fight.WinningTeam::class)
     val winCondition = varchar("WinCondition", 100)
-    val replayAvailable = bool("ReplayAvailable")
+    val replayAvailable = bool("ReplayAvailable").default(false)
 }
 
 class Fight(id: EntityID<Int>) : IntEntity(id) {

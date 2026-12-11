@@ -58,11 +58,13 @@ class PhaseFlow(private val fight: Fight) {
             fight.phases.onEnter(phases(FightPhase.PRE_SCHEM_SETUP)) { fight.playSound(Sound.BLOCK_NOTE_BLOCK_PLING, 100.0f, 2.0f) }
             fight.phases.onEnter(phases(FightPhase.POST_SCHEM_SETUP)) { giveLeaderHotbars() }
             fight.phases.bind(FightPhase.INGAME, Kits())
+            fight.phases.bind(phases(FightPhase.RUNNING), Boarding())
             fight.phases.bind(phases(FightPhase.SPECTATE), Spectate())
         }
 
         val spectateDuration = fight.settings.spectateDuration ?: times.SpectatorDuration
-        if (fight.settings.restartAfterFight) {
+        // An event fight is played once, its result must not be overwritten by another fight
+        if (fight.settings.restartAfterFight && fight.event == null) {
             countdown(FightPhase.SPECTATE, spectateDuration, "SPECTATE_COUNTDOWN", Sound.BLOCK_NOTE_BLOCK_PLING) {
                 fight.phases.switchTo(FightPhase.PRE_LEADER_SETUP)
             }
@@ -120,6 +122,19 @@ class PhaseFlow(private val fight: Fight) {
 
         override fun disable() {
             fight.teams.flatMap { it.members }.filter { it.online }.forEach { it.player.inventory.clear() }
+        }
+    }
+
+    /**
+     * The fighters may board the other schematic once the time of their boarding stage passed.
+     */
+    private inner class Boarding : PhaseFeature {
+        override fun enable() {
+            fight.teams.flatMap { it.members }.filter { it.alive }.forEach { it.startBoardingCountdown() }
+        }
+
+        override fun disable() {
+            fight.teams.flatMap { it.members }.forEach { it.stopBoardingCountdown() }
         }
     }
 

@@ -109,6 +109,8 @@ class FightRules(private val fight: Fight) {
         @EventHandler
         fun onSpectatorTeleport(event: PlayerTeleportEvent) {
             if (event.cause != PlayerTeleportEvent.TeleportCause.SPECTATE) return
+            // Where players may go everywhere, they may also teleport there
+            if (!fight.settings.teamAreaBorders) return
             event.isCancelled = true
             actionBar(event.player, "NO_TELEPORT")
             event.player.kick()

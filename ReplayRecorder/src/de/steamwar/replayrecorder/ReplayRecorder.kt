@@ -54,14 +54,21 @@ class ReplayRecorder : JavaPlugin(), Listener {
         ModularFightSystem.onStart(::start)
     }
 
+    override fun onDisable() {
+        // Finishes the file of a fight that is still running
+        if (::recording.isInitialized) recording.stopAll()
+    }
+
     private fun start(fight: Fight) {
         recording = FightRecording(fight, ReplayWriter(logger))
         fight.observers += recording
-        RecordingListener(fight, recording)
 
+        // Bound before the listener: phase bindings stop in reverse order, the sinks still get what the listener
+        // records when the fight ends
         fight.phases.bind(FightPhase.RECORDED, SinkFeature { FileSink(recordingFile, logger) })
         val spectatePort = fight.event?.spectatePort ?: 0
         if (spectatePort != 0) fight.phases.bind(FightPhase.NOT_SPECTATE, SinkFeature { LiveSink(spectatePort, logger) })
+        RecordingListener(fight, recording)
 
         fight.phases.listener(FightPhase.ALL, this)
         ChatRecorder(fight).register()
@@ -105,20 +112,24 @@ class ReplayRecorder : JavaPlugin(), Listener {
     }
 
     /**
-     * Chat is handled by Velocity, which sends the messages written on this server here to be recorded.
+     * Chat is handled by Velocity, which sends the messages written on this server here to be recorded. The packets
+     * arrive off the main thread, they are recorded on it.
      */
     private inner class ChatRecorder(private val fight: Fight) : PacketHandler() {
         @Handler
         fun handleChatRecord(packet: ChatRecordPacket) {
             val user = SteamwarUser.byId(packet.playerId) ?: return
             logger.info("${user.userName}» ${packet.message}")
+            Bukkit.getScheduler().runTask(fight.plugin, Runnable { record(user, packet.message) })
+        }
 
+        private fun record(user: SteamwarUser, text: String) {
             val player = Bukkit.getPlayer(user.getUUID())
             val team = player?.let { fight.team(it) }
             val message = when {
-                team != null -> LocalizedMessage("PARTICIPANT_CHAT", team.coloredName, user.userName, packet.message)
-                player != null && fight.isReferee(player) -> LocalizedMessage("FIGHTLEADER_CHAT", user.userName, packet.message)
-                else -> LocalizedMessage("SPECTATOR_CHAT", user.userName, packet.message)
+                team != null -> LocalizedMessage("PARTICIPANT_CHAT", team.coloredName, user.userName, text)
+                player != null && fight.isReferee(player) -> LocalizedMessage("FIGHTLEADER_CHAT", user.userName, text)
+                else -> LocalizedMessage("SPECTATOR_CHAT", user.userName, text)
             }
             recording.chat(message)
         }

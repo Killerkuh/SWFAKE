@@ -54,6 +54,7 @@ import org.bukkit.event.player.PlayerItemHeldEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
 import org.bukkit.event.player.PlayerToggleSneakEvent
+import org.bukkit.inventory.EquipmentSlot
 import java.util.function.BiFunction
 import kotlin.random.Random
 
@@ -129,17 +130,24 @@ class RecordingListener(private val fight: Fight, private val recording: FightRe
     }
 
     /**
-     * Drawing a bow is only visible in the packets of the player.
+     * Drawing a bow is only visible in the packets of the player. The packets arrive off the main thread, they are
+     * recorded on it.
      */
     private inner class BowPackets : PhaseFeature {
         private val use = BiFunction<Player, ServerboundUseItemPacket, Any> { player, packet ->
             val mainHand = packet.hand() == InteractionHand.MAIN_HAND
-            val item = if (mainHand) player.inventory.itemInMainHand else player.inventory.itemInOffHand
-            if (!notRecorded(player) && item.type == Material.BOW) recording.bowSpan(player, true, !mainHand)
+            Bukkit.getScheduler().runTask(fight.plugin, Runnable {
+                val item = if (mainHand) player.inventory.itemInMainHand else player.inventory.itemInOffHand
+                if (!notRecorded(player) && item.type == Material.BOW) recording.bowSpan(player, true, !mainHand)
+            })
             packet
         }
         private val action = BiFunction<Player, ServerboundPlayerActionPacket, Any> { player, packet ->
-            if (!notRecorded(player) && packet.action == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM) recording.bowSpan(player, false, false)
+            if (packet.action == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM) {
+                Bukkit.getScheduler().runTask(fight.plugin, Runnable {
+                    if (!notRecorded(player)) recording.bowSpan(player, false, false)
+                })
+            }
             packet
         }
 
@@ -234,16 +242,22 @@ class RecordingListener(private val fight: Fight, private val recording: FightRe
         }
     }
 
+    /**
+     * The armor is recorded a tick after the click, once the player wears it.
+     */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onArmorChange(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
         if (notRecorded(player) || event.slotType != InventoryType.SlotType.ARMOR) return
-        val slot = when (event.slot) {
-            103 -> "HEAD"
-            102 -> "CHEST"
-            101 -> "LEGS"
-            else -> "FEET"
+        val (slot, name) = when (event.slot) {
+            39 -> EquipmentSlot.HEAD to "HEAD"
+            38 -> EquipmentSlot.CHEST to "CHEST"
+            37 -> EquipmentSlot.LEGS to "LEGS"
+            36 -> EquipmentSlot.FEET to "FEET"
+            else -> return
         }
-        recording.item(player, event.currentItem, slot)
+        Bukkit.getScheduler().runTask(fight.plugin, Runnable {
+            if (!notRecorded(player)) recording.item(player, player.inventory.getItem(slot), name)
+        })
     }
 }

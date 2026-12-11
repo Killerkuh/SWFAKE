@@ -79,7 +79,8 @@ open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Ch
 
     fun rename(prefix: String, name: String) {
         this.name = name
-        colorCode = ChatColor.getLastColors(prefix).lastOrNull() ?: colorCode
+        // The last color code, formatting codes like bold follow it
+        colorCode = ChatColor.getLastColors(prefix).chunked(2).mapNotNull { ChatColor.getByChar(it.last()) }.lastOrNull { it.isColor }?.char ?: colorCode
         @Suppress("DEPRECATION")
         scoreboardTeam.color = color
     }
@@ -102,6 +103,7 @@ open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Ch
     }
 
     protected fun clearMembers() {
+        scoreboardTeam.entries.forEach { scoreboardTeam.removeEntry(it) }
         membersByUuid.clear()
         leader = null
     }

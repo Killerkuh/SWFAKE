@@ -22,6 +22,7 @@ package de.steamwar.fight.join
 import de.steamwar.fight.fight.Fight
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.fight.fight.FightTeam
+import de.steamwar.gamecore.phase.allPhasesExcept
 import de.steamwar.gamecore.phase.phases
 import de.steamwar.sql.SteamwarUser
 import org.bukkit.event.EventHandler
@@ -29,6 +30,7 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerLoginEvent
+import org.bukkit.event.player.PlayerQuitEvent
 
 /**
  * Puts joining players into the teams: in normal fights the first players lead the teams, in events the members of the
@@ -44,6 +46,8 @@ class Joining(private val fight: Fight) {
                 fight.phases.listener(FightPhase.ALL, EventJoin())
             } else {
                 fight.phases.listener(phases(FightPhase.PRE_LEADER_SETUP), NormalJoin())
+                fight.phases.listener(allPhasesExcept(FightPhase.PRE_LEADER_SETUP), SpectatorJoin())
+                fight.phases.listener(FightPhase.ALL, RequestCleanup())
             }
         }
     }
@@ -73,6 +77,21 @@ class Joining(private val fight: Fight) {
                 fight.hotbars.spectator.give(player, fight.hotbars.service)
             }
         }
+    }
+
+    /**
+     * Players joining once the teams are led watch and can ask to join a team.
+     */
+    private inner class SpectatorJoin : Listener {
+        @EventHandler(priority = EventPriority.HIGH)
+        fun onJoin(event: PlayerJoinEvent) {
+            if (fight.team(event.player) == null) fight.hotbars.spectator.give(event.player, fight.hotbars.service)
+        }
+    }
+
+    private inner class RequestCleanup : Listener {
+        @EventHandler
+        fun onQuit(event: PlayerQuitEvent) = fight.joinRequests.remove(event.player)
     }
 
     /**

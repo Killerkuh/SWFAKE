@@ -98,10 +98,10 @@ class WinConditions(private val fight: Fight) {
                 started.start()
             }
 
+            // The stopped countdown stays in the fight, the statistics save the time that was left
             override fun disable() {
                 countdown?.stop()
                 countdown = null
-                fight.timeOverCountdown = null
             }
         })
     }

@@ -60,6 +60,8 @@ class CheckServer : JavaPlugin(), Listener {
             limitedSetup = false
             spectateDuration = 3600
             teamAreaBorders = false
+            techHider = false
+            restartAfterFight = false
             saveStatistics = false
             reportToLobby = false
         }
@@ -77,7 +79,7 @@ class CheckServer : JavaPlugin(), Listener {
         fight.observers += object : FightObserver {
             override fun schematicPasted(team: FightTeam, schematicId: Int, changedRotation: Boolean) {
                 // The schematic is pasted the tick after
-                if (team == fight.teams.red) Bukkit.getScheduler().runTaskLater(this@CheckServer, Runnable { disarmRed() }, 2)
+                if (team == fight.teams.red && schematicId != 0) Bukkit.getScheduler().runTaskLater(this@CheckServer, Runnable { disarmRed() }, 2)
             }
         }
         fight.phases.listener(FightPhase.ALL, this)
@@ -85,6 +87,7 @@ class CheckServer : JavaPlugin(), Listener {
         ResetArenaCommand(this, message).register()
         ResetRedCommand(this, message).register()
         TechAreaCommand(fight, message).register()
+        StateCommand(fight, message).register()
         HiderHighlightCommand(fight, message).register()
     }
 
@@ -116,8 +119,8 @@ class CheckServer : JavaPlugin(), Listener {
 
     @EventHandler
     fun onLogin(event: PlayerLoginEvent) {
-        val user = SteamwarUser.get(event.player.uniqueId) ?: return
-        if (mayCheck(user)) return
+        val user = SteamwarUser.get(event.player.uniqueId)
+        if (user != null && mayCheck(user)) return
 
         @Suppress("DEPRECATION")
         event.disallow(PlayerLoginEvent.Result.KICK_OTHER, message.parse("CHECK_JOIN_DENIED", event.player))

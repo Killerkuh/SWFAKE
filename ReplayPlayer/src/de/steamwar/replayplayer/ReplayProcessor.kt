@@ -31,6 +31,7 @@ import de.steamwar.fight.replay.MessageCodec
 import de.steamwar.fight.replay.ReplayPacket
 import de.steamwar.gamecore.message.LocalizedMessage
 import de.steamwar.gamecore.team.GameTeam
+import de.steamwar.gamecore.world.ArenaReset
 import de.steamwar.gamecore.world.WorldFreeze
 import de.steamwar.sql.SchematicNode
 import de.steamwar.sql.SteamwarUser
@@ -62,7 +63,6 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.scheduler.BukkitTask
 import java.io.EOFException
 import java.io.FilterInputStream
-import java.io.IOException
 import java.util.ArrayDeque
 import java.util.logging.Level
 import org.bukkit.scoreboard.Team as ScoreboardTeam
@@ -92,6 +92,10 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
     private val nameTags: ScoreboardTeam = GameTeam.scoreboardTeam("Replay").apply {
         setOption(ScoreboardTeam.Option.NAME_TAG_VISIBILITY, ScoreboardTeam.OptionStatus.NEVER)
     }
+    private val nameTagEntries = HashSet<String>()
+
+    /** The teams whose schematic packet arrived before the schematics were pasted, chosen or not */
+    private val schematicsReceived = HashSet<FightTeam>()
 
     private var rotateZ = false
     private var recordedMinX = arena.region.minX
@@ -100,10 +104,12 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
 
     private var skipToSubtitle = false
     private var tickFinished = false
+    private var ended = false
     private val task: BukkitTask
 
     init {
         registerParsers()
+        ArenaReset.forceLoad(world, arena.region)
         Bukkit.getPluginManager().registerEvents(this, plugin)
         Bukkit.getOnlinePlayers().forEach(entityServer::addPlayer)
 
@@ -121,6 +127,11 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
     fun skipToSubtitle() {
         skipToSubtitle = true
     }
+
+    /**
+     * Stops reading the replay, like when the server stops.
+     */
+    fun close() = source.close()
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onJoin(event: PlayerJoinEvent) = entityServer.addPlayer(event.player)
@@ -167,10 +178,11 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
             val z = source.readUnsignedByte() + arena.region.minZ
             setBlock(x, y, z, source.readShort().toInt())
         }
-        parsers[ReplayPacket.SOUND_AT_PLAYER] = {
-            val sound = sound(source.readUTF())
+        parsers[ReplayPacket.SOUND_AT_PLAYER] = parser@{
+            val name = source.readUTF()
             val volume = source.readFloat()
             val pitch = source.readFloat()
+            val sound = sound(name) ?: return@parser unknown("sound", name)
             sync { fight.playSound(sound, volume, pitch) }
         }
         parsers[ReplayPacket.SHORT_BLOCK] = { relativeBlock(source.readUnsignedByte(), source.readUnsignedByte(), source.readUnsignedByte(), source.readShort().toInt()) }
@@ -247,7 +259,7 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
      */
     private fun sync(action: () -> Unit) {
         if (!source.async) {
-            action()
+            runAction(action)
             return
         }
         synchronized(syncActions) { syncActions += action }
@@ -255,14 +267,22 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
 
     private fun runSyncActions() {
         val actions = synchronized(syncActions) { syncActions.toList().also { syncActions.clear() } }
-        actions.forEach {
-            try {
-                it()
-            } catch (e: Exception) {
-                plugin.logger.log(Level.WARNING, "Could not play packet, last packets: $lastPackets", e)
-            }
+        actions.forEach(::runAction)
+    }
+
+    /**
+     * Runs the action of a packet, a packet that can not be played is skipped.
+     */
+    private fun runAction(action: () -> Unit) {
+        try {
+            action()
+        } catch (e: Exception) {
+            plugin.logger.log(Level.WARNING, "Could not play packet, last packets: ${lastPackets()}", e)
         }
     }
+
+    /** The packets are read on another thread for live fights */
+    private fun lastPackets() = synchronized(lastPackets) { lastPackets.toList() }
 
     private fun <T> entityAction(entityId: Int, value: T, action: (REntity, T) -> Unit) {
         sync { entities[entityId]?.let { action(it, value) } }
@@ -284,6 +304,7 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
             val user = SteamwarUser.byId(userId) ?: return@sync
             addEntity(entityId, RPlayer(entityServer, user.getUUID(), user.userName, arena.spectatorSpawn))
             nameTags.addEntry(user.userName)
+            nameTagEntries += user.userName
         }
     }
 
@@ -335,9 +356,11 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
             "OFFHAND" -> EquipmentSlot.OFF_HAND
             else -> EquipmentSlot.HAND
         }
-        val stack = ItemStack(Material.matchMaterial(item) ?: Material.AIR)
-        if (enchanted && !stack.isEmpty) stack.addUnsafeEnchantment(Enchantment.UNBREAKING, 1)
-        sync { entities[entityId]?.setItem(slot, stack) }
+        sync {
+            val stack = ItemStack(Material.matchMaterial(item) ?: Material.AIR)
+            if (enchanted && !stack.isEmpty) stack.addUnsafeEnchantment(Enchantment.UNBREAKING, 1)
+            entities[entityId]?.setItem(slot, stack)
+        }
     }
 
     private fun relativeBlock(x: Int, y: Int, z: Int, state: Int) {
@@ -354,7 +377,8 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
             val level = (world as CraftWorld).handle
             val position = BlockPos(x, y, z)
             level.removeBlockEntity(position)
-            level.setBlock(position, Block.stateById(shown), shown)
+            // The replay contains every block change, the neighbours must not react to it
+            level.setBlock(position, Block.stateById(shown), Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE)
             level.chunkSource.blockChanged(position)
             fight.hiders.blockUpdate(world.getBlockAt(x, y, z), CraftBlockData.createData(Block.stateById(state)))
         }
@@ -364,26 +388,33 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         val x = turnX(source.readDouble() - recordedMinX) + arena.region.minX
         val y = source.readDouble() - recordedMinY + bluePasteMinY
         val z = turnZ(source.readDouble() - recordedMinZ) + arena.region.minZ
-        val particle = particle(source.readUTF())
+        val name = source.readUTF()
+        val particle = particle(name) ?: return unknown("particle", name)
         sync { world.spawnParticle(particle, x, y, z, 1) }
     }
 
     /** Old recordings name the particles by their former names */
-    private fun particle(name: String): Particle = when (name) {
+    private fun particle(name: String): Particle? = when (name) {
         "EXPLOSION_HUGE" -> Particle.EXPLOSION_EMITTER
-        else -> Particle.valueOf(name)
+        else -> Particle.entries.firstOrNull { it.name == name }
     }
 
-    private fun sound(key: String): Sound = Registry.SOUNDS.get(NamespacedKey.minecraft(key.lowercase())) ?: error("Unknown sound $key")
+    /** Old recordings name the sounds by their former enum names */
+    private fun sound(name: String): Sound? = NamespacedKey.fromString(name)?.let(Registry.SOUNDS::get)
+        ?: runCatching { @Suppress("DEPRECATION") Sound.valueOf(name) }.getOrNull()
+
+    private fun unknown(type: String, name: String) = plugin.logger.warning("Skipped unknown $type $name, last packets: ${lastPackets()}")
 
     private fun sound() {
         val x = turnX((source.readInt() - recordedMinX).toDouble()) + arena.region.minX
         val y = source.readInt() - recordedMinY + bluePasteMinY
         val z = turnZ((source.readInt() - recordedMinZ).toDouble()) + arena.region.minZ
-        val sound = sound(source.readUTF())
-        val category = SoundCategory.valueOf(source.readUTF())
+        val soundName = source.readUTF()
+        val categoryName = source.readUTF()
         val volume = source.readFloat()
         val pitch = source.readFloat()
+        val sound = sound(soundName) ?: return unknown("sound", soundName)
+        val category = SoundCategory.entries.firstOrNull { it.name == categoryName } ?: return unknown("sound category", categoryName)
         sync { world.playSound(Location(world, x, y.toDouble(), z), sound, category, volume, pitch) }
     }
 
@@ -419,10 +450,9 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
 
     private fun schematic(team: FightTeam) {
         val schematicId = source.readInt()
-        if (schematicId == 0) return
         sync {
-            SchematicNode.getSchematicNode(schematicId)?.let { team.schematic.load(it) }
-            schematicChanged(team)
+            if (schematicId != 0) SchematicNode.getSchematicNode(schematicId)?.let { team.schematic.load(it) }
+            schematicChanged(team, schematicId != 0)
         }
     }
 
@@ -436,19 +466,23 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         })
         sync {
             team.schematic.use(schematicId, clipboard)
-            schematicChanged(team)
+            schematicChanged(team, true)
         }
     }
 
     /**
-     * Pastes the schematics once both are known, or the new one if the fight already started.
+     * Pastes the schematics once both teams sent theirs, even if a team has none, or the new one if the fight already
+     * started.
+     *
+     * @param chosen the packet contains a schematic
      */
-    private fun schematicChanged(team: FightTeam) {
+    private fun schematicChanged(team: FightTeam, chosen: Boolean) {
         if (fight.phase in FightPhase.SCHEMATIC_PASTED) {
-            team.schematic.paste()
-        } else if (team.opposite.schematic.chosen) {
-            fight.phases.switchTo(FightPhase.POST_SCHEM_SETUP)
+            if (chosen) team.schematic.paste()
+            return
         }
+        schematicsReceived += team
+        if (team.opposite in schematicsReceived) fight.phases.switchTo(FightPhase.POST_SCHEM_SETUP)
     }
 
     private fun rotation(team: FightTeam) {
@@ -480,12 +514,14 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         try {
             while (!source.closed && !tickFinished) {
                 val packet = source.readUnsignedByte()
-                lastPackets += packet
-                if (lastPackets.size > 10) lastPackets.removeFirst()
+                synchronized(lastPackets) {
+                    lastPackets += packet
+                    if (lastPackets.size > 10) lastPackets.removeFirst()
+                }
 
                 val parser = parsers[packet]
                 if (parser == null) {
-                    plugin.logger.severe("Unknown replay packet $packet, last packets: $lastPackets")
+                    plugin.logger.severe("Unknown replay packet $packet, last packets: ${lastPackets()}")
                     source.close()
                 } else {
                     parser()
@@ -494,20 +530,28 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         } catch (_: EOFException) {
             plugin.logger.info("The replay ended")
             source.close()
-        } catch (e: IOException) {
-            plugin.logger.log(Level.WARNING, "Could not read the replay, last packets: $lastPackets", e)
+        } catch (e: Exception) {
+            plugin.logger.log(Level.WARNING, "Could not read the replay, last packets: ${lastPackets()}", e)
             source.close()
         }
 
-        if (source.closed) sync { Bukkit.getScheduler().runTask(plugin, Runnable { end() }) }
+        if (!source.closed) return
+        // A stored replay is processed every tick, it must end only once
+        if (!source.async) task.cancel()
+        sync { Bukkit.getScheduler().runTask(plugin, Runnable { end() }) }
     }
 
     private fun end() {
+        if (ended) return
+        ended = true
+
         HandlerList.unregisterAll(this)
         task.cancel()
         entityServer.close()
         entities.values.forEach(fight.hiders::despawnREntity)
         entities.clear()
+        nameTagEntries.forEach(nameTags::removeEntry)
+        nameTagEntries.clear()
         freeze.release()
 
         val blue = fight.teams.blue.coloredName

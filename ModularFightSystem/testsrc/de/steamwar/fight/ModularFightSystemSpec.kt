@@ -22,6 +22,7 @@ import de.chaoscaot.assayer.*
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.fight.fight.FightTeam
 import de.steamwar.gamecore.lifecycle.ServerLifecycle
+import de.steamwar.gamecore.message.LocalizedMessage
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket
@@ -38,6 +39,7 @@ import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerQuitEvent
+import kotlin.time.Duration.Companion.seconds
 
 private val fight get() = ModularFightSystem.fight
 
@@ -177,6 +179,24 @@ class ModularFightSystemSpec : PaperSpec({
                 (states.entries.lastOrNull { it.key.isAt(hidden) } ?: fail("no update of the hidden block")).value.block shouldBe Blocks.END_STONE
                 (states.entries.lastOrNull { it.key.isAt(visible) } ?: fail("no update of the visible block")).value.block shouldBe Blocks.STONE
             }
+        }
+    }
+
+    describe("fight") {
+        test("the fighters may board once their boarding stage started") {
+            awaitLeaderSetup()
+            val first = player("Tester1")
+            player("Tester2")
+            val fighter = fight.fightPlayer(first).shouldNotBeNull()
+
+            fight.phases.switchTo(FightPhase.PRE_RUNNING)
+            fight.phases.switchTo(FightPhase.RUNNING)
+            fighter.canBoard shouldBe false
+            awaitCondition(timeout = 5.seconds, message = "the fighter could not board") { fighter.canBoard }
+
+            fight.win(null, "Test", LocalizedMessage("WIN_FIGHTLEADER"))
+            fight.phase shouldBe FightPhase.SPECTATE
+            fight.phases.switchTo(FightPhase.PRE_LEADER_SETUP)
         }
     }
 })

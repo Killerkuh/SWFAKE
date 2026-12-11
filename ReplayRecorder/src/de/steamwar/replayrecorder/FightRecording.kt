@@ -62,7 +62,7 @@ class FightRecording(private val fight: Fight, private val writer: ReplayWriter)
         writer.writeTo(sink, ReplayPacket.ARENA_INFO, arena.blueNegativeZ, arena.region.minX, bluePasteMinY, arena.region.minZ)
 
         fight.teams.forEach { team ->
-            if (fight.phase in FightPhase.SCHEMATIC_PASTED) schematic(team, team.schematic.id, false, sink)
+            if (fight.phase in FightPhase.SCHEMATIC_PASTED) schematic(team, team.schematic.id, team.schematic.changedRotation, sink)
             if (fight.phase != FightPhase.SPECTATE) {
                 team.members.filter { it.alive && it.online }.forEach { playerJoins(it.player, it.userId, sink) }
             }
@@ -70,6 +70,11 @@ class FightRecording(private val fight: Fight, private val writer: ReplayWriter)
     }
 
     fun stop(sink: ReplaySink) = writer.remove(sink)
+
+    /**
+     * Stops recording into all sinks, like when the server stops in the middle of the fight.
+     */
+    fun stopAll() = writer.removeAll()
 
     private fun write(sink: ReplaySink?, packet: Int, vararg fields: Any) {
         if (sink == null) writer.write(packet, *fields) else writer.writeTo(sink, packet, *fields)
@@ -132,7 +137,7 @@ class FightRecording(private val fight: Fight, private val writer: ReplayWriter)
         val x = block.x - arena.region.minX
         val y = block.y - bluePasteMinY
         val z = block.z - arena.region.minZ
-        if (state.toShort().toInt() == state && x in 0..255 && y >= 0 && z in 0..255) {
+        if (state.toShort().toInt() == state && x in 0..255 && y in 0..255 && z in 0..255) {
             writer.write(ReplayPacket.SHORT_BLOCK, x.toByte(), y.toByte(), z.toByte(), state.toShort())
         } else {
             writer.write(ReplayPacket.BLOCK, block.x, block.y.toShort(), block.z, state)
