@@ -189,7 +189,7 @@ class Fight internal constructor(
     private fun createTeam(side: TeamSide, name: String, prefix: String, leader: UUID?): FightTeam {
         val eventTeam = event?.teamOf(side)
         val teamName = eventTeam?.teamKuerzel ?: name
-        val colorCode = eventTeam?.teamColor?.firstOrNull() ?: prefix.lastOrNull() ?: '7'
+        val colorCode = eventTeam?.teamColor?.firstOrNull() ?: GameTeam.colorCodeOf(prefix) ?: '7'
         return FightTeam(this, side, teamName, colorCode, arena[side], leader)
     }
 

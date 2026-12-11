@@ -79,8 +79,7 @@ open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Ch
 
     fun rename(prefix: String, name: String) {
         this.name = name
-        // The last color code, formatting codes like bold follow it
-        colorCode = ChatColor.getLastColors(prefix).chunked(2).mapNotNull { ChatColor.getByChar(it.last()) }.lastOrNull { it.isColor }?.char ?: colorCode
+        colorCode = colorCodeOf(prefix) ?: colorCode
         @Suppress("DEPRECATION")
         scoreboardTeam.color = color
     }
@@ -111,6 +110,12 @@ open class GameTeam<M : TeamMember>(val key: String, name: String, colorCode: Ch
     override fun toString() = name
 
     companion object {
+        /**
+         * The last color code of the prefix, formatting codes like bold follow it.
+         */
+        fun colorCodeOf(prefix: String): Char? =
+            ChatColor.getLastColors(prefix).chunked(2).mapNotNull { ChatColor.getByChar(it.last()) }.lastOrNull { it.isColor }?.char
+
         private val dyeColors = mapOf(
             ChatColor.WHITE to DyeColor.WHITE,
             ChatColor.GOLD to DyeColor.ORANGE,

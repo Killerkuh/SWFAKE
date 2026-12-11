@@ -62,6 +62,7 @@ class FightStatistics(private val fight: Fight) {
             TeamSide.RED -> 2
         }
         val winReason = fight.winReason
+        val startTime = this@FightStatistics.startTime
         val remaining = fight.timeOverCountdown?.remaining ?: 0
         val blueLeader = leaderId(fight.teams.blue)
         val redLeader = leaderId(fight.teams.red)
@@ -78,7 +79,7 @@ class FightStatistics(private val fight: Fight) {
             val fightId = FightRecord.create(
                 fight.config.Schematic.Type.toDB(),
                 fight.world.name,
-                startTime,
+                result.startTime,
                 result.remaining,
                 result.blueLeader,
                 result.redLeader,

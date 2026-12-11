@@ -57,10 +57,12 @@ class StateCommand(private val fight: Fight, private val messages: Message) : SW
         val nextTest = fight.phase == FightPhase.SPECTATE
         if (nextTest) reviveFighters()
         if (nextTest || phase == FightPhase.POST_SCHEM_SETUP) {
-            val leaderLeft = fight.teams.blue.leader?.online != true
-            // A checker that left would count as alive in the next test
-            fight.teams.forEach { it.removeOfflineMembers() }
+            val blue = fight.teams.blue
+            val leaderLeft = blue.leader?.online != true
+            // A checker that left would count as alive in the next test. Blue gets one new leader, keeping the kits
+            fight.teams.forEach { it.removeOfflineMembers(promote = it != blue || !leaderLeft) }
             if (leaderLeft) seatChecker(player)
+            if (blue.leader == null) blue.members.firstOrNull()?.let { blue.setLeader(it, true) }
             // Back in the preparation the checker readies again to start the fight
             fight.teams.filter { it.ready }.forEach { it.setReady(false) }
         }

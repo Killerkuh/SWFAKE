@@ -105,6 +105,10 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
     private var skipToSubtitle = false
     private var tickFinished = false
     private var ended = false
+
+    /** The replay showed its result, the fight may already have moved on from it */
+    private var won = false
+    private var winner: FightTeam? = null
     private val task: BukkitTask
 
     init {
@@ -445,6 +449,8 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
                 2 -> fight.teams.red
                 else -> null
             }
+            won = true
+            this.winner = winner
             fight.win(winner, "Replay", subtitle)
         }
     }
@@ -552,7 +558,7 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
         } finally {
             try {
                 freeze.release()
-                if (fight.phase != FightPhase.SPECTATE) fight.phases.switchTo(FightPhase.SPECTATE)
+                if (!won && fight.phase != FightPhase.SPECTATE) fight.phases.switchTo(FightPhase.SPECTATE)
             } finally {
                 onEnd()
             }
@@ -570,7 +576,7 @@ class ReplayProcessor(private val fight: Fight, private val source: ReplaySource
 
         val blue = fight.teams.blue.coloredName
         val red = fight.teams.red.coloredName
-        val winner = fight.winner
+        val winner = if (won) winner else fight.winner
         if (winner != null) {
             fight.ui.bossBar(0.5, 0.5, LocalizedMessage("BAR_WIN", "", blue, red, winner.coloredName), LocalizedMessage("BAR_WIN", "", red, blue, winner.coloredName))
         } else {
