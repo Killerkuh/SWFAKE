@@ -31,17 +31,15 @@ import java.util.logging.Level
 import java.util.logging.Logger
 
 /**
- * Where a recording goes, like a file or the spectate server. Written only by its own thread.
+ * Where a recording goes, like a file or the spectate server. Its stream is written only by the thread of the sink.
  */
 interface ReplaySink {
     val stream: OutputStream
 
     /**
-     * How many bytes may wait for the sink before it is dropped, a sink that can not keep up must not hold back the
-     * fight.
+     * How many bytes may wait for the sink before it fails, a sink that can not keep up must not hold back the fight.
      */
     val maxQueuedBytes: Long
-        get() = Long.MAX_VALUE
 
     /**
      * Closing waits until everything is written, like a file that is stored right after.
@@ -50,15 +48,21 @@ interface ReplaySink {
         get() = false
 
     /**
-     * Closes the sink, it is not written to anymore.
+     * Gives up the sink from any thread, unblocking a write that hangs. What it got so far is discarded.
+     */
+    fun abort()
+
+    /**
+     * Closes the sink on its thread once everything is written, or after [abort].
      */
     fun close()
 }
 
 /**
  * Writes the packets of the recording into its sinks. The packets are encoded on the calling thread and written by one
- * thread per sink in the order they were written, so a slow disk or spectate server does not stall the server. A sink that fails or falls too far
- * behind is closed and dropped, the others go on. Sinks may be added, removed and written from any thread.
+ * thread per sink in the order they were written, so a slow disk or spectate server does not stall the server. A sink
+ * that fails or falls too far behind is aborted and dropped, the others go on. Sinks may be added, removed and written
+ * from any thread.
  */
 class ReplayWriter(private val logger: Logger) {
 
@@ -73,15 +77,20 @@ class ReplayWriter(private val logger: Logger) {
     }
 
     /**
-     * Stops writing into the sink. Returns once the sink is closed if it [writes all][ReplaySink.closeWritesAll].
+     * Stops writing into the sink once the packets written so far are written. Waits for that if the sink
+     * [writes all][ReplaySink.closeWritesAll], and aborts the sink if it does not finish in time.
      */
     fun remove(sink: ReplaySink) {
         val channel = synchronized(this) { channels.remove(sink) } ?: return
-        channel.close()
+        channel.finish(if (sink.closeWritesAll) CLOSE_TIMEOUT_MILLIS else 0)
     }
 
+    /**
+     * Stops all sinks, like when the server stops. Waits a moment for the spectate server to get the end of the fight.
+     */
     fun removeAll() {
-        synchronized(this) { channels.keys.toList() }.forEach(::remove)
+        val all = synchronized(this) { channels.values.toList().also { channels.clear() } }
+        all.forEach { it.finish(if (it.sink.closeWritesAll) CLOSE_TIMEOUT_MILLIS else STOP_TIMEOUT_MILLIS) }
     }
 
     /**
@@ -104,7 +113,7 @@ class ReplayWriter(private val logger: Logger) {
     }
 
     private fun send(channel: Channel, bytes: ByteArray) {
-        if (!channel.offer(bytes)) remove(channel.sink)
+        if (!channel.offer(bytes)) channels.remove(channel.sink)
     }
 
     /**
@@ -117,7 +126,7 @@ class ReplayWriter(private val logger: Logger) {
         @Volatile
         private var failed = false
 
-        private val thread = Thread(::run, "ReplayRecorder sink").apply {
+        private val thread = Thread(::run, "ReplayRecorder ${sink.javaClass.simpleName}").apply {
             isDaemon = true
             start()
         }
@@ -128,42 +137,57 @@ class ReplayWriter(private val logger: Logger) {
         fun offer(bytes: ByteArray): Boolean {
             if (failed) return false
             if (queuedBytes.addAndGet(bytes.size.toLong()) > sink.maxQueuedBytes) {
-                logger.warning("The recording sink ${sink.javaClass.simpleName} fell behind, it is dropped")
+                logger.warning("The recording into ${sink.javaClass.simpleName} fell behind, it is given up")
+                abort()
                 return false
             }
             queue.put(bytes)
             return true
         }
 
-        fun close() {
+        /**
+         * Ends the sink after the queued packets, waiting at most [timeoutMillis] for it.
+         */
+        fun finish(timeoutMillis: Long) {
             queue.put(END)
-            if (!sink.closeWritesAll) return
+            if (timeoutMillis <= 0) return
             try {
-                thread.join(CLOSE_TIMEOUT_MILLIS)
+                thread.join(timeoutMillis)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
-            if (thread.isAlive) logger.severe("The recording was not written in time")
+            if (thread.isAlive) {
+                logger.severe("The recording into ${sink.javaClass.simpleName} was not written in time, it is given up")
+                abort()
+            }
+        }
+
+        private fun abort() {
+            failed = true
+            queue.clear()
+            queue.put(END)
+            sink.abort()
         }
 
         private fun run() {
             try {
                 while (true) {
                     val bytes = queue.take()
-                    if (bytes === END) break
-                    if (failed) continue
-                    queuedBytes.addAndGet(-bytes.size.toLong())
-                    try {
-                        sink.stream.write(bytes)
-                        if (queue.isEmpty()) sink.stream.flush()
-                    } catch (e: IOException) {
-                        logger.log(Level.SEVERE, "Could not write the recording", e)
-                        failed = true
+                    if (failed) break
+                    if (bytes === END) {
+                        // The end of the fight is still buffered
+                        sink.stream.flush()
+                        break
                     }
+                    queuedBytes.addAndGet(-bytes.size.toLong())
+                    sink.stream.write(bytes)
+                    if (queue.isEmpty()) sink.stream.flush()
                 }
-            } catch (_: InterruptedException) {
-                // The server stops
+            } catch (e: Exception) {
+                if (!failed) logger.log(Level.SEVERE, "Could not write the recording into ${sink.javaClass.simpleName}", e)
+                failed = true
             } finally {
+                if (failed) sink.abort()
                 sink.close()
             }
         }
@@ -195,5 +219,6 @@ class ReplayWriter(private val logger: Logger) {
         val END = ByteArray(0)
 
         const val CLOSE_TIMEOUT_MILLIS = 30_000L
+        const val STOP_TIMEOUT_MILLIS = 1_000L
     }
 }

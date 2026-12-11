@@ -22,6 +22,7 @@ import de.chaoscaot.assayer.*
 import de.steamwar.replayrecorder.ReplaySink
 import de.steamwar.replayrecorder.ReplayWriter
 import org.bukkit.Bukkit
+import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
@@ -30,22 +31,25 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class ReplayWriterSpec : PaperSpec({
     test("a sink that does not keep up holds back neither the server nor the other sinks") {
-        val release = CountDownLatch(1)
+        val unblocked = CountDownLatch(1)
         val stuckClosed = AtomicBoolean()
-        // Like a spectate server that stopped reading
+        // Like a spectate server that stopped reading: the write hangs until the connection is aborted
         val stuck = object : ReplaySink {
             override val stream = object : OutputStream() {
                 override fun write(b: Int) {
-                    release.await(1, TimeUnit.MINUTES)
+                    unblocked.await(1, TimeUnit.MINUTES)
                 }
             }
             override val maxQueuedBytes = 1024L
+            override fun abort() = unblocked.countDown()
             override fun close() = stuckClosed.set(true)
         }
         val written = ByteArrayOutputStream()
         val file = object : ReplaySink {
             override val stream = written
+            override val maxQueuedBytes = Long.MAX_VALUE
             override val closeWritesAll = true
+            override fun abort() {}
             override fun close() {}
         }
 
@@ -57,11 +61,35 @@ class ReplayWriterSpec : PaperSpec({
         repeat(1000) { writer.write(0x20, it) }
         (TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 1000) shouldBe true
 
-        // The stuck sink was dropped, the file got every packet once it is closed
+        // The stuck sink was given up without anyone releasing it, the file got every packet once it is closed
+        eventually { stuckClosed.get() shouldBe true }
         writer.remove(file)
         written.size() shouldBe 5000
         writer.recording shouldBe false
-        release.countDown()
-        eventually { stuckClosed.get() shouldBe true }
+    }
+
+    test("a buffered sink gets the last packets before it is closed") {
+        val received = ByteArrayOutputStream()
+        val closed = CountDownLatch(1)
+        var receivedOnClose = -1
+        // Like the live sink: closing the connection discards what is still buffered
+        val live = object : ReplaySink {
+            override val stream = BufferedOutputStream(received, 1024)
+            override val maxQueuedBytes = Long.MAX_VALUE
+            override fun abort() {}
+            override fun close() {
+                receivedOnClose = received.size()
+                closed.countDown()
+            }
+        }
+
+        val writer = ReplayWriter(Bukkit.getLogger())
+        writer.add(live)
+        repeat(100) {
+            writer.write(0x20, it)
+        }
+        writer.remove(live)
+        closed.await(10, TimeUnit.SECONDS) shouldBe true
+        receivedOnClose shouldBe 500
     }
 })
