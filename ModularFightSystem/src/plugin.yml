@@ -1,0 +1,10 @@
+name: ModularFightSystem
+version: '1.0.0'
+main: de.steamwar.fight.ModularFightSystem
+load: POSTWORLD
+api-version: '1.21'
+depend:
+  - SpigotCore
+  - KotlinCore
+  - GameCore
+  - WorldEdit

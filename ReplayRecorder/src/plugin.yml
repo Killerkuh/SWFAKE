@@ -1,0 +1,10 @@
+name: ReplayRecorder
+version: '1.0.0'
+main: de.steamwar.replayrecorder.ReplayRecorder
+load: POSTWORLD
+api-version: '1.21'
+depend:
+  - SpigotCore
+  - KotlinCore
+  - GameCore
+  - ModularFightSystem

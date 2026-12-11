@@ -1,0 +1,10 @@
+# World config of the plugin tests, the flat test world has its surface at y = -61
+BlueCorner:
+  x: 0
+  y: -60
+  z: 0
+# Close teams, the fake clients only see a few chunks
+BlueToRed:
+  x: 0
+  y: 0
+  z: 30

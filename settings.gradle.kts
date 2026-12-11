@@ -216,6 +216,8 @@ include(
     "FightSystem:FightSystem_Standalone"
 )
 
+include("GameCore")
+
 include("HiderCore")
 
 include("KotlinCore")
@@ -224,7 +226,13 @@ include("LobbySystem")
 
 include("MissileWars")
 
+include("ModularFightSystem")
+
 include("Realtime")
+
+include("ReplayPlayer")
+
+include("ReplayRecorder")
 
 include("SchematicSystem")
 
@@ -236,6 +244,8 @@ include(
 )
 
 include("Builder")
+
+include("CheckServer")
 
 include("TowerRun")
 

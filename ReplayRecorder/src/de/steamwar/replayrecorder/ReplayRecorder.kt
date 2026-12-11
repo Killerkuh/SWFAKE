@@ -1,0 +1,126 @@
+/*
+ *   This file is a part of the SteamWar software.
+ *
+ *   Copyright (C) 2025 SteamWar.de-Serverteam
+ *
+ *   This program is free software: you can redistribute it and/or modify
+ *   it under the terms of the GNU Affero General Public License as published by
+ *   the Free Software Foundation, either version 3 of the License, or
+ *   (at your option) any later version.
+ *
+ *   This program is distributed in the hope that it will be useful,
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *   GNU Affero General Public License for more details.
+ *
+ *   You should have received a copy of the GNU Affero General Public License
+ *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.steamwar.replayrecorder
+
+import de.steamwar.fight.ModularFightSystem
+import de.steamwar.fight.event.FightSavedEvent
+import de.steamwar.fight.fight.Fight
+import de.steamwar.fight.fight.FightPhase
+import de.steamwar.gamecore.config.WorldConfig
+import de.steamwar.gamecore.message.LocalizedMessage
+import de.steamwar.gamecore.phase.PhaseFeature
+import de.steamwar.network.packets.PacketHandler
+import de.steamwar.network.packets.server.ChatRecordPacket
+import de.steamwar.sql.SteamwarUser
+import org.bukkit.Bukkit
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.plugin.java.JavaPlugin
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.logging.Level
+import de.steamwar.sql.Fight as FightRecord
+
+/**
+ * Records the fights of the server: into a file from the preparation until the end, stored with the fight once it is
+ * saved, and live to the spectate server of event fights.
+ */
+class ReplayRecorder : JavaPlugin(), Listener {
+
+    private val recordingFile: File
+        get() = WorldConfig.file("recording.recording")
+
+    private lateinit var recording: FightRecording
+
+    override fun onLoad() {
+        ModularFightSystem.onStart(::start)
+    }
+
+    private fun start(fight: Fight) {
+        recording = FightRecording(fight, ReplayWriter(logger))
+        fight.observers += recording
+        RecordingListener(fight, recording)
+
+        fight.phases.bind(FightPhase.RECORDED, SinkFeature { FileSink(recordingFile, logger) })
+        val spectatePort = fight.event?.spectatePort ?: 0
+        if (spectatePort != 0) fight.phases.bind(FightPhase.NOT_SPECTATE, SinkFeature { LiveSink(spectatePort, logger) })
+
+        fight.phases.listener(FightPhase.ALL, this)
+        ChatRecorder(fight).register()
+    }
+
+    /**
+     * Records into a sink while the fight is in the phases of the feature.
+     */
+    private inner class SinkFeature(private val open: () -> ReplaySink) : PhaseFeature {
+        private var sink: ReplaySink? = null
+
+        override fun enable() {
+            sink = try {
+                open().also(recording::start)
+            } catch (e: IOException) {
+                logger.log(Level.WARNING, "Could not start recording", e)
+                null
+            }
+        }
+
+        override fun disable() {
+            sink?.let(recording::stop)
+            sink = null
+        }
+    }
+
+    /**
+     * Stores the recording as replay of the saved fight.
+     */
+    @EventHandler
+    fun onFightSaved(event: FightSavedEvent) {
+        val file = recordingFile
+        if (!file.exists()) return
+
+        try {
+            Files.move(file.toPath(), File("/mnt/storage/replays", "${event.fightId}.replay").toPath())
+            FightRecord.markReplayAvailable(event.fightId)
+        } catch (e: IOException) {
+            logger.log(Level.SEVERE, "Could not store the replay of fight ${event.fightId}", e)
+        }
+    }
+
+    /**
+     * Chat is handled by Velocity, which sends the messages written on this server here to be recorded.
+     */
+    private inner class ChatRecorder(private val fight: Fight) : PacketHandler() {
+        @Handler
+        fun handleChatRecord(packet: ChatRecordPacket) {
+            val user = SteamwarUser.byId(packet.playerId) ?: return
+            logger.info("${user.userName}» ${packet.message}")
+
+            val player = Bukkit.getPlayer(user.getUUID())
+            val team = player?.let { fight.team(it) }
+            val message = when {
+                team != null -> LocalizedMessage("PARTICIPANT_CHAT", team.coloredName, user.userName, packet.message)
+                player != null && fight.isReferee(player) -> LocalizedMessage("FIGHTLEADER_CHAT", user.userName, packet.message)
+                else -> LocalizedMessage("SPECTATOR_CHAT", user.userName, packet.message)
+            }
+            recording.chat(message)
+        }
+    }
+}

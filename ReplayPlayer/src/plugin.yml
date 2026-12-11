@@ -1,0 +1,10 @@
+name: ReplayPlayer
+version: '1.0.0'
+main: de.steamwar.replayplayer.ReplayPlayer
+load: POSTWORLD
+api-version: '1.21'
+depend:
+  - SpigotCore
+  - KotlinCore
+  - GameCore
+  - ModularFightSystem
