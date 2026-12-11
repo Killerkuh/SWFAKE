@@ -108,4 +108,32 @@ class CheckServerSpec : PaperSpec({
         awaitCondition(message = "the death of the checker did not end the test") { fight.phase == FightPhase.SPECTATE }
         fight.winner shouldBe fight.teams.red
     }
+
+    test("a checker that died checks again when the check goes back to the preparation") {
+        val checker = player("Tester2")
+        checker.command("/state")
+        awaitCondition(message = "the state menu did not open") { checker.openInventory.topInventory.size == 9 }
+        checker.click(0, Click.LEFT)
+        awaitCondition(message = "the check did not go back to the preparation") { fight.phase == FightPhase.POST_SCHEM_SETUP }
+        fight.teams.blue.leader?.player shouldBe checker
+
+        // A second checker helps, the test goes on while one of them lives
+        val user = SteamwarUser.getOrCreate(UUID.nameUUIDFromBytes("OfflinePlayer:Tester3".toByteArray()), "Tester3") {}
+        UserPerm.addPerm(user, UserPerm.ADMINISTRATION)
+        val helper = player("Tester3")
+        fight.teams.blue.addMember(helper)
+        fight.teams.blue.setReady(true)
+        fight.phases.switchTo(FightPhase.RUNNING)
+        helper.health = 0.0
+        awaitCondition(message = "the helper did not die") { fight.teams.blue[helper]?.alive == false }
+        fight.phase shouldBe FightPhase.RUNNING
+
+        // Straight back to the preparation, without ending the test
+        checker.command("/state")
+        awaitCondition(message = "the state menu did not open") { checker.openInventory.topInventory.size == 9 }
+        checker.click(0, Click.LEFT)
+        awaitCondition(message = "the check did not go back to the preparation") { fight.phase == FightPhase.POST_SCHEM_SETUP }
+        fight.teams.blue[helper]?.alive shouldBe true
+        fight.teams.blue.alivePlayers shouldBe 2
+    }
 })

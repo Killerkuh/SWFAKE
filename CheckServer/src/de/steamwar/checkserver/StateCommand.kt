@@ -55,8 +55,9 @@ class StateCommand(private val fight: Fight, private val messages: Message) : SW
     private fun switchTo(player: Player, phase: FightPhase) {
         player.closeInventory()
         val nextTest = fight.phase == FightPhase.SPECTATE
-        if (nextTest) reviveFighters()
         if (nextTest || phase == FightPhase.POST_SCHEM_SETUP) {
+            // Checkers that died in the last test check again
+            reviveFighters()
             val blue = fight.teams.blue
             val leaderLeft = blue.leader?.online != true
             // A checker that left would count as alive in the next test. Blue gets one new leader, keeping the kits
@@ -89,7 +90,7 @@ class StateCommand(private val fight: Fight, private val messages: Message) : SW
     }
 
     /**
-     * The fight does not restart on a check server, the checker is revived for the next test.
+     * The fight does not restart on a check server, the checkers are revived for the next test.
      */
     private fun reviveFighters() {
         fight.teams.forEach { team ->
