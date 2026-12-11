@@ -54,17 +54,19 @@ class StateCommand(private val fight: Fight, private val messages: Message) : SW
 
     private fun switchTo(player: Player, phase: FightPhase) {
         player.closeInventory()
-        if (fight.phase == FightPhase.SPECTATE) prepareNextTest()
+        val nextTest = fight.phase == FightPhase.SPECTATE
+        if (nextTest) reviveFighters()
+        // Back in the preparation the checker readies again to start the fight
+        if (nextTest || phase == FightPhase.POST_SCHEM_SETUP) fight.teams.filter { it.ready }.forEach { it.setReady(false) }
         fight.phases.switchTo(phase)
     }
 
     /**
-     * The fight does not restart on a check server, the checker is revived and unready for the next test.
+     * The fight does not restart on a check server, the checker is revived for the next test.
      */
-    private fun prepareNextTest() {
+    private fun reviveFighters() {
         fight.teams.forEach { team ->
             team.members.filter { it.online && !it.alive }.forEach { team.addMember(it.player, silent = true) }
-            if (team.ready) team.setReady(false)
         }
     }
 

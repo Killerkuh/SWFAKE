@@ -33,6 +33,9 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.logging.Level
 
+/** How often a live fight waits three ticks for the arena reset before it is rejected */
+private const val MAX_RESET_RETRIES = 20
+
 /**
  * Shows replays in the arena: a stored fight if `-Dreplay` is the id of the fight, or the fights of an event live if
  * it is the negative port the fight servers send to.
@@ -107,11 +110,21 @@ class ReplayPlayer : JavaPlugin() {
 
     /**
      * Plays the live fight if no other one runs and the arena is ready for it.
+     *
+     * @param retries how often the fight already waited for the arena reset
      */
-    private fun admit(fight: Fight, connection: Socket) {
+    private fun admit(fight: Fight, connection: Socket, retries: Int = 0) {
         when {
             current != null -> reject(connection)
             arenaReset && fight.phase == FightPhase.PRE_LEADER_SETUP -> play(fight, LiveSource(connection))
+            fight.phase == FightPhase.PRE_LEADER_SETUP -> {
+                // The arena is still being reset, the fight server sends only once
+                if (retries < MAX_RESET_RETRIES) {
+                    Bukkit.getScheduler().runTaskLater(this, Runnable { admit(fight, connection, retries + 1) }, 3)
+                } else {
+                    reject(connection)
+                }
+            }
             fight.phase == FightPhase.SPECTATE -> {
                 // The next fight starts while the last one is still shown: reset the arena now, the fight server sends
                 // only once

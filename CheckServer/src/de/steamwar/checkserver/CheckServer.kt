@@ -25,6 +25,7 @@ import de.steamwar.fight.fight.Fight
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.fight.fight.FightTeam
 import de.steamwar.gamecore.config.WorldConfig
+import de.steamwar.gamecore.message.parseForLogin
 import de.steamwar.gamecore.world.ArenaReset
 import de.steamwar.message.Message
 import de.steamwar.sql.GameModeConfig
@@ -57,6 +58,7 @@ class CheckServer : JavaPlugin(), Listener {
         ModularFightSystem.configure {
             automaticTeams = false
             singleTeamStart = true
+            publicSchematicFallback = false
             limitedSetup = false
             spectateDuration = 3600
             teamAreaBorders = false
@@ -123,7 +125,7 @@ class CheckServer : JavaPlugin(), Listener {
         if (user != null && mayCheck(user)) return
 
         @Suppress("DEPRECATION")
-        event.disallow(PlayerLoginEvent.Result.KICK_OTHER, message.parse("CHECK_JOIN_DENIED", event.player))
+        event.disallow(PlayerLoginEvent.Result.KICK_OTHER, message.parseForLogin("CHECK_JOIN_DENIED", event.player))
     }
 
     /**

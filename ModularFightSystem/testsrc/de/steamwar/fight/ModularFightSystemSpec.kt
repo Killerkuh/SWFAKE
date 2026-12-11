@@ -205,5 +205,24 @@ class ModularFightSystemSpec : PaperSpec({
             fight.phase shouldBe FightPhase.SPECTATE
             fight.phases.switchTo(FightPhase.PRE_LEADER_SETUP)
         }
+
+        test("the time running out after a deciding event keeps the winner") {
+            awaitLeaderSetup()
+            val first = player("Tester1")
+            player("Tester2")
+            val winner = fight.team(first).shouldNotBeNull()
+
+            fight.phases.switchTo(FightPhase.PRE_RUNNING)
+            fight.phases.switchTo(FightPhase.RUNNING)
+            // The last fighter of the other team dies, the fight ends a tick later. The time runs out before.
+            fight.decide(winner, "AllDead", LocalizedMessage("WIN_ALL_DEAD", winner.opposite.prefix))
+            fight.win(null, "Timeout", LocalizedMessage("WIN_TIME_OVER"))
+            fight.phase shouldBe FightPhase.RUNNING
+
+            awaitCondition(timeout = 5.seconds, message = "the decided fight did not end") { fight.phase == FightPhase.SPECTATE }
+            fight.winner shouldBe winner
+            fight.winReason shouldBe "AllDead"
+            fight.phases.switchTo(FightPhase.PRE_LEADER_SETUP)
+        }
     }
 })

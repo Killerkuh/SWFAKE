@@ -22,6 +22,7 @@ package de.steamwar.fight.join
 import de.steamwar.fight.fight.Fight
 import de.steamwar.fight.fight.FightPhase
 import de.steamwar.fight.fight.FightTeam
+import de.steamwar.gamecore.message.parseForLogin
 import de.steamwar.gamecore.phase.phases
 import de.steamwar.sql.SteamwarUser
 import org.bukkit.event.EventHandler
@@ -45,7 +46,7 @@ class Joining(private val fight: Fight) {
                 fight.phases.listener(FightPhase.ALL, EventJoin())
             } else {
                 fight.phases.listener(phases(FightPhase.PRE_LEADER_SETUP), NormalJoin())
-                if (!fight.config.Arena.Leaveable) fight.phases.listener(phases(FightPhase.PRE_SCHEM_SETUP, FightPhase.POST_SCHEM_SETUP, FightPhase.PRE_RUNNING, FightPhase.RUNNING), SpectatorJoin())
+                if (!fight.config.Arena.Leaveable) fight.phases.listener(phases(FightPhase.PRE_SCHEM_SETUP, FightPhase.POST_SCHEM_SETUP, FightPhase.PRE_RUNNING, FightPhase.RUNNING, FightPhase.SPECTATE), SpectatorJoin())
                 fight.phases.listener(FightPhase.ALL, RequestCleanup())
             }
         }
@@ -56,7 +57,7 @@ class Joining(private val fight: Fight) {
         fun onLogin(event: PlayerLoginEvent) {
             val reason = fight.settings.joinChecks.firstNotNullOfOrNull { it(event.player) } ?: return
             @Suppress("DEPRECATION")
-            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, fight.message.parse(reason, event.player))
+            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, fight.message.parseForLogin(reason, event.player))
         }
     }
 
@@ -79,12 +80,12 @@ class Joining(private val fight: Fight) {
     }
 
     /**
-     * Players joining once the teams are led watch and can ask to join a team.
+     * Players joining once the teams are led watch and can ask to join a team, fighters that are out ask to be revived.
      */
     private inner class SpectatorJoin : Listener {
         @EventHandler(priority = EventPriority.HIGH)
         fun onJoin(event: PlayerJoinEvent) {
-            if (fight.team(event.player) == null) fight.hotbars.spectator.give(event.player, fight.hotbars.service)
+            if (fight.fightPlayer(event.player)?.alive != true) fight.hotbars.spectator.give(event.player, fight.hotbars.service)
         }
     }
 
@@ -114,7 +115,7 @@ class Joining(private val fight: Fight) {
             val teamId = SteamwarUser.get(player.uniqueId)?.team
             if (teamId != null && teamOf(teamId) != null || fight.isReferee(player)) return
             @Suppress("DEPRECATION")
-            loginEvent.disallow(PlayerLoginEvent.Result.KICK_OTHER, fight.message.parse("NO_PARTICIPANT", player))
+            loginEvent.disallow(PlayerLoginEvent.Result.KICK_OTHER, fight.message.parseForLogin("NO_PARTICIPANT", player))
         }
 
         @EventHandler(priority = EventPriority.HIGH)

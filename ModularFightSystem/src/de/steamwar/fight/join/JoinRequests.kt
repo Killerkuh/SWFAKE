@@ -41,6 +41,13 @@ class JoinRequest internal constructor(private val requests: JoinRequests, val p
     fun requires(decider: FightTeam) = decider in waitingFor
 
     fun accept(decider: FightTeam) {
+        // A menu opened earlier can still show a request that is gone, or a fight that ended since
+        if (requests[player] !== this) return
+        if (!requests.canJoin(player, team)) {
+            close()
+            return
+        }
+
         waitingFor -= decider
         if (waitingFor.isNotEmpty()) return
 
@@ -76,7 +83,17 @@ class JoinRequests(val fight: Fight) {
 
     fun open(decider: FightTeam) = requests.values.filter { it.requires(decider) }
 
+    /**
+     * The player can join the team: the fight is not decided and the player is in no team, or out of this one.
+     */
+    internal fun canJoin(player: Player, team: FightTeam): Boolean {
+        if (fight.phase == FightPhase.SPECTATE) return false
+        val fightPlayer = fight.fightPlayer(player) ?: return true
+        return !fightPlayer.alive && fightPlayer.team == team
+    }
+
     fun request(player: Player, team: FightTeam) {
+        if (!canJoin(player, team)) return
         if (player in requests) {
             fight.message.sendPrefixless("JOIN_REQUEST_ALREADY", player, ChatMessageType.ACTION_BAR)
             return
@@ -147,6 +164,7 @@ class JoinRequests(val fight: Fight) {
             val name = team.leader?.name ?: team.name
             inventory.setItem(slot, dye(team), fight.message.parse("JOIN_REQUEST_TEAM", player, team.prefix + name)) {
                 player.closeInventory()
+                if (!canJoin(player, team)) return@setItem
                 if (team.canBeLeader(player)) team.addMember(player) else request(player, team)
             }
         }

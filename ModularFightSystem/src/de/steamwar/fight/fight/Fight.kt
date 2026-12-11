@@ -138,6 +138,9 @@ class Fight internal constructor(
     var winReason = ""
         private set
 
+    /** The decision that ends the fight in the next tick, see [decide] */
+    private var pendingDecision: Any? = null
+
     /**
      * Starts the parts of the fight that run on their own.
      */
@@ -155,6 +158,7 @@ class Fight internal constructor(
         phases.onEnter(phases(FightPhase.PRE_LEADER_SETUP)) {
             winner = null
             winReason = ""
+            pendingDecision = null
         }
 
         if (settings.reportToLobby) FightInfoReporter(plugin) { gameInfo() }.start()
@@ -204,11 +208,26 @@ class Fight internal constructor(
      * @param reason short name of the win condition, stored with the fight
      */
     fun win(winner: FightTeam?, reason: String, subtitle: LocalizedMessage) {
-        if (phase == FightPhase.SPECTATE) return
+        if (phase == FightPhase.SPECTATE || pendingDecision != null) return
         this.winner = winner
         winReason = reason
         ui.showWin(winner, subtitle)
         phases.switchTo(FightPhase.SPECTATE)
+    }
+
+    /**
+     * Decides the fight now and ends it in the next tick, so the recording and the other listeners still see the event
+     * that decided it. Wins until then (like the timeout) do not replace the decision.
+     */
+    fun decide(winner: FightTeam?, reason: String, subtitle: LocalizedMessage) {
+        if (phase == FightPhase.SPECTATE || pendingDecision != null) return
+        val decision = Any()
+        pendingDecision = decision
+        Bukkit.getScheduler().runTask(plugin, Runnable {
+            if (pendingDecision !== decision) return@Runnable
+            pendingDecision = null
+            win(winner, reason, subtitle)
+        })
     }
 
     /**

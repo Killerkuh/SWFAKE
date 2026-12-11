@@ -380,20 +380,17 @@ class FightRules(private val fight: Fight) {
             fight.playSound(Sound.ENTITY_WITHER_DEATH, 100.0f, 1.0f)
         }
 
-        @EventHandler
-        fun announceQuit(event: PlayerQuitEvent) {
-            val fightPlayer = living(event.player) ?: return
-            fight.ui.subtitle(LocalizedMessage("UI_PLAYER_LEAVE", fightPlayer.team.prefix, fightPlayer.name))
-        }
-
         @EventHandler(priority = EventPriority.MONITOR)
         fun onDeath(event: EntityDeathEvent) {
             living(event.entity)?.setOut()
         }
 
-        @EventHandler(priority = EventPriority.MONITOR)
+        // Before the hiders forget the player, being out would add them again
+        @EventHandler(priority = EventPriority.LOW)
         fun onQuit(event: PlayerQuitEvent) {
-            living(event.player)?.setOut()
+            val fightPlayer = living(event.player) ?: return
+            fight.ui.subtitle(LocalizedMessage("UI_PLAYER_LEAVE", fightPlayer.team.prefix, fightPlayer.name))
+            fightPlayer.setOut()
         }
     }
 

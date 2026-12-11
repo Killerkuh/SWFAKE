@@ -100,7 +100,7 @@ class TeamSchematic internal constructor(private val team: FightTeam) {
     }
 
     private fun prepare() {
-        if (!chosen && fight.settings.runsItself) PublicSchematics.random(fight.config)?.let { load(it) }
+        if (!chosen && fight.settings.runsItself && fight.settings.publicSchematicFallback) PublicSchematics.random(fight.config)?.let { load(it) }
         // Without a schematic the observers still learn that the team has none, a replay waits for both teams
         fight.observers.forEach { it.schematicPasted(team, id, changedRotation) }
         if (!chosen) return

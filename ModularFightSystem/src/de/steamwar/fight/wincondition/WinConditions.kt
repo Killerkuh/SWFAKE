@@ -27,7 +27,6 @@ import de.steamwar.fight.fight.FightTeam
 import de.steamwar.gamecore.message.LocalizedMessage
 import de.steamwar.gamecore.phase.PhaseFeature
 import de.steamwar.gamecore.phase.phases
-import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.block.Block
@@ -131,18 +130,11 @@ class WinConditions(private val fight: Fight) {
         }
     }
 
-    /**
-     * Ends the fight after the event that decided it, so the recording and the other listeners still see it.
-     */
-    private fun winNextTick(winner: FightTeam?, reason: String, subtitle: LocalizedMessage) {
-        Bukkit.getScheduler().runTask(fight.plugin, Runnable { fight.win(winner, reason, subtitle) })
-    }
-
     private inner class AllDead : Listener {
         @EventHandler
         fun onTeamDeath(event: TeamDeathEvent) {
             val team = event.fightPlayer.team
-            if (team.alivePlayers == 0) winNextTick(team.opposite, "AllDead", LocalizedMessage("WIN_ALL_DEAD", team.prefix))
+            if (team.alivePlayers == 0) fight.decide(team.opposite, "AllDead", LocalizedMessage("WIN_ALL_DEAD", team.prefix))
         }
     }
 
@@ -151,7 +143,7 @@ class WinConditions(private val fight: Fight) {
         fun onTeamDeath(event: TeamDeathEvent) {
             val leader = event.fightPlayer
             if (!leader.isLeader) return
-            winNextTick(leader.team.opposite, "LeaderDead", LocalizedMessage("WIN_LEADER_DEAD", leader.team.prefix + leader.name))
+            fight.decide(leader.team.opposite, "LeaderDead", LocalizedMessage("WIN_LEADER_DEAD", leader.team.prefix + leader.name))
         }
     }
 
@@ -207,7 +199,7 @@ class WinConditions(private val fight: Fight) {
             val destroyed = event.blockList().count { counts(it, team) }
             currentBlocks[team] = (currentBlocks[team] ?: 0) - destroyed
 
-            if (percent(team) >= params.PercentWin) winNextTick(team.opposite, "Percent", LocalizedMessage("WIN_PERCENT", team.coloredName))
+            if (percent(team) >= params.PercentWin) fight.decide(team.opposite, "Percent", LocalizedMessage("WIN_PERCENT", team.coloredName))
         }
     }
 

@@ -46,6 +46,11 @@ class FightSettings {
     var singleTeamStart = false
 
     /**
+     * A team that chose no schematic gets a random public one when the schematics are pasted.
+     */
+    var publicSchematicFallback = true
+
+    /**
      * Countdowns limit the time to choose a schematic and to prepare it.
      */
     var limitedSetup = true
