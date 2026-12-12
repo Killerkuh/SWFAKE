@@ -58,11 +58,11 @@ import static com.google.common.base.Preconditions.checkNotNull;
 public class WorldEditWrapper14 implements WorldEditWrapper {
 
     @Override
-    public InputStream getPlayerClipboard(Player player) {
+    public InputStream getPlayerClipboard(Player player) throws IOException {
         return WorldEditWrapper.getPlayerClipboard(player, (outputStream, clipboard, clipboardHolder) -> {
-            ClipboardWriter writer = BuiltInClipboardFormat.SPONGE_SCHEMATIC.getWriter(outputStream);
-            writer.write(clipboard);
-            writer.close();
+            try (ClipboardWriter writer = BuiltInClipboardFormat.SPONGE_SCHEMATIC.getWriter(outputStream)) {
+                writer.write(clipboard);
+            }
         });
     }
 

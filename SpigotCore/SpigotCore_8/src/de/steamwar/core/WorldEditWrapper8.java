@@ -34,6 +34,7 @@ import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardWriter;
 import com.sk89q.worldedit.extent.clipboard.io.SchematicReader;
 import com.sk89q.worldedit.math.transform.Transform;
 import com.sk89q.worldedit.regions.CuboidRegion;
@@ -54,9 +55,13 @@ import java.util.stream.Collectors;
 public class WorldEditWrapper8 implements WorldEditWrapper {
 
     @Override
-    public InputStream getPlayerClipboard(Player player) {
-        return WorldEditWrapper.getPlayerClipboard(player, (outputStream, clipboard, clipboardHolder) ->
-                ClipboardFormat.SCHEMATIC.getWriter(outputStream).write(clipboard, clipboardHolder.getWorldData()));
+    public InputStream getPlayerClipboard(Player player) throws IOException {
+        return WorldEditWrapper.getPlayerClipboard(player, (outputStream, clipboard, clipboardHolder) -> {
+            // Closing finishes the GZIP stream
+            try (ClipboardWriter writer = ClipboardFormat.SCHEMATIC.getWriter(outputStream)) {
+                writer.write(clipboard, clipboardHolder.getWorldData());
+            }
+        });
     }
 
     @Override
