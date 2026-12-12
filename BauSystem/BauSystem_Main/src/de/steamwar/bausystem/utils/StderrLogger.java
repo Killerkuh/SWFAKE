@@ -25,7 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +40,7 @@ import java.util.regex.Pattern;
 /**
  * Turns stderr output into log records: one record per printed stack trace instead of one per line.
  * Lines are collected per writing thread, because the output of threads printing at the same time arrives interleaved.
+ * This assumes the thread that prints a stack trace also writes its bytes, which holds unless a shared buffered writer sits in between.
  * Writing only collects the lines, {@link #logFinished(boolean)} logs them, so nothing is logged while a thread holds the stderr lock.
  */
 public class StderrLogger extends OutputStream {
@@ -50,7 +51,7 @@ public class StderrLogger extends OutputStream {
     private static final Pattern SOURCE_LINE = Pattern.compile("(.*):(\\d{1,9})");
     private static final Pattern COMMON_FRAMES = Pattern.compile("\t\\.\\.\\. (\\d{1,9}) more");
 
-    private final Map<Thread, ThreadOutput> outputs = new HashMap<>();
+    private final Map<Thread, ThreadOutput> outputs = new IdentityHashMap<>();
     private final Queue<String> finished = new ConcurrentLinkedQueue<>();
 
     @Override
@@ -72,15 +73,21 @@ public class StderrLogger extends OutputStream {
     }
 
     /**
-     * Logs all finished blocks. Unless {@code includeCurrent} is set, the block a thread is still writing is only logged once that thread was quiet for a moment, so a stack trace is not split while it is printed.
+     * Logs all finished blocks. Unless {@code includeCurrent} is set, the block a thread is still writing is only logged once that thread was quiet for a moment or has ended, so a stack trace is not split while it is printed.
      */
     public void logFinished(boolean includeCurrent) {
         synchronized (this) {
             long now = System.nanoTime();
-            Iterator<ThreadOutput> iterator = outputs.values().iterator();
+            Iterator<Map.Entry<Thread, ThreadOutput>> iterator = outputs.entrySet().iterator();
             while (iterator.hasNext()) {
-                ThreadOutput output = iterator.next();
-                if (includeCurrent || now - output.lastWrite >= QUIET_NANOS) {
+                Map.Entry<Thread, ThreadOutput> entry = iterator.next();
+                ThreadOutput output = entry.getValue();
+                boolean ended = includeCurrent || !entry.getKey().isAlive();
+                if (ended && output.line.size() > 0) {
+                    // Nobody completes the unfinished line anymore
+                    output.write('\n');
+                }
+                if (ended || now - output.lastWrite >= QUIET_NANOS) {
                     output.finishBlock();
                     if (output.line.size() == 0) {
                         iterator.remove();
