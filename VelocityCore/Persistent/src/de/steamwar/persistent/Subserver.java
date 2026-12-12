@@ -106,7 +106,7 @@ public class Subserver {
     private final Thread thread;
     @Getter
     private volatile boolean started;
-    // Set by stop() and sleep(), the process exiting is then expected and not a startup failure
+    // Set by stop() and sleep() while the process runs, its exit is then expected and not a startup failure
     private volatile boolean stopRequested;
 
     private static final int MAX_PROGRESS = 10;
@@ -164,7 +164,7 @@ public class Subserver {
     }
 
     public void sleep() {
-        stopRequested = true;
+        requestStop();
         try {
             Runtime.getRuntime().exec(new String[]{"kill", "-SIGUSR1", Long.toString(serverProcess().pid())});
         } catch (IOException e) {
@@ -184,7 +184,7 @@ public class Subserver {
     }
 
     public void stop() {
-        stopRequested = true;
+        requestStop();
         try {
             serverProcess().destroy();
             if (!process.waitFor(1, TimeUnit.MINUTES)) {
@@ -196,6 +196,11 @@ public class Subserver {
             logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
             Thread.currentThread().interrupt();
         }
+    }
+
+    private void requestStop() {
+        // A process that already exited on its own is a real failure, a late stop must not hide it
+        if (process.isAlive()) stopRequested = true;
     }
 
     public void forceStop() {
@@ -335,7 +340,13 @@ public class Subserver {
         } finally {
             unregister();
             shutdownCallback.run();
-            if (ex != null && !stopRequested) failureCallback.accept(ex);
+            if (ex != null) {
+                if (stopRequested) {
+                    logger.log(Level.INFO, ex, () -> serverName + " was stopped during startup");
+                } else {
+                    failureCallback.accept(ex);
+                }
+            }
         }
     }
 
