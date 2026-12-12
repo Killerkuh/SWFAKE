@@ -28,8 +28,8 @@ import de.steamwar.bausystem.region.flags.ProjectileStopperMode;
 import de.steamwar.bausystem.utils.ScoreboardElement;
 import de.steamwar.linkage.Linked;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntitySpawnEvent;
@@ -58,7 +58,7 @@ public class ProjectileStopperListener implements Listener, ScoreboardElement {
 
     @EventHandler
     public void onEntitySpawn(EntitySpawnEvent event) {
-        if (!(event.getEntityType() == EntityType.WIND_CHARGE || event.getEntityType() == EntityType.FIREBALL || event.getEntityType() == EntityType.SMALL_FIREBALL || event.getEntityType() == EntityType.ARROW || event.getEntityType() == EntityType.SPECTRAL_ARROW || event.getEntityType() == EntityType.BREEZE_WIND_CHARGE || event.getEntityType() == EntityType.SNOWBALL || event.getEntityType() == EntityType.WITHER_SKULL)) return;
+        if (!(event.getEntity() instanceof Projectile)) return;
         addEntity(event.getEntity());
     }
 
