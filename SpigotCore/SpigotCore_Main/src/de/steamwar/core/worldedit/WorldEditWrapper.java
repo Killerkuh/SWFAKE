@@ -23,6 +23,7 @@ import com.fastasyncworldedit.core.extent.clipboard.io.FastSchematicReaderV2;
 import com.fastasyncworldedit.core.extent.clipboard.io.FastSchematicReaderV3;
 import com.sk89q.jnbt.NBTInputStream;
 import com.sk89q.worldedit.EmptyClipboardException;
+import com.sk89q.worldedit.LocalSession;
 import com.sk89q.worldedit.bukkit.WorldEditPlugin;
 import com.sk89q.worldedit.extension.platform.Actor;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
@@ -51,9 +52,9 @@ public class WorldEditWrapper {
 
     public InputStream getPlayerClipboard(Player player) throws IOException {
         return WorldEditWrapper.getPlayerClipboard(player, (outputStream, clipboard, clipboardHolder) -> {
-            ClipboardWriter writer = BuiltInClipboardFormat.FAST_V3.getWriter(outputStream);
-            writer.write(clipboard);
-            writer.close();
+            try (ClipboardWriter writer = BuiltInClipboardFormat.FAST_V3.getWriter(outputStream)) {
+                writer.write(clipboard);
+            }
         });
     }
 
@@ -178,9 +179,10 @@ public class WorldEditWrapper {
     }
 
     static InputStream getPlayerClipboard(Player player, SchematicWriter consumer) throws IOException {
+        LocalSession session = WorldEditWrapper.getWorldEditPlugin().getSession(player);
         ClipboardHolder clipboardHolder;
         try {
-            clipboardHolder = WorldEditWrapper.getWorldEditPlugin().getSession(player).getClipboard();
+            clipboardHolder = session.getClipboard();
         } catch (EmptyClipboardException e) {
             throw new NoClipboardException();
         }
@@ -189,16 +191,22 @@ public class WorldEditWrapper {
         if (clipboard == null) throw new NoClipboardException();
 
         // Serialised before returning, so the caller sees a failed write instead of a truncated schematic
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        SchematicBuffer outputStream = new SchematicBuffer();
         try {
             consumer.write(outputStream, clipboard, clipboardHolder);
-        } catch (IOException e) {
-            throw e;
         } catch (RuntimeException e) {
-            // e.g. FAWE already released the clipboard's disk buffer
-            throw new IOException("Could not write schematic", e);
+            // e.g. FAWE already closed the clipboard: replaced meanwhile, or left closed in the session
+            boolean replaced = session.getExistingClipboard() != clipboardHolder;
+            throw new IOException("Could not write clipboard of " + player.getName() + (replaced ? ", it was replaced while saving" : ""), e);
         }
-        return new ByteArrayInputStream(outputStream.toByteArray());
+        return outputStream.toInputStream();
+    }
+
+    private static class SchematicBuffer extends ByteArrayOutputStream {
+        // Shares the buffer instead of copying it, schematics can be large
+        InputStream toInputStream() {
+            return new ByteArrayInputStream(buf, 0, count);
+        }
     }
 
     interface SchematicWriter {
