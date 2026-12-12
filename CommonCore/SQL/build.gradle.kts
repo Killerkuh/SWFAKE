@@ -40,4 +40,8 @@ dependencies {
     compileOnlyApi(libs.exposedDao)
     compileOnlyApi(libs.exposedJdbc)
     compileOnlyApi(libs.exposedTime)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.exposedJdbc)
+    testImplementation(libs.mysql)
 }
