@@ -75,6 +75,8 @@ public class BauSystem extends JavaPlugin implements Listener {
 
     private SpigotLinker linker;
     private final StderrLogger stderrLogger = new StderrLogger();
+    private PrintStream originalStderr;
+    private PrintStream stderr;
 
     @Override
     public void onEnable() {
@@ -155,10 +157,17 @@ public class BauSystem extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        linker.unlink();
-        RegionSystem.INSTANCE.save();
-        ConfigStore.saveAll();
-        stderrLogger.logFinished(true);
+        try {
+            linker.unlink();
+            RegionSystem.INSTANCE.save();
+            ConfigStore.saveAll();
+        } finally {
+            // Later writes must not load classes from the closed plugin class loader
+            if (System.err == stderr) {
+                System.setErr(originalStderr);
+            }
+            stderrLogger.logFinished(true);
+        }
     }
 
     private <T extends CommandSender> AbstractValidator<T, ?> validator(Permission permission) {
@@ -175,7 +184,9 @@ public class BauSystem extends JavaPlugin implements Listener {
     }
 
     private void fixLogging() {
-        System.setErr(new PrintStream(stderrLogger, false, StandardCharsets.UTF_8));
+        originalStderr = System.err;
+        stderr = new PrintStream(stderrLogger, false, StandardCharsets.UTF_8);
+        System.setErr(stderr);
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> stderrLogger.logFinished(false), 20, 20);
     }
 
