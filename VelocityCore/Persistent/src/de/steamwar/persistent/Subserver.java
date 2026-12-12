@@ -199,8 +199,9 @@ public class Subserver {
     }
 
     private void requestStop() {
-        // A process that already exited on its own is a real failure, a late stop must not hide it
-        if (process.isAlive()) stopRequested = true;
+        // A process that already exited on its own is a real failure, a late stop must not hide it.
+        // A checkpoint restore's failure callback cold starts the server instead, which a stop must always prevent.
+        if (checkpoint || process.isAlive()) stopRequested = true;
     }
 
     public void forceStop() {
