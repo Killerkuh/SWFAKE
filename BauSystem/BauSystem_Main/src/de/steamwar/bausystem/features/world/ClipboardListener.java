@@ -19,11 +19,7 @@
 
 package de.steamwar.bausystem.features.world;
 
-import com.sk89q.worldedit.EmptyClipboardException;
-import com.sk89q.worldedit.WorldEdit;
-import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
-import com.sk89q.worldedit.session.ClipboardHolder;
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.Permission;
 import de.steamwar.core.CRIUSleepEvent;
@@ -47,8 +43,9 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -73,9 +70,9 @@ public class ClipboardListener implements Listener, Disable {
         return thread;
     });
 
-    // Main thread only: players whose stored clipboard has not been applied yet, with their clipboard at join.
-    // Keyed by identity, a rejoin is a new Player
-    private final Map<Player, ClipboardHolder> pendingLoads = new IdentityHashMap<>();
+    // Main thread only: players whose stored clipboard has not been applied yet.
+    // Not an SWPlayer component: it must tell a rejoin (a new Player object) apart from the old connection, so it is keyed by identity
+    private final Set<Player> pendingLoads = Collections.newSetFromMap(new IdentityHashMap<>());
 
     @EventHandler
     public void onLogin(PlayerJoinEvent e) {
@@ -83,8 +80,7 @@ public class ClipboardListener implements Listener, Disable {
         if (!Permission.SUPERVISOR.hasPermission(player)) return;
 
         int userId = SteamwarUser.get(player.getUniqueId()).getId();
-        ClipboardHolder atJoin = currentClipboard(player);
-        pendingLoads.put(player, atJoin);
+        pendingLoads.add(player);
         database.execute(() -> {
             Clipboard clipboard = null;
             try {
@@ -95,7 +91,7 @@ public class ClipboardListener implements Listener, Disable {
                 Clipboard loaded = clipboard;
                 try {
                     if (!BauSystem.getInstance().isEnabled()) throw new IllegalPluginAccessException();
-                    Bukkit.getScheduler().runTask(BauSystem.getInstance(), () -> apply(player, atJoin, loaded));
+                    Bukkit.getScheduler().runTask(BauSystem.getInstance(), () -> apply(player, loaded));
                 } catch (IllegalPluginAccessException ex) {
                     close(loaded);
                 }
@@ -143,12 +139,11 @@ public class ClipboardListener implements Listener, Disable {
         }
     }
 
-    private void apply(Player player, ClipboardHolder atJoin, Clipboard clipboard) {
-        boolean pending = pendingLoads.containsKey(player);
-        pendingLoads.remove(player);
+    private void apply(Player player, Clipboard clipboard) {
+        boolean pending = pendingLoads.remove(player);
         if (clipboard == null) return;
-        // The player left (a rejoin is a new Player) or copied something since the join, which must not be overwritten
-        if (!pending || Bukkit.getPlayer(player.getUniqueId()) != player || currentClipboard(player) != atJoin) {
+        // The player left, a rejoin is a new Player. Otherwise the stored clipboard wins, as it did when it was loaded in the join event
+        if (!pending || Bukkit.getPlayer(player.getUniqueId()) != player) {
             close(clipboard);
             return;
         }
@@ -158,11 +153,8 @@ public class ClipboardListener implements Listener, Disable {
     private void save(Player player) {
         if (!Permission.SUPERVISOR.hasPermission(player)) return;
 
-        if (pendingLoads.containsKey(player)) {
-            ClipboardHolder atJoin = pendingLoads.remove(player);
-            // The stored clipboard was not applied yet and the player did not copy anything since, so the database is still current
-            if (currentClipboard(player) == atJoin) return;
-        }
+        // The stored clipboard was not applied yet, so the database is still current
+        if (pendingLoads.remove(player)) return;
 
         // Serialise on the main thread: FAWE may release the clipboard once the quit event is done
         byte[] data;
@@ -181,21 +173,8 @@ public class ClipboardListener implements Listener, Disable {
         database.execute(() -> store(userId, serialised));
     }
 
-    private static ClipboardHolder currentClipboard(Player player) {
-        try {
-            return WorldEdit.getInstance().getSessionManager().get(BukkitAdapter.adapt(player)).getClipboard();
-        } catch (EmptyClipboardException ex) {
-            return null;
-        }
-    }
-
     private static void close(Clipboard clipboard) {
-        if (clipboard == null) return;
-        try {
-            clipboard.close();
-        } catch (Exception ex) {
-            // nothing left to release
-        }
+        if (clipboard != null) clipboard.close();
     }
 
     private static Clipboard load(int userId) {
@@ -203,6 +182,7 @@ public class ClipboardListener implements Listener, Disable {
         try {
             schematic = SchematicNode.getSchematicNode(userId, CLIPBOARD_SCHEMNAME, (Integer) null);
         } catch (Exception ex) {
+            BauSystem.getInstance().getLogger().log(Level.WARNING, "Could not load clipboard of user " + userId, ex);
             return null;
         }
         if (schematic == null) return null;
