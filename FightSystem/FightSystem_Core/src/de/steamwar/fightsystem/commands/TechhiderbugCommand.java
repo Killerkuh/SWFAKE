@@ -26,6 +26,7 @@ import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.fight.Fight;
 import de.steamwar.fightsystem.states.FightState;
 import de.steamwar.fightsystem.states.StateDependentCommand;
+import de.steamwar.fightsystem.utils.TechHiderWrapper;
 import de.steamwar.linkage.Linked;
 import de.steamwar.sql.SWException;
 import org.bukkit.Bukkit;
@@ -85,7 +86,8 @@ public class TechhiderbugCommand implements CommandExecutor {
         Boolean enabled = FightState.getStateDependentFeatures().get(FightSystem.getTechHider());
         if (enabled != null) return enabled.toString();
 
-        return "false (not active in this arena: OnlyPublicSchematics=" + Config.OnlyPublicSchematics
+        return "false (not active in this arena: TechHiderWrapper.ENABLED=" + TechHiderWrapper.ENABLED
+                + ", OnlyPublicSchematics=" + Config.OnlyPublicSchematics
                 + ", test=" + Config.test()
                 + ", Techhider.Active=" + Config.GameModeConfig.Techhider.Active + ")";
     }
