@@ -48,11 +48,11 @@ import java.util.function.Function;
 public class WorldEditWrapper21 implements WorldEditWrapper {
 
     @Override
-    public InputStream getPlayerClipboard(Player player) {
+    public InputStream getPlayerClipboard(Player player) throws IOException {
         return WorldEditWrapper.getPlayerClipboard(player, (outputStream, clipboard, clipboardHolder) -> {
-            ClipboardWriter writer = BuiltInClipboardFormat.FAST_V3.getWriter(outputStream);
-            writer.write(clipboard);
-            writer.close();
+            try (ClipboardWriter writer = BuiltInClipboardFormat.FAST_V3.getWriter(outputStream)) {
+                writer.write(clipboard);
+            }
         });
     }
 
