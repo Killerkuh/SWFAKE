@@ -33,9 +33,14 @@ import org.jetbrains.exposed.v1.jdbc.statements.jdbc.JdbcResult
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.io.File
+import java.sql.Connection
+import java.sql.Driver
+import java.sql.SQLException
 import java.util.*
 
 object KotlinDatabase {
+    private const val DRIVER = "com.mysql.cj.jdbc.Driver"
+
     var db: Database? = null
 
     fun ensureConnected() {
@@ -52,12 +57,24 @@ object KotlinDatabase {
         val username = properties.getProperty("user")
         val password = properties.getProperty("password")
 
-        db = Database.connect(
-            "jdbc:mysql://$host:$port/$database",
-            driver = "com.mysql.cj.jdbc.Driver",
-            user = username,
-            password = password
-        )
+        db = Database.connect(directConnection("jdbc:mysql://$host:$port/$database", username, password))
+    }
+
+    /**
+     * Opens connections with our bundled Connector/J instead of going through [java.sql.DriverManager]. The
+     * DriverManager hands out the first registered driver that accepts `jdbc:mysql:`, and on old servers that is the
+     * Connector/J 5.1 bundled with the server. Its result sets lack `getObject(int, Class)`, which Exposed needs to
+     * read timestamps, so every query reading one failed with an AbstractMethodError.
+     */
+    internal fun directConnection(url: String, user: String, password: String): () -> Connection {
+        // Load the driver like Exposed would, through the class loader that brings Exposed and the driver along
+        val driver = Class.forName(DRIVER, true, Database::class.java.classLoader)
+            .getDeclaredConstructor().newInstance() as Driver
+        val properties = Properties().apply {
+            setProperty("user", user)
+            setProperty("password", password)
+        }
+        return { driver.connect(url, properties) ?: throw SQLException("$DRIVER does not accept $url") }
     }
 
     fun close() {
