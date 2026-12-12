@@ -194,10 +194,10 @@ public class WorldEditWrapper {
         SchematicBuffer outputStream = new SchematicBuffer();
         try {
             consumer.write(outputStream, clipboard, clipboardHolder);
-        } catch (RuntimeException e) {
-            // e.g. FAWE already closed the clipboard: replaced meanwhile, or left closed in the session
+        } catch (RuntimeException | IOException e) {
+            // e.g. FAWE already closed the clipboard: replaced or cleared meanwhile, or left closed in the session
             boolean replaced = session.getExistingClipboard() != clipboardHolder;
-            throw new IOException("Could not write clipboard of " + player.getName() + (replaced ? ", it was replaced while saving" : ""), e);
+            throw new IOException("Could not write clipboard of " + player.getName() + (replaced ? ", it was replaced or cleared while saving" : ""), e);
         }
         return outputStream.toInputStream();
     }
