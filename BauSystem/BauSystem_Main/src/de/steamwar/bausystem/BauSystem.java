@@ -76,6 +76,8 @@ public class BauSystem extends JavaPlugin implements Listener {
     private SpigotLinker linker;
     private boolean regionsLoaded = false;
     private final StderrLogger stderrLogger = new StderrLogger();
+    private PrintStream originalStderr;
+    private PrintStream stderr;
 
     @Override
     public void onEnable() {
@@ -165,6 +167,10 @@ public class BauSystem extends JavaPlugin implements Listener {
             runDisableStep("save the regions", () -> RegionSystem.INSTANCE.save());
         }
         runDisableStep("save the configs", () -> ConfigStore.saveAll());
+        // Later writes must not load classes from the closed plugin class loader
+        if (System.err == stderr) {
+            System.setErr(originalStderr);
+        }
         stderrLogger.logFinished(true);
     }
 
@@ -190,7 +196,9 @@ public class BauSystem extends JavaPlugin implements Listener {
     }
 
     private void fixLogging() {
-        System.setErr(new PrintStream(stderrLogger, false, StandardCharsets.UTF_8));
+        originalStderr = System.err;
+        stderr = new PrintStream(stderrLogger, false, StandardCharsets.UTF_8);
+        System.setErr(stderr);
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> stderrLogger.logFinished(false), 20, 20);
     }
 
