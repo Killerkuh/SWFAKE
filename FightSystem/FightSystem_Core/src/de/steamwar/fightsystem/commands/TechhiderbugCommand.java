@@ -26,6 +26,7 @@ import de.steamwar.fightsystem.Config;
 import de.steamwar.fightsystem.FightSystem;
 import de.steamwar.fightsystem.fight.Fight;
 import de.steamwar.fightsystem.states.FightState;
+import de.steamwar.fightsystem.utils.TechHiderWrapper;
 import de.steamwar.linkage.Linked;
 import de.steamwar.sql.BugReport;
 import de.steamwar.sql.SteamwarUser;
@@ -50,7 +51,7 @@ public class TechhiderbugCommand extends FightSWCommand {
         try {
             writer.append("ArenaMode: ").append(Config.mode.name()).append('\n');
             writer.append("FightState: ").append(FightState.getFightState().name()).append('\n');
-            writer.append("TechHider enabled: ").append(FightState.getStateDependentFeatures().get(FightSystem.getTechHider()).toString()).append('\n');
+            writer.append("TechHider enabled: ").append(techHiderState()).append('\n');
 
             writer.append("Arena region: ").append(Config.ArenaRegion.toString()).append('\n');
             writer.append("Team regions: ");
@@ -76,5 +77,16 @@ public class TechhiderbugCommand extends FightSWCommand {
         }
 
         BugReport.create(Core.getServerName(), SteamwarUser.get(player.getUniqueId()), "Techhider-Bug: " + String.join(" ", args), writer.toString());
+    }
+
+    private static String techHiderState() {
+        // The TechHider only registers as state dependent feature if it is active for this arena (e.g. not in test arenas)
+        Boolean enabled = FightState.getStateDependentFeatures().get(FightSystem.getTechHider());
+        if (enabled != null) return enabled.toString();
+
+        return "false (not active in this arena: TechHiderWrapper.ENABLED=" + TechHiderWrapper.ENABLED
+                + ", OnlyPublicSchematics=" + Config.OnlyPublicSchematics
+                + ", test=" + Config.test()
+                + ", Techhider.Active=" + Config.GameModeConfig.Techhider.Active + ")";
     }
 }
