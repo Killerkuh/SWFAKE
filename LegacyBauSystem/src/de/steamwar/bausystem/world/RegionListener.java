@@ -47,11 +47,11 @@ public class RegionListener implements Listener {
 
     private final List<Player> signEditing = new ArrayList<>();
 
-    private static final Class<?> updateSign = Reflection.getClass("{nms}.PacketPlayInUpdateSign");
-    private static final Class<?> blockPosition = Reflection.getClass("{nms}.BlockPosition");
+    private static final Class<?> updateSign = Reflection.getClass("net.minecraft.network.protocol.game.ServerboundSignUpdatePacket");
+    private static final Class<?> blockPosition = Reflection.getClass("net.minecraft.core.BlockPos");
     private static final Reflection.Field<?> blockPos = Reflection.getField(updateSign, blockPosition, 0);
     private static final Reflection.Field<String[]> signText = Reflection.getField(updateSign, String[].class, 0);
-    private static final Class<?> baseBlockPosition = Reflection.getClass("{nms}.BaseBlockPosition");
+    private static final Class<?> baseBlockPosition = Reflection.getClass("net.minecraft.core.Vec3i");
     private static final Reflection.Field<Integer> blockPosX = Reflection.getField(baseBlockPosition, int.class, 0);
     private static final Reflection.Field<Integer> blockPosY = Reflection.getField(baseBlockPosition, int.class, 1);
     private static final Reflection.Field<Integer> blockPosZ = Reflection.getField(baseBlockPosition, int.class, 2);
