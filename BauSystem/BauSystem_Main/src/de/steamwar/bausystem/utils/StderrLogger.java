@@ -25,7 +25,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
@@ -35,6 +39,7 @@ import java.util.regex.Pattern;
 
 /**
  * Turns stderr output into log records: one record per printed stack trace instead of one per line.
+ * Lines are collected per writing thread, because the output of threads printing at the same time arrives interleaved.
  * Writing only collects the lines, {@link #logFinished(boolean)} logs them, so nothing is logged while a thread holds the stderr lock.
  */
 public class StderrLogger extends OutputStream {
@@ -45,40 +50,42 @@ public class StderrLogger extends OutputStream {
     private static final Pattern SOURCE_LINE = Pattern.compile("(.*):(\\d{1,9})");
     private static final Pattern COMMON_FRAMES = Pattern.compile("\t\\.\\.\\. (\\d{1,9}) more");
 
-    private final ByteArrayOutputStream line = new ByteArrayOutputStream();
-    private final StringBuilder block = new StringBuilder();
+    private final Map<Thread, ThreadOutput> outputs = new HashMap<>();
     private final Queue<String> finished = new ConcurrentLinkedQueue<>();
-    private long lastWrite;
 
     @Override
     public synchronized void write(int b) {
-        lastWrite = System.nanoTime();
-        if (b != '\n') {
-            line.write(b);
-            return;
-        }
+        output().write(b);
+    }
 
-        String text = line.toString(StandardCharsets.UTF_8);
-        line.reset();
-        if (text.endsWith("\r")) {
-            text = text.substring(0, text.length() - 1);
+    @Override
+    public synchronized void write(byte[] b, int off, int len) {
+        Objects.checkFromIndexSize(off, len, b.length);
+        ThreadOutput output = output();
+        for (int i = off; i < off + len; i++) {
+            output.write(b[i]);
         }
-        if (!text.startsWith("\t") && !text.startsWith(CAUSED_BY)) {
-            finishBlock();
-        }
-        if (block.length() > 0) {
-            block.append('\n');
-        }
-        block.append(text);
+    }
+
+    private ThreadOutput output() {
+        return outputs.computeIfAbsent(Thread.currentThread(), thread -> new ThreadOutput());
     }
 
     /**
-     * Logs all finished blocks. Unless {@code includeCurrent} is set, the block that is still being written is only logged once stderr was quiet for a moment, so a stack trace is not split while it is printed.
+     * Logs all finished blocks. Unless {@code includeCurrent} is set, the block a thread is still writing is only logged once that thread was quiet for a moment, so a stack trace is not split while it is printed.
      */
     public void logFinished(boolean includeCurrent) {
         synchronized (this) {
-            if (includeCurrent || System.nanoTime() - lastWrite >= QUIET_NANOS) {
-                finishBlock();
+            long now = System.nanoTime();
+            Iterator<ThreadOutput> iterator = outputs.values().iterator();
+            while (iterator.hasNext()) {
+                ThreadOutput output = iterator.next();
+                if (includeCurrent || now - output.lastWrite >= QUIET_NANOS) {
+                    output.finishBlock();
+                    if (output.line.size() == 0) {
+                        iterator.remove();
+                    }
+                }
             }
         }
 
@@ -88,11 +95,38 @@ public class StderrLogger extends OutputStream {
         }
     }
 
-    private void finishBlock() {
-        if (block.length() == 0) return;
+    private final class ThreadOutput {
+        private final ByteArrayOutputStream line = new ByteArrayOutputStream();
+        private final StringBuilder block = new StringBuilder();
+        private long lastWrite;
 
-        finished.add(block.toString());
-        block.setLength(0);
+        private void write(int b) {
+            lastWrite = System.nanoTime();
+            if (b != '\n') {
+                line.write(b);
+                return;
+            }
+
+            String text = line.toString(StandardCharsets.UTF_8);
+            line.reset();
+            if (text.endsWith("\r")) {
+                text = text.substring(0, text.length() - 1);
+            }
+            if (!text.startsWith("\t") && !text.startsWith(CAUSED_BY)) {
+                finishBlock();
+            }
+            if (block.length() > 0) {
+                block.append('\n');
+            }
+            block.append(text);
+        }
+
+        private void finishBlock() {
+            if (block.length() == 0) return;
+
+            finished.add(block.toString());
+            block.setLength(0);
+        }
     }
 
     private static void log(String text) {
