@@ -51,7 +51,7 @@ public class TechhiderbugCommand implements CommandExecutor {
         try {
             writer.append("ArenaMode: ").append(Config.mode.name()).append('\n');
             writer.append("FightState: ").append(FightState.getFightState().name()).append('\n');
-            writer.append("TechHider enabled: ").append(FightState.getStateDependentFeatures().get(FightSystem.getTechHider()).toString()).append('\n');
+            writer.append("TechHider enabled: ").append(techHiderState()).append('\n');
 
             writer.append("Arena region: ").append(Config.ArenaRegion.toString()).append('\n');
             writer.append("Team regions: ");
@@ -78,5 +78,15 @@ public class TechhiderbugCommand implements CommandExecutor {
 
         SWException.log("Techhider-Bug reported by " + sender.getName() + ": " + Arrays.toString(args), writer.toString());
         return false;
+    }
+
+    private static String techHiderState() {
+        // The TechHider only registers as state dependent feature if it is active for this arena (e.g. not in test arenas)
+        Boolean enabled = FightState.getStateDependentFeatures().get(FightSystem.getTechHider());
+        if (enabled != null) return enabled.toString();
+
+        return "false (not active in this arena: OnlyPublicSchematics=" + Config.OnlyPublicSchematics
+                + ", test=" + Config.test()
+                + ", Techhider.Active=" + Config.GameModeConfig.Techhider.Active + ")";
     }
 }
