@@ -74,6 +74,7 @@ public class BauSystem extends JavaPlugin implements Listener {
     private static BauSystem instance;
 
     private SpigotLinker linker;
+    private boolean regionsLoaded = false;
     private final StderrLogger stderrLogger = new StderrLogger();
 
     @Override
@@ -87,6 +88,7 @@ public class BauSystem extends JavaPlugin implements Listener {
         SWUtils.setBausystem(instance);
 
         RegionSystem.INSTANCE.load();
+        regionsLoaded = true;
 
         SWCommandUtils.addValidator(Player.class, validator(Permission.BUILD));
         SWCommandUtils.addValidator(CommandSender.class, validator(Permission.BUILD));
@@ -155,11 +157,13 @@ public class BauSystem extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        // onEnable may have failed part way, so a failing step must not skip the ones after it
+        // onEnable may have failed part way, so a failing step must not skip the ones after it.
         if (linker != null) {
             runDisableStep("unlink", () -> linker.unlink());
         }
-        runDisableStep("save the regions", () -> RegionSystem.INSTANCE.save());
+        if (regionsLoaded) {
+            runDisableStep("save the regions", () -> RegionSystem.INSTANCE.save());
+        }
         runDisableStep("save the configs", () -> ConfigStore.saveAll());
         stderrLogger.logFinished(true);
     }
