@@ -86,12 +86,19 @@ public class ClipboardListener implements Listener, Disable {
         ClipboardHolder atJoin = currentClipboard(player);
         pendingLoads.put(player, atJoin);
         database.execute(() -> {
-            Clipboard clipboard = load(userId);
+            Clipboard clipboard = null;
             try {
-                if (!BauSystem.getInstance().isEnabled()) throw new IllegalPluginAccessException();
-                Bukkit.getScheduler().runTask(BauSystem.getInstance(), () -> apply(player, atJoin, clipboard));
-            } catch (IllegalPluginAccessException ex) {
-                close(clipboard);
+                // Skip loads still queued on disable, the saves behind them have priority
+                if (BauSystem.getInstance().isEnabled()) clipboard = load(userId);
+            } finally {
+                // Always hand back to the main thread so pendingLoads is cleaned up
+                Clipboard loaded = clipboard;
+                try {
+                    if (!BauSystem.getInstance().isEnabled()) throw new IllegalPluginAccessException();
+                    Bukkit.getScheduler().runTask(BauSystem.getInstance(), () -> apply(player, atJoin, loaded));
+                } catch (IllegalPluginAccessException ex) {
+                    close(loaded);
+                }
             }
         });
     }
@@ -107,6 +114,7 @@ public class ClipboardListener implements Listener, Disable {
         try {
             database.submit(() -> {}).get(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception ex) {
+            if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
             BauSystem.getInstance().getLogger().log(Level.WARNING, "Clipboards could not be saved in time", ex);
         }
     }
@@ -114,13 +122,23 @@ public class ClipboardListener implements Listener, Disable {
     @Override
     public void disable() {
         // Plugins are disabled before the remaining players are removed, so their quit events never reach this listener
-        Bukkit.getOnlinePlayers().forEach(this::save);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            try {
+                save(player);
+            } catch (Exception ex) {
+                BauSystem.getInstance().getLogger().log(Level.WARNING, "Could not save clipboard of " + player.getName(), ex);
+            }
+        }
+
         database.shutdown();
         try {
             if (!database.awaitTermination(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 BauSystem.getInstance().getLogger().log(Level.WARNING, "Clipboards could not be saved in time");
+                // Stop before SpigotCore closes the database, a later task would open it again
+                database.shutdownNow();
             }
         } catch (InterruptedException ex) {
+            database.shutdownNow();
             Thread.currentThread().interrupt();
         }
     }
