@@ -106,6 +106,8 @@ public class Subserver {
     private final Thread thread;
     @Getter
     private volatile boolean started;
+    // Set by stop() and sleep(), the process exiting is then expected and not a startup failure
+    private volatile boolean stopRequested;
 
     private static final int MAX_PROGRESS = 10;
     private static final long RESTORE_TIMEOUT = TimeUnit.SECONDS.toMillis(15);
@@ -162,6 +164,7 @@ public class Subserver {
     }
 
     public void sleep() {
+        stopRequested = true;
         try {
             Runtime.getRuntime().exec(new String[]{"kill", "-SIGUSR1", Long.toString(serverProcess().pid())});
         } catch (IOException e) {
@@ -181,6 +184,7 @@ public class Subserver {
     }
 
     public void stop() {
+        stopRequested = true;
         try {
             serverProcess().destroy();
             if (!process.waitFor(1, TimeUnit.MINUTES)) {
@@ -331,7 +335,7 @@ public class Subserver {
         } finally {
             unregister();
             shutdownCallback.run();
-            if (ex != null) failureCallback.accept(ex);
+            if (ex != null && !stopRequested) failureCallback.accept(ex);
         }
     }
 
