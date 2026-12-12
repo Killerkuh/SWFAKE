@@ -155,10 +155,21 @@ public class BauSystem extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        linker.unlink();
-        RegionSystem.INSTANCE.save();
-        ConfigStore.saveAll();
+        // onEnable may have failed part way, so a failing step must not skip the ones after it
+        if (linker != null) {
+            runDisableStep("unlink", () -> linker.unlink());
+        }
+        runDisableStep("save the regions", () -> RegionSystem.INSTANCE.save());
+        runDisableStep("save the configs", () -> ConfigStore.saveAll());
         stderrLogger.logFinished(true);
+    }
+
+    private void runDisableStep(String step, Runnable runnable) {
+        try {
+            runnable.run();
+        } catch (Exception | LinkageError e) {
+            getLogger().log(Level.SEVERE, "Could not " + step + " while disabling", e);
+        }
     }
 
     private <T extends CommandSender> AbstractValidator<T, ?> validator(Permission permission) {
