@@ -52,7 +52,6 @@ public class WorldEditRenderer implements Listener {
     public WorldEditRenderer() {
         INSTANCE = this;
         we = WorldEditWrapper.getWorldEditPlugin();
-        Bukkit.getPluginManager().registerEvents(this, Core.getInstance());
 
         Bukkit.getScheduler().runTaskTimer(Core.getInstance(), () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -145,13 +144,6 @@ public class WorldEditRenderer implements Listener {
                 renderClipboard(event.getPlayer(), session, false);
             }, 5);
         }
-    }
-
-    @EventHandler
-    public void onPlayerSwapHandItems(PlayerSwapHandItemsEvent event) {
-        Bukkit.getScheduler().runTaskLater(Core.getInstance(), () -> {
-            renderPlayer(event.getPlayer(), false);
-        }, 1);
     }
 
     @EventHandler
