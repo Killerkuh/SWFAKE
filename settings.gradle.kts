@@ -54,6 +54,13 @@ dependencyResolutionManagement {
 
 maven {
     url = URI("https://maven.pkg.github.com/Killerkuh/SWFAKE")
+
+
+    credentials {
+        username = System.getenv("ACOUNT")
+        password = System.getenv("KEY")
+    }
+
     content {
         includeGroup("de.steamwar")
     }
