@@ -68,7 +68,7 @@ import java.util.logging.Logger;
 @Plugin(
         id = "velocitycore",
         name = "VelocityCore",
-        dependencies = {@Dependency(id = "persistentvelocitycore"), @Dependency(id = "depencendiesvelocitycore")}
+        dependencies = {@Dependency(id = "persistentvelocitycore"), @Dependency(id = "depencendiesvelocitycore"), @Dependency(id = "viaversion", optional = true)}
 )
 public class VelocityCore implements ReloadablePlugin {
 

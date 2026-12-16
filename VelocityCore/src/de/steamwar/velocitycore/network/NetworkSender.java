@@ -34,7 +34,14 @@ public class NetworkSender {
 
     @SneakyThrows
     public static void send(Player player, NetworkPacket packet) {
-        player.getCurrentServer().ifPresent(server -> server.sendPluginMessage(swBridge, packet.serialize()));
+        player.getCurrentServer().ifPresent(server -> {
+            try {
+                server.sendPluginMessage(swBridge, packet.serialize());
+            } catch (IllegalStateException e) {
+                // The player is switching servers or leaving, the backend connection is already closed and the
+                // packet has no receiver
+            }
+        });
     }
 
     public static void send(RegisteredServer server, NetworkPacket packet) {

@@ -39,6 +39,7 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 import java.util.logging.Level;
@@ -251,9 +252,25 @@ public class FightUI {
 
     private static final Queue<Message> queue = new LinkedList<>();
     private static boolean subtitleScheduled = false;
+    private static BukkitTask subtitleTask = null;
+
+    public static void clearSubtitles() {
+        queue.clear();
+        if (subtitleTask != null) {
+            subtitleTask.cancel();
+            subtitleTask = null;
+        }
+        subtitleScheduled = false;
+        Bukkit.getOnlinePlayers().forEach(Player::resetTitle);
+    }
 
     public static void printWin(FightTeam winner, String subtitle, Object... params) {
         queue.clear();
+        if (subtitleTask != null) {
+            subtitleTask.cancel();
+            subtitleTask = null;
+        }
+        subtitleScheduled = false;
 
         FightSystem.getPlugin().getLogger().log(Level.INFO, winner + " " + FightSystem.getMessage().parse(subtitle, null, params));
         GlobalRecorder.getInstance().winMessage(winner, subtitle, params);
@@ -288,6 +305,7 @@ public class FightUI {
     private static void printSubtitle() {
         if (queue.isEmpty()) {
             subtitleScheduled = false;
+            subtitleTask = null;
             return;
         }
         Message message = queue.poll();
@@ -296,7 +314,7 @@ public class FightUI {
             String subtitle = FightSystem.getMessage().parse(message.getMsg(), p, message.getParams());
             p.sendTitle(" ", subtitle, 5, 40, 5);
         });
-        Bukkit.getScheduler().runTaskLater(FightSystem.getPlugin(), FightUI::printSubtitle, 50);
+        subtitleTask = Bukkit.getScheduler().runTaskLater(FightSystem.getPlugin(), FightUI::printSubtitle, 50);
         subtitleScheduled = true;
     }
 }

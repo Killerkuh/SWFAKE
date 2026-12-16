@@ -139,10 +139,15 @@ public abstract class Node {
             cmd.add("--add-opens");
             cmd.add("java.base/jdk.internal.misc=ALL-UNNAMED");
             cmd.add("-XX:-CRIUSecProvider");
+            // The worlds link their region and prototype configs from /configs, Paper would refuse to load them
+            cmd.add("-Dpaper.disableWorldSymlinkValidation=true");
         }
         cmd.add("-jar");
         cmd.add("/jars/" + serverJar);
-        cmd.add("--log-strip-color");
+        // Paper 26 removed the option and refuses to start with it
+        if (version.getVersionSuffix() < 26) {
+            cmd.add("--log-strip-color");
+        }
         cmd.add("--world-dir");
         cmd.add(worldDir);
         cmd.add("--level-name");

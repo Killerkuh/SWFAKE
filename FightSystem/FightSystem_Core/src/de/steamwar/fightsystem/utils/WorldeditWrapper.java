@@ -100,13 +100,17 @@ public class WorldeditWrapper {
         return depth;
     }
 
+    public BlockVector3 computePasteOrigin(Clipboard clipboard, Location position, Vector offset, AffineTransform aT) {
+        return BukkitAdapter.asVector(position).add(
+                aT.apply(Vector3.at(offset.getX(), offset.getY(), offset.getZ()).add(clipboard.getOrigin().toVector3()).subtract(clipboard.getMinimumPoint().toVector3()))
+        ).toBlockPoint();
+    }
+
     public void pasteClipboard(Clipboard clipboard, Location position, Vector offset, AffineTransform aT) {
         EditSession e = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(position.getWorld()), -1);
         ClipboardHolder ch = new ClipboardHolder(clipboard);
         ch.setTransform(aT);
-        Operations.completeBlindly(ch.createPaste(e).to(BukkitAdapter.asVector(position).add(
-                aT.apply(Vector3.at(offset.getX(), offset.getY(), offset.getZ()).add(clipboard.getOrigin().toVector3()).subtract(clipboard.getMinimumPoint().toVector3()))
-        ).toBlockPoint()).build());
+        Operations.completeBlindly(ch.createPaste(e).to(computePasteOrigin(clipboard, position, offset, aT)).build());
         e.flushSession();
     }
 
@@ -125,6 +129,20 @@ public class WorldeditWrapper {
             clipboard = reader.read();
         }
         return clipboard;
+    }
+
+    public void copyRegion(org.bukkit.World source, org.bukkit.World target, Region region) {
+        CuboidRegion cuboidRegion = new CuboidRegion(
+                new BukkitWorld(source),
+                BlockVector3.at(region.getMinX(), region.getMinY(), region.getMinZ()),
+                BlockVector3.at(region.getMaxX(), region.getMaxY(), region.getMaxZ()).subtract(BlockVector3.ONE)
+        );
+        EditSession sourceSession = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(source), -1);
+        EditSession targetSession = WorldEdit.getInstance().getEditSessionFactory().getEditSession(new BukkitWorld(target), -1);
+        ForwardExtentCopy forwardExtentCopy = new ForwardExtentCopy(sourceSession, cuboidRegion, targetSession, cuboidRegion.getMinimumPoint());
+        forwardExtentCopy.setCopyingEntities(false);
+        Operations.completeBlindly(forwardExtentCopy);
+        targetSession.flushSession();
     }
 
     public void saveSchem(SchematicNode schem, Region region, int minY) throws WorldEditException {

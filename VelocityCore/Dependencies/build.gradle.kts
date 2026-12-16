@@ -58,6 +58,7 @@ dependencies {
 
     implementation(libs.sqlite)
     implementation(libs.mysql)
+    implementation(libs.hikari)
 
     implementation(libs.msgpack)
 

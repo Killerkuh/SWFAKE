@@ -118,17 +118,19 @@ class DevCommand : CliktCommand("dev") {
                 devFile.createNewFile()
             }
 
+            val paper26OrNewer = isPaper26OrNewer(version, jarFile)
+
             runServer(
                 args, jvmArgs, listOf(
                     jarFile,
                     *(if (forceUpgrade) arrayOf("-forceUpgrade") else arrayOf()),
-                    "--log-strip-color",
+                    *(if (supportsLogStripColor(version, jarFile)) arrayOf("--log-strip-color") else arrayOf()),
                     "--port", port.toString(),
                     "--level-name", worldFile.name,
                     "--world-dir", worldDir.absolutePath,
                     "nogui",
                     *(if (plugins != null) arrayOf("--plugins", plugins!!.absolutePathString()) else arrayOf())
-                ), serverDir
+                ), serverDir, paper26OrNewer
             )
 
             try {
@@ -164,9 +166,9 @@ class DevCommand : CliktCommand("dev") {
         "-XX:-CRIUSecProvider"
     )
 
-    val extendedStartupParams = arrayOf(
+    fun extendedStartupParams(paper26OrNewer: Boolean): Array<String> = arrayOf(
         "-Dpaper.disablePluginRemapping=true",
-        "-javaagent:/jars/Mixins.jar=start"
+        if (paper26OrNewer) "-javaagent:/jars/26.3/Mixins.jar=start" else "-javaagent:/jars/Mixins.jar=start"
     )
 
     val supportedVersionJars = mapOf(
@@ -179,7 +181,8 @@ class DevCommand : CliktCommand("dev") {
         18 to "/jars/paper-1.18.2.jar",
         19 to "/jars/paper-1.19.3.jar",
         20 to "/jars/paper-1.20.1.jar",
-        21 to "/jars/paper-26.3.jar"
+        21 to "/jars/paper-1.21.6.jar",
+        26 to "/jars/paper-26.3.jar"
     )
 
     val additionalVersions = mapOf(
@@ -192,6 +195,24 @@ class DevCommand : CliktCommand("dev") {
     fun isJava8(server: String): Boolean =
         findVersion(server)?.let { it <= 10 }
             ?: false
+
+    fun isPaper26OrNewer(version: Int, jarFile: String): Boolean {
+        val jarMajor = Regex("""(?:paper|spigot)-(\d+)\.""", RegexOption.IGNORE_CASE)
+            .find(File(jarFile).name)
+            ?.groupValues?.get(1)
+            ?.toIntOrNull()
+        return (jarMajor ?: version) >= 26
+    }
+
+    fun supportsLogStripColor(version: Int, jarFile: String): Boolean =
+        !isPaper26OrNewer(version, jarFile)
+
+    fun defaultJavaExecutable(server: String, paper26OrNewer: Boolean): String =
+        when {
+            isJava8(server) -> "/usr/lib/jvm/openj9-8/bin/java"
+            paper26OrNewer -> "/usr/lib/jvm/openj9-25/bin/java"
+            else -> "/usr/lib/jvm/openj9-21/bin/java"
+        }
 
     fun isVelocity(server: String): Boolean =
         server.endsWith("Velocity")
@@ -240,20 +261,35 @@ class DevCommand : CliktCommand("dev") {
         }
     }
 
-    fun runServer(args: List<String>, jvmArgs: List<String>, cmd: List<String>, serverDir: File) {
+    fun buildEffectiveJvmArgs(server: String, jvmArgs: List<String>, paper26OrNewer: Boolean): List<String> {
         val effectiveJvmArgs = mutableListOf<String>()
         effectiveJvmArgs += jvmArgs
         if (!isVelocity(server)) {
-            extendedStartupParams.forEach { arg ->
-                if (effectiveJvmArgs.none { it == arg }) {
+            extendedStartupParams(paper26OrNewer).forEach { arg ->
+                val alreadyProvided = if (arg.startsWith("-javaagent:") && arg.contains("Mixins.jar")) {
+                    effectiveJvmArgs.any { it.startsWith("-javaagent:") && it.contains("Mixins.jar") }
+                } else {
+                    effectiveJvmArgs.any { it == arg }
+                }
+                if (!alreadyProvided) {
                     effectiveJvmArgs += arg
                 }
             }
         }
+        return effectiveJvmArgs
+    }
+
+    fun runServer(
+        args: List<String>,
+        jvmArgs: List<String>,
+        cmd: List<String>,
+        serverDir: File,
+        paper26OrNewer: Boolean = false
+    ) {
+        val effectiveJvmArgs = buildEffectiveJvmArgs(server, jvmArgs, paper26OrNewer)
 
         val process = ProcessBuilder(
-            jvm?.absolutePath
-                ?: if (isJava8(server)) "/usr/lib/jvm/openj9-8/bin/java" else "/usr/lib/jvm/openj9-21/bin/java",
+            jvm?.absolutePath ?: defaultJavaExecutable(server, paper26OrNewer),
             *effectiveJvmArgs.toTypedArray(),
             *args.toTypedArray(),
             *jvmDefaultParams,

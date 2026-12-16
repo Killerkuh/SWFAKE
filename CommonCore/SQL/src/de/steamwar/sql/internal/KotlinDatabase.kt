@@ -31,13 +31,38 @@ import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.statements.jdbc.JdbcResult
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.io.Closeable
 import java.io.File
+import java.sql.Connection
+import java.sql.Driver
+import java.sql.SQLException
 import java.util.*
+import java.util.logging.Level
+import java.util.logging.Logger
 
 object KotlinDatabase {
+    private const val DRIVER = "com.mysql.cj.jdbc.Driver"
+
+    @Volatile
     var db: Database? = null
+    private var pool: Closeable? = null
+
+    // The version branches get CommonCore backports without the HikariCP dependency, they connect without a pool
+    private val poolAvailable: Boolean = try {
+        Class.forName("com.zaxxer.hikari.HikariDataSource", false, KotlinDatabase::class.java.classLoader)
+        true
+    } catch (e: ClassNotFoundException) {
+        Logger.getLogger("KotlinDatabase").log(Level.WARNING, "HikariCP is missing, connecting without a pool")
+        false
+    }
 
     fun ensureConnected() {
+        if (db != null) return
+        connect()
+    }
+
+    @Synchronized
+    private fun connect() {
         if (db != null) return
 
         val file = File(System.getProperty("user.home"), "mysql.properties")
@@ -51,16 +76,40 @@ object KotlinDatabase {
         val username = properties.getProperty("user")
         val password = properties.getProperty("password")
 
-        db = Database.connect(
-            "jdbc:mysql://$host:$port/$database",
-            driver = "com.mysql.cj.jdbc.Driver",
-            user = username,
-            password = password
-        )
+        val url = "jdbc:mysql://$host:$port/$database"
+        db = if (poolAvailable) {
+            val (dataSource, closeable) = ConnectionPool.create(url, DRIVER, username, password)
+            pool = closeable
+            Database.connect(dataSource)
+        } else {
+            Database.connect(directConnection(url, username, password))
+        }
     }
 
+    /**
+     * Opens connections with our bundled Connector/J instead of going through [java.sql.DriverManager]. The
+     * DriverManager hands out the first registered driver that accepts `jdbc:mysql:`, and on old servers that is the
+     * Connector/J 5.1 bundled with the server. Its result sets lack `getObject(int, Class)`, which Exposed needs to
+     * read timestamps, so every query reading one failed with an AbstractMethodError.
+     */
+    internal fun directConnection(url: String, user: String, password: String): () -> Connection {
+        // Load the driver like Exposed would, through the class loader that brings Exposed and the driver along
+        val driver = Class.forName(DRIVER, true, Database::class.java.classLoader)
+            .getDeclaredConstructor().newInstance() as Driver
+        val properties = Properties().apply {
+            setProperty("user", user)
+            setProperty("password", password)
+        }
+        return { driver.connect(url, properties) ?: throw SQLException("$DRIVER does not accept $url") }
+    }
+
+    /**
+     * Closes all connections, for example before a checkpoint. The next [useDb] connects again.
+     */
+    @Synchronized
     fun close() {
-        db?.connector()?.close()
+        pool?.close()
+        pool = null
         TransactionManager.defaultDatabase?.let { TransactionManager.closeAndUnregister(it) }
         db = null
     }

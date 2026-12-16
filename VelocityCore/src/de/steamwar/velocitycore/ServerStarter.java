@@ -23,12 +23,14 @@ import com.velocitypowered.api.proxy.Player;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.velocity.platform.VelocityViaConfig;
 import de.steamwar.messages.Chatter;
+import de.steamwar.messages.Message;
 import de.steamwar.persistent.Arenaserver;
 import de.steamwar.persistent.Bauserver;
 import de.steamwar.persistent.Builderserver;
 import de.steamwar.persistent.Lobbyserver;
 import de.steamwar.persistent.Subserver;
 import de.steamwar.sql.*;
+import net.kyori.adventure.text.event.ClickEvent;
 
 import java.io.DataOutputStream;
 import java.io.File;
@@ -158,6 +160,13 @@ public class ServerStarter {
     }
 
     public ServerStarter build(ServerVersion version, UUID owner) {
+        return build(version, owner, false);
+    }
+
+    /**
+     * @param explicitVersion if the version was requested explicitly, a running build server of another version is not joined
+     */
+    public ServerStarter build(ServerVersion version, UUID owner, boolean explicitVersion) {
         this.version = version;
         directory = version.getServerDirectory("Bau");
         worldDir = version.getWorldFolder(WORLDS_BASE_PATH);
@@ -183,6 +192,14 @@ public class ServerStarter {
         startCondition = () -> {
             Bauserver subserver = Bauserver.get(owner);
             if (subserver != null) {
+                if (explicitVersion && subserver.getVersion() != version.getVersionSuffix()) {
+                    for (Player p : playersToSend) {
+                        boolean isOwner = p.getUniqueId().equals(owner);
+                        String joinCommand = isOwner ? "/bau" : "/bau tp " + SteamwarUser.get(owner).getUserName();
+                        Chatter.of(p).system(isOwner ? "BAU_START_OTHER_VERSION_OWNER" : "BAU_START_OTHER_VERSION", new Message("BAU_START_OTHER_VERSION_HOVER"), ClickEvent.runCommand(joinCommand), "1." + subserver.getVersion());
+                    }
+                    return false;
+                }
                 for (Player p : playersToSend) {
                     SubserverSystem.sendPlayer(subserver, p);
                 }
@@ -231,7 +248,7 @@ public class ServerStarter {
     }
 
     private void build(UUID owner) {
-        constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Bauserver(serverName, owner, port, builder, shutdownCallback, failureCallback);
+        constructor = (serverName, port, builder, shutdownCallback, failureCallback) -> new Bauserver(serverName, owner, version.getVersionSuffix(), port, builder, shutdownCallback, failureCallback);
         serverNameProvider = port -> bauServerName(SteamwarUser.get(owner));
     }
 

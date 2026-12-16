@@ -33,6 +33,7 @@ java {
 
 dependencies {
     compileOnly(libs.sqlite)
+    compileOnly(libs.hikari)
 
     implementation("org.yaml:snakeyaml:2.2")
 
@@ -42,6 +43,8 @@ dependencies {
     compileOnlyApi(libs.exposedJdbc)
     compileOnlyApi(libs.exposedTime)
     testImplementation(kotlin("test"))
+    testImplementation(libs.exposedJdbc)
+    testImplementation(libs.mysql)
 }
 repositories {
     mavenCentral()

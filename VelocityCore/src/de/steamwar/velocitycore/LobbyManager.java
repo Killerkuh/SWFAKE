@@ -119,7 +119,7 @@ public class LobbyManager {
         NetworkSender.send(player, new PlayerLocationsPacket(List.of(location)));
     }
 
-    @LinkedTimer(delay = 0, period = 5, unit = LinkedTimer.Unit.SECONDS)
+    @LinkedTimer(delay = 5, period = 5, unit = LinkedTimer.Unit.SECONDS)
     private void ensureLobby() {
         if (Lobbyserver.getActive() != null) return;
 
@@ -151,15 +151,17 @@ public class LobbyManager {
         long deadline = System.currentTimeMillis() + START_TIMEOUT;
         VelocityCore.getProxy().getScheduler().buildTask(VelocityCore.get(), task -> {
             if (lobby.isStarted()) {
+                VelocityCore.schedule(() -> switchTo(lobby, sender)).schedule();
                 task.cancel();
-                switchTo(lobby, sender);
             } else if (lobby.getRegisteredServer() == null) {
+                VelocityCore.schedule(() -> finish(sender, false)).schedule();
                 task.cancel();
-                finish(sender, false);
             } else if (System.currentTimeMillis() > deadline) {
+                VelocityCore.schedule(() -> {
+                    lobby.forceStop();
+                    finish(sender, false);
+                }).schedule();
                 task.cancel();
-                lobby.forceStop();
-                finish(sender, false);
             }
         }).repeat(1, TimeUnit.SECONDS).schedule();
     }
@@ -190,9 +192,11 @@ public class LobbyManager {
                 return;
             }
 
+            VelocityCore.schedule(() -> {
+                old.stop();
+                finish(sender, true);
+            }).schedule();
             task.cancel();
-            old.stop();
-            finish(sender, true);
         }).delay(1, TimeUnit.SECONDS).repeat(500, TimeUnit.MILLISECONDS).schedule();
     }
 

@@ -68,8 +68,13 @@ public class BauCommand extends SWCommand {
     }
 
     @Register
-    public void toBau(PlayerChatter sender, @OptionalValue(value = "", onlyUINIG = true) ServerVersion version) {
-        new ServerStarter().build(version, sender.user().getUUID()).send(sender.getPlayer()).start();
+    public void toBau(PlayerChatter sender) {
+        new ServerStarter().build(ServerVersion.forClient(sender.getPlayer().getProtocolVersion()), sender.user().getUUID()).send(sender.getPlayer()).start();
+    }
+
+    @Register
+    public void toBau(PlayerChatter sender, ServerVersion version) {
+        new ServerStarter().build(version, sender.user().getUUID(), true).send(sender.getPlayer()).start();
     }
 
     @Register(value = "addmember", description = "BAU_ADDMEMBER_USAGE")
@@ -101,8 +106,14 @@ public class BauCommand extends SWCommand {
 
     @Register(value = "tp", description = "BAU_TP_USAGE")
     @Register("teleport")
-    public void teleport(PlayerChatter sender, @Validator("teleportTarget") SteamwarUser worldOwner, @OptionalValue(value = "", onlyUINIG = true) ServerVersion version) {
-        new ServerStarter().build(version, worldOwner.getUUID()).send(sender.getPlayer()).start();
+    public void teleport(PlayerChatter sender, @Validator("teleportTarget") SteamwarUser worldOwner) {
+        new ServerStarter().build(ServerVersion.forClient(sender.getPlayer().getProtocolVersion()), worldOwner.getUUID()).send(sender.getPlayer()).start();
+    }
+
+    @Register(value = "tp", description = "BAU_TP_USAGE")
+    @Register("teleport")
+    public void teleport(PlayerChatter sender, @Validator("teleportTarget") SteamwarUser worldOwner, ServerVersion version) {
+        new ServerStarter().build(version, worldOwner.getUUID(), true).send(sender.getPlayer()).start();
     }
 
     @Validator(value = "teleportTarget", local = true)

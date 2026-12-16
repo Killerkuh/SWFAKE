@@ -29,6 +29,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.io.*;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -105,6 +106,8 @@ public class Subserver {
     private final Thread thread;
     @Getter
     private volatile boolean started;
+    // Set by stop() and sleep() while the process runs, its exit is then expected and not a startup failure
+    private volatile boolean stopRequested;
 
     private static final int MAX_PROGRESS = 10;
     private static final long RESTORE_TIMEOUT = TimeUnit.SECONDS.toMillis(15);
@@ -161,6 +164,7 @@ public class Subserver {
     }
 
     public void sleep() {
+        requestStop();
         try {
             Runtime.getRuntime().exec(new String[]{"kill", "-SIGUSR1", Long.toString(serverProcess().pid())});
         } catch (IOException e) {
@@ -180,6 +184,7 @@ public class Subserver {
     }
 
     public void stop() {
+        requestStop();
         try {
             serverProcess().destroy();
             if (!process.waitFor(1, TimeUnit.MINUTES)) {
@@ -191,6 +196,11 @@ public class Subserver {
             logger.log(Level.SEVERE, "Subserver stop interrupted!", e);
             Thread.currentThread().interrupt();
         }
+    }
+
+    private void requestStop() {
+        // A process that already exited on its own is a real failure, a late stop must not hide it
+        if (process.isAlive()) stopRequested = true;
     }
 
     public void forceStop() {
@@ -231,7 +241,23 @@ public class Subserver {
             }
         }
 
-        throw new IOException(serverName + " did not start correctly!");
+        throw new IOException(serverName + " did not start correctly!" + exitReport());
+    }
+
+    // The exit code and what the process printed to stderr, the JVM reports its startup errors there
+    private String exitReport() {
+        if (checkpoint) return "";
+
+        try {
+            if (!process.waitFor(5, TimeUnit.SECONDS)) return "";
+            String stderr = new String(process.getErrorStream().readNBytes(4000), StandardCharsets.UTF_8).trim();
+            return " Exit code " + process.exitValue() + (stderr.isEmpty() ? "" : ", stderr:\n" + stderr);
+        } catch (IOException e) {
+            return "";
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "";
+        }
     }
 
     private void awaitPing() throws IOException, InterruptedException {
@@ -314,7 +340,13 @@ public class Subserver {
         } finally {
             unregister();
             shutdownCallback.run();
-            if (ex != null) failureCallback.accept(ex);
+            if (ex != null) {
+                if (stopRequested) {
+                    logger.log(Level.INFO, ex, () -> serverName + " was stopped during startup");
+                } else {
+                    failureCallback.accept(ex);
+                }
+            }
         }
     }
 

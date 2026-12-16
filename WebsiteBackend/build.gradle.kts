@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.ktorClientContentNegotiation)
     implementation(libs.ktorClientAuth)
     implementation(libs.mysql)
+    implementation(libs.hikari)
     implementation(project(":CommonCore"))
     implementation(libs.yamlconfig)
     implementation(libs.kotlinxSerializationCbor)

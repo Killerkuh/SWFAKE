@@ -122,6 +122,7 @@ public class TraceRecorder implements Listener {
         activeTraces.remove(region);
         for (TNTPrimed tnt : trackedTNT.getOrDefault(region, Collections.emptyList())) {
             historyMap.remove(tnt);
+            tntSpawnRegion.remove(tnt);
         }
         trackedTNT.put(region, new ArrayList<>());
     }

@@ -418,6 +418,10 @@ public class FightTeam {
         testPasteAction();
     }
 
+    public FightSchematic getFightSchematic() {
+        return schematic;
+    }
+
     private void testPasteAction() {
         if (Config.test()) {
             this.schematic.enable();

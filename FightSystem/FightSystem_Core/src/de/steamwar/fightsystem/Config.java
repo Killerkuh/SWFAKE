@@ -315,6 +315,10 @@ public class Config {
         return ReplayID < 0;
     }
 
+    public static boolean adminReplay() {
+        return mode == ArenaMode.TEST && ReplayID > 0;
+    }
+
     public static boolean blueNegZ() {
         return BlueToRedZ > 0;
     }
