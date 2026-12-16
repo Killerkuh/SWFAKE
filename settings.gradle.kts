@@ -32,8 +32,6 @@ pluginManagement {
 
 rootProject.name = "SteamWar"
 
-private val isInCi by lazy { Os.isFamily(Os.FAMILY_UNIX) && ProcessBuilder("hostname").start().inputStream.bufferedReader().readText().startsWith("steamwar.de") }
-
 dependencyResolutionManagement {
     // paperweight declares its repositories in the projects, they would replace these
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
