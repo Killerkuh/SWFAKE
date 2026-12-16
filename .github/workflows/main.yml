@@ -34,7 +34,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build
-        run: ./gradlew build -x test --no-daemon --stacktrace --info
+        run: ./gradlew build -x test --no-daemon
         env:
           GITHUB_ACTOR: ${{ secrets.ACOUNT }}
           GITHUB_TOKEN: ${{ secrets.KEY }}
