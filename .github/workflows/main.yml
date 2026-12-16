@@ -14,6 +14,7 @@ jobs:
   build:
     name: Build SteamWar
     runs-on: ubuntu-latest
+    environment: KEY
 
     steps:
       - name: Checkout
@@ -35,9 +36,7 @@ jobs:
 
       - name: Build
         run: ./gradlew build -x test --no-daemon
-        env:
-          GITHUB_ACTOR: ${{ secrets.ACOUNT }}
-          GITHUB_TOKEN: ${{ secrets.KEY }}
+
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
