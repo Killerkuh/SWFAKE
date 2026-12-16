@@ -32,7 +32,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Blocking client of the SlopStone service, one request per connection (BauSystem/TRANSWARP.md, "Service protocol").
+ * Blocking client of the SlopStone service, one request per connection (TRANSWARP.md, "Service protocol").
  * Never call it on the main thread. Requests for a job the service does not know return an empty Optional or false.
  */
 final class SlopstoneClient {
@@ -48,14 +48,15 @@ final class SlopstoneClient {
     private static final int CODE_ERROR = 1;
     private static final int CODE_UNKNOWN_JOB = 2;
 
+    static final int STATE_QUEUED = 0;
     static final int STATE_DONE = 2;
     static final int STATE_FAILED = 3;
 
     private SlopstoneClient() {
     }
 
-    /** error is only set for {@link #STATE_FAILED} */
-    record Status(int state, long ticksDone, long ticksTotal, String error) {
+    /** queuePosition (1-based) is only set for {@link #STATE_QUEUED}, error only for {@link #STATE_FAILED} */
+    record Status(int state, long ticksDone, long ticksTotal, int queuePosition, String error) {
     }
 
     record Result(long ticksRun, Snapshot snapshot) {
@@ -87,8 +88,9 @@ final class SlopstoneClient {
         int state = response.readUnsignedByte();
         long done = response.readLong();
         long total = response.readLong();
+        int queuePosition = state == STATE_QUEUED ? response.readInt() : 0;
         String error = state == STATE_FAILED ? Snapshot.readString(response) : null;
-        return Optional.of(new Status(state, done, total, error));
+        return Optional.of(new Status(state, done, total, queuePosition, error));
     }
 
     static Optional<Result> fetch(UUID job) throws IOException {

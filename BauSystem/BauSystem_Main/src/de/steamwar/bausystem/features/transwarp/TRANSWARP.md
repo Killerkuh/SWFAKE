@@ -22,17 +22,17 @@ Conventions:
 
 ### Header and options
 
-| Field | Paper source | SlopStone target |
-|---|---|---|
-| `min`, `size` | region area | `Universe { min, size }` |
-| `game_time` | `ServerLevel.getGameTime()` | `options.game_time_start` |
-| `server_tick` | `MinecraftServer.currentTick` | `options.server_tick_start` |
-| `sub_tick_count` | `Level.subTickCount` | `level.sub_tick_count` |
-| `next_entity_id` | `Entity.ENTITY_COUNTER` | `options.first_entity_id` |
-| `do_tile_drops` | game rule `doTileDrops` | `options.do_tile_drops` |
-| `water_source_conversion` | game rule `waterSourceConversion` | `options.water_source_conversion` |
-| `lava_source_conversion` | game rule `lavaSourceConversion` | `options.lava_source_conversion` |
-| `max_chained_neighbor_updates` | server property | `level.max_chained_neighbor_updates` |
+| Field                          | Paper source                      | SlopStone target                     |
+|--------------------------------|-----------------------------------|--------------------------------------|
+| `min`, `size`                  | region area                       | `Universe { min, size }`             |
+| `game_time`                    | `ServerLevel.getGameTime()`       | `options.game_time_start`            |
+| `server_tick`                  | `MinecraftServer.currentTick`     | `options.server_tick_start`          |
+| `sub_tick_count`               | `Level.subTickCount`              | `level.sub_tick_count`               |
+| `next_entity_id`               | `Entity.ENTITY_COUNTER`           | `options.first_entity_id`            |
+| `do_tile_drops`                | game rule `doTileDrops`           | `options.do_tile_drops`              |
+| `water_source_conversion`      | game rule `waterSourceConversion` | `options.water_source_conversion`    |
+| `lava_source_conversion`       | game rule `lavaSourceConversion`  | `options.lava_source_conversion`     |
+| `max_chained_neighbor_updates` | server property                   | `level.max_chained_neighbor_updates` |
 
 ### Blocks
 
@@ -117,17 +117,17 @@ BauSystem replaces the region on the main thread between ticks:
 
 Big-endian, the same as `java.io.DataOutputStream`:
 
-| Type | Bytes |
-|---|---|
-| `u8`, `i8` | 1 |
-| `bool` | `u8`, 0 or 1 |
-| `u16`, `i32`, `i64` | 2, 4, 8 |
-| `f32`, `f64` | IEEE 754 bits (`writeFloat`, `writeDouble`), 4, 8 |
-| `str` | `i32` byte length, UTF-8 bytes (not `writeUTF`) |
-| `pos` | `i32 x, i32 y, i32 z` |
-| `vec3` | `f64 x, f64 y, f64 z` |
-| `uuid` | 16 bytes (most significant `i64`, least significant `i64`) |
-| `list<T>` | `i32 n`, then `n` times `T` |
+| Type                | Bytes                                                      |
+|---------------------|------------------------------------------------------------|
+| `u8`, `i8`          | 1                                                          |
+| `bool`              | `u8`, 0 or 1                                               |
+| `u16`, `i32`, `i64` | 2, 4, 8                                                    |
+| `f32`, `f64`        | IEEE 754 bits (`writeFloat`, `writeDouble`), 4, 8          |
+| `str`               | `i32` byte length, UTF-8 bytes (not `writeUTF`)            |
+| `pos`               | `i32 x, i32 y, i32 z`                                      |
+| `vec3`              | `f64 x, f64 y, f64 z`                                      |
+| `uuid`              | 16 bytes (most significant `i64`, least significant `i64`) |
+| `list<T>`           | `i32 n`, then `n` times `T`                                |
 
 `direction`: `u8` in `Direction` order `DOWN, UP, NORTH, SOUTH, WEST, EAST` (0..5). `priority`: `i8`
 `TickPriority.getValue()` (-3..3). `state`: `i32` palette index.
@@ -135,7 +135,7 @@ Big-endian, the same as `java.io.DataOutputStream`:
 ### Snapshot
 
 ```
-u32   magic 0x534C5750 ("SLWP")
+u32   magic 0x54525750 ("TRWP")
 u16   version 1
 pos   min
 i32   size_x, size_y, size_z
@@ -200,12 +200,12 @@ closes the connection after its response.
 
 Request body: `u8 op`, then
 
-| op | Request | OK response |
-|---|---|---|
-| 1 submit | `i64 ticks`, snapshot | `uuid job` |
-| 2 status | `uuid job` | `u8 state` (0 queued, 1 running, 2 done, 3 failed), `i64 ticks_done`, `i64 ticks_total`, `str error` (only if failed) |
-| 3 fetch | `uuid job` | `i64 ticks_run`, snapshot. The job is removed. |
-| 4 cancel | `uuid job` | nothing. The job is stopped and removed. |
+| op       | Request               | OK response                                                                                                                                                                                       |
+|----------|-----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 1 submit | `i64 ticks`, snapshot | `uuid job`                                                                                                                                                                                        |
+| 2 status | `uuid job`            | `u8 state` (0 queued, 1 running, 2 done, 3 failed), `i64 ticks_done`, `i64 ticks_total`, `i32 queue_position` (only if queued: 1-based, cancelled jobs not counted), `str error` (only if failed) |
+| 3 fetch  | `uuid job`            | `i64 ticks_run`, snapshot. The job is removed.                                                                                                                                                    |
+| 4 cancel | `uuid job`            | nothing. The job is stopped and removed.                                                                                                                                                          |
 
 Response body: `u8 code`: 0 ok (then the OK response), 1 error (then `str message`), 2 unknown job.
 

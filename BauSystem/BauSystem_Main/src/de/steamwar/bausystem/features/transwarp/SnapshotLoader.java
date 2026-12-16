@@ -63,7 +63,7 @@ import java.util.Optional;
 
 /**
  * Replaces the tick state of a region with a result, on the main thread between two ticks
- * (BauSystem/TRANSWARP.md, "Loading a result").
+ * (TRANSWARP.md, "Loading a result").
  */
 final class SnapshotLoader {
 

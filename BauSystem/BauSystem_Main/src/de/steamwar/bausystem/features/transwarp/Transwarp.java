@@ -45,6 +45,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -55,7 +56,7 @@ import java.util.logging.Level;
 
 /**
  * /tick transwarp: runs a region forward in the SlopStone service and loads the result on request
- * (BauSystem/TRANSWARP.md). The region keeps ticking normally while the service works.
+ * (TRANSWARP.md). The region keeps ticking normally while the service works.
  */
 @Linked
 @AbstractSWCommand.PartOf(TPSSystem.TickBaseCommand.class)
@@ -92,7 +93,11 @@ public class Transwarp extends SWCommand implements Enable, Disable {
 
     // One job per region, by region id. Only touched on the main thread.
     private final Map<UUID, Job> jobs = new HashMap<>();
+    private static final long POLL_INTERVAL_NANOS = 500_000_000L;
+
     private BukkitTask pollTask;
+    // Polls by real time: the timer runs every tick, so polling every n ticks would go faster on high TPS
+    private long lastPoll = System.nanoTime();
 
     public Transwarp() {
         super("");
@@ -100,7 +105,12 @@ public class Transwarp extends SWCommand implements Enable, Disable {
 
     @Override
     public void enable() {
-        pollTask = Bukkit.getScheduler().runTaskTimer(BauSystem.getInstance(), this::poll, 20, 20);
+        pollTask = Bukkit.getScheduler().runTaskTimer(BauSystem.getInstance(), () -> {
+            long now = System.nanoTime();
+            if (now - lastPoll < POLL_INTERVAL_NANOS) return;
+            lastPoll = now;
+            poll();
+        }, 1, 1);
     }
 
     @Override
@@ -148,7 +158,7 @@ public class Transwarp extends SWCommand implements Enable, Disable {
                 return;
             }
             job.state = State.RUNNING;
-            send(job.owner, "TRANSWARP_SUBMITTED", formatTicks(ticks));
+            sendPlot(job, "TRANSWARP_SUBMITTED", formatTicks(ticks));
         });
     }
 
@@ -336,13 +346,13 @@ public class Transwarp extends SWCommand implements Enable, Disable {
                 if (jobs.get(job.region.getID()) != job || job.state != State.RUNNING) return;
                 if (error != null) {
                     end(job);
-                    sendError(job.owner, error);
+                    sendError(plot(job), error);
                 } else if (status.isEmpty()) {
                     end(job);
-                    send(job.owner, "TRANSWARP_LOST");
+                    sendPlot(job, "TRANSWARP_LOST");
                 } else if (status.get().state() == SlopstoneClient.STATE_FAILED) {
                     end(job);
-                    send(job.owner, "TRANSWARP_FAILED", status.get().error());
+                    sendPlot(job, "TRANSWARP_FAILED", status.get().error());
                 } else if (status.get().state() == SlopstoneClient.STATE_DONE) {
                     job.state = State.DONE;
                     removeBossbar(job);
@@ -365,7 +375,11 @@ public class Transwarp extends SWCommand implements Enable, Disable {
         for (Player player : Bukkit.getOnlinePlayers()) {
             BauSystemBossbar bossbar = BossBarService.instance.get(player, job.region, BOSSBAR);
             bossbar.setColor(BarColor.YELLOW);
-            bossbar.setTitle(BauSystem.MESSAGE.parse("TRANSWARP_BOSSBAR", player, formatTicks(status.ticksDone()), formatTicks(status.ticksTotal())));
+            if (status.state() == SlopstoneClient.STATE_QUEUED) {
+                bossbar.setTitle(BauSystem.MESSAGE.parse("TRANSWARP_BOSSBAR_QUEUED", player, status.queuePosition()));
+            } else {
+                bossbar.setTitle(BauSystem.MESSAGE.parse("TRANSWARP_BOSSBAR", player, formatTicks(status.ticksDone()), formatTicks(status.ticksTotal())));
+            }
             bossbar.setProgress(progress);
         }
     }
@@ -377,14 +391,14 @@ public class Transwarp extends SWCommand implements Enable, Disable {
     }
 
     private void sendDone(Job job) {
-        Player player = Bukkit.getPlayer(job.owner);
-        if (player == null) return;
-        TextComponent message = BauSystem.MESSAGE.parseToComponent("TRANSWARP_DONE", true, player, formatTicks(job.ticks));
-        message.addExtra(" ");
-        message.addExtra(button(player, "TRANSWARP_LOAD", "TRANSWARP_LOAD_HOVER", "/tick transwarp load " + job.id));
-        message.addExtra(" ");
-        message.addExtra(button(player, "TRANSWARP_DISCARD", "TRANSWARP_DISCARD_HOVER", "/tick transwarp discard " + job.id));
-        player.spigot().sendMessage(message);
+        for (Player player : plot(job)) {
+            TextComponent message = BauSystem.MESSAGE.parseToComponent("TRANSWARP_DONE", true, player, formatTicks(job.ticks));
+            message.addExtra(" ");
+            message.addExtra(button(player, "TRANSWARP_LOAD", "TRANSWARP_LOAD_HOVER", "/tick transwarp load " + job.id));
+            message.addExtra(" ");
+            message.addExtra(button(player, "TRANSWARP_DISCARD", "TRANSWARP_DISCARD_HOVER", "/tick transwarp discard " + job.id));
+            player.spigot().sendMessage(message);
+        }
     }
 
     private static TextComponent button(Player player, String text, String hover, String command) {
@@ -418,17 +432,37 @@ public class Transwarp extends SWCommand implements Enable, Disable {
         return new BoundingBox(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ());
     }
 
+    /** The players on the job's plot, and the player who started it wherever they are */
+    private static List<Player> plot(Job job) {
+        List<Player> players = new ArrayList<>();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getUniqueId().equals(job.owner) || Region.getRegion(player.getLocation()).getID().equals(job.region.getID())) {
+                players.add(player);
+            }
+        }
+        return players;
+    }
+
+    private static void sendPlot(Job job, String message, Object... params) {
+        plot(job).forEach(player -> BauSystem.MESSAGE.send(message, player, params));
+    }
+
     private static void send(UUID playerId, String message, Object... params) {
         Player player = Bukkit.getPlayer(playerId);
         if (player != null) BauSystem.MESSAGE.send(message, player, params);
     }
 
     private static void sendError(UUID playerId, IOException error) {
+        Player player = Bukkit.getPlayer(playerId);
+        sendError(player == null ? List.of() : List.of(player), error);
+    }
+
+    private static void sendError(Collection<Player> players, IOException error) {
         if (error instanceof SlopstoneClient.ServiceException) {
-            send(playerId, "TRANSWARP_SERVICE_ERROR", error.getMessage());
+            players.forEach(player -> BauSystem.MESSAGE.send("TRANSWARP_SERVICE_ERROR", player, error.getMessage()));
         } else {
             Bukkit.getLogger().log(Level.INFO, "SlopStone service not reachable: " + error);
-            send(playerId, "TRANSWARP_UNREACHABLE");
+            players.forEach(player -> BauSystem.MESSAGE.send("TRANSWARP_UNREACHABLE", player));
         }
     }
 

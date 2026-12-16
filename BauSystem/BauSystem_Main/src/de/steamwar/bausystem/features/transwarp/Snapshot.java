@@ -31,14 +31,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-/** The tick state of one region in the binary format of BauSystem/TRANSWARP.md, as plain data */
+/** The tick state of one region in the binary format of TRANSWARP.md, as plain data */
 record Snapshot(BlockPos min, int sizeX, int sizeY, int sizeZ, long gameTime, int serverTick, long subTickCount,
                 int nextEntityId, boolean doTileDrops, boolean waterSourceConversion, boolean lavaSourceConversion,
                 int maxChainedNeighborUpdates, List<String> palette, int[] blocks, List<BlockEntity> blockEntities,
                 List<Tick> blockTicks, List<Tick> fluidTicks, List<BlockEvent> blockEvents,
                 List<TorchToggle> torchToggles, List<Entity> entities) {
 
-    private static final int MAGIC = 0x534C5750;
+    private static final int MAGIC = 0x54525750; // "TRWP"
     private static final int VERSION = 1;
 
     /** Index into {@link #blocks}: x fastest, then z, then y */

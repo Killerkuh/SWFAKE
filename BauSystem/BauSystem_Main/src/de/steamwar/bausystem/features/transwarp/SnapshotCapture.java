@@ -68,7 +68,7 @@ import java.util.function.Function;
 /** Reads the tick state of a region from Paper, on the main thread between two ticks */
 final class SnapshotCapture {
 
-    /** Block entities sent as containers (BauSystem/TRANSWARP.md, "Block entities") */
+    /** Block entities sent as containers (TRANSWARP.md, "Block entities") */
     static final Set<BlockEntityType<?>> CONTAINERS = Set.of(BlockEntityType.CHEST, BlockEntityType.TRAPPED_CHEST,
             BlockEntityType.BARREL, BlockEntityType.SHULKER_BOX, BlockEntityType.HOPPER, BlockEntityType.DISPENSER,
             BlockEntityType.DROPPER, BlockEntityType.JUKEBOX);
