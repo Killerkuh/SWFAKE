@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.features.slopwarp;
+package de.steamwar.bausystem.features.transwarp;
 
 import io.papermc.paper.configuration.WorldConfiguration;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -68,7 +68,7 @@ import java.util.function.Function;
 /** Reads the tick state of a region from Paper, on the main thread between two ticks */
 final class SnapshotCapture {
 
-    /** Block entities sent as containers (BauSystem/SLOPWARP.md, "Block entities") */
+    /** Block entities sent as containers (BauSystem/TRANSWARP.md, "Block entities") */
     static final Set<BlockEntityType<?>> CONTAINERS = Set.of(BlockEntityType.CHEST, BlockEntityType.TRAPPED_CHEST,
             BlockEntityType.BARREL, BlockEntityType.SHULKER_BOX, BlockEntityType.HOPPER, BlockEntityType.DISPENSER,
             BlockEntityType.DROPPER, BlockEntityType.JUKEBOX);
@@ -126,17 +126,17 @@ final class SnapshotCapture {
     /** Null if the region can be submitted */
     static Refusal refusal(ServerLevel level, BoundingBox box) {
         if (level.paperConfig().misc.redstoneImplementation != WorldConfiguration.Misc.RedstoneImplementation.EIGENCRAFT) {
-            return new Refusal("SLOPWARP_REFUSED_REDSTONE");
+            return new Refusal("TRANSWARP_REFUSED_REDSTONE");
         }
         for (Entity entity : entitiesIn(level, box)) {
             if (entity instanceof Player || entity instanceof Display || entity instanceof Marker || entity instanceof Interaction) continue;
-            if (!isSimulated(entity)) return new Refusal("SLOPWARP_REFUSED_ENTITY", EntityType.getKey(entity.getType()).getPath());
-            if (entity instanceof PrimedTnt tnt && tnt.isIncendiary) return new Refusal("SLOPWARP_REFUSED_INCENDIARY");
+            if (!isSimulated(entity)) return new Refusal("TRANSWARP_REFUSED_ENTITY", EntityType.getKey(entity.getType()).getPath());
+            if (entity instanceof PrimedTnt tnt && tnt.isIncendiary) return new Refusal("TRANSWARP_REFUSED_INCENDIARY");
         }
         for (LevelChunk chunk : chunksIn(level, box)) {
             for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
                 if (blockEntity.getType() == BlockEntityType.DAYLIGHT_DETECTOR && box.isInside(blockEntity.getBlockPos())) {
-                    return new Refusal("SLOPWARP_REFUSED_DAYLIGHT_DETECTOR");
+                    return new Refusal("TRANSWARP_REFUSED_DAYLIGHT_DETECTOR");
                 }
             }
         }

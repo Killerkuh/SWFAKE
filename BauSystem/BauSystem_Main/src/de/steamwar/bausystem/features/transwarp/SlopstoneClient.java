@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.features.slopwarp;
+package de.steamwar.bausystem.features.transwarp;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -32,12 +32,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Blocking client of the SlopStone service, one request per connection (BauSystem/SLOPWARP.md, "Service protocol").
+ * Blocking client of the SlopStone service, one request per connection (BauSystem/TRANSWARP.md, "Service protocol").
  * Never call it on the main thread. Requests for a job the service does not know return an empty Optional or false.
  */
 final class SlopstoneClient {
 
-    private static final UnixDomainSocketAddress ADDRESS = UnixDomainSocketAddress.of(System.getProperty("slopwarp.socket", "/run/slopstone/slopstone.sock"));
+    private static final UnixDomainSocketAddress ADDRESS = UnixDomainSocketAddress.of(System.getProperty("transwarp.socket", "/run/slopstone/slopstone.sock"));
 
     private static final int OP_SUBMIT = 1;
     private static final int OP_STATUS = 2;

@@ -44,6 +44,6 @@ tasks.register<DevServer>("DevBau21") {
     dependsOn(":SchematicSystem:shadowJar")
     dependsOn(":KotlinCore:shadowJar")
     template = "Bau21"
-    // /tick slopwarp: a slopstone-service started with --socket ~/slopstone.sock, $HOME is expanded by the remote shell
-    dParams["slopwarp.socket"] = "\$HOME/slopstone.sock"
+    // /tick transwarp: a slopstone-service started with --socket ~/slopstone.sock, $HOME is expanded by the remote shell
+    dParams["transwarp.socket"] = "\$HOME/slopstone.sock"
 }

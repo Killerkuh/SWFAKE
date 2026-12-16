@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.features.slopwarp;
+package de.steamwar.bausystem.features.transwarp;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -63,7 +63,7 @@ import java.util.Optional;
 
 /**
  * Replaces the tick state of a region with a result, on the main thread between two ticks
- * (BauSystem/SLOPWARP.md, "Loading a result").
+ * (BauSystem/TRANSWARP.md, "Loading a result").
  */
 final class SnapshotLoader {
 

@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.features.slopwarp;
+package de.steamwar.bausystem.features.transwarp;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;

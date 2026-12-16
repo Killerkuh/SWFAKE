@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.features.slopwarp;
+package de.steamwar.bausystem.features.transwarp;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -31,7 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-/** The tick state of one region in the binary format of BauSystem/SLOPWARP.md, as plain data */
+/** The tick state of one region in the binary format of BauSystem/TRANSWARP.md, as plain data */
 record Snapshot(BlockPos min, int sizeX, int sizeY, int sizeZ, long gameTime, int serverTick, long subTickCount,
                 int nextEntityId, boolean doTileDrops, boolean waterSourceConversion, boolean lavaSourceConversion,
                 int maxChainedNeighborUpdates, List<String> palette, int[] blocks, List<BlockEntity> blockEntities,
@@ -318,7 +318,7 @@ record Snapshot(BlockPos min, int sizeX, int sizeY, int sizeZ, long gameTime, in
     }
 
     static Snapshot read(DataInputStream in) throws IOException {
-        if (in.readInt() != MAGIC) throw new IOException("Not a slopwarp snapshot");
+        if (in.readInt() != MAGIC) throw new IOException("Not a transwarp snapshot");
         int version = in.readUnsignedShort();
         if (version != VERSION) throw new IOException("Unsupported snapshot version " + version);
         BlockPos min = readPos(in);

@@ -1,6 +1,6 @@
-# Slopwarp
+# Transwarp
 
-`/tick slopwarp <ticks>` runs a region forward in SlopStone instead of the server. BauSystem writes the region's
+`/tick transwarp <ticks>` runs a region forward in SlopStone instead of the server. BauSystem writes the region's
 tick state as a snapshot, sends it to the SlopStone service over a Unix domain socket, polls the job and fetches the
 result. Loading the result replaces the region's state.
 

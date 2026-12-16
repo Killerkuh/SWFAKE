@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 
-// Tick state of entities that slopwarp transfers
+// Tick state of entities that transwarp transfers
 @Mixin(Entity.class)
 public abstract class EntityMixin {
     @Shadow

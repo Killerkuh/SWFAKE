@@ -17,7 +17,7 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.bausystem.features.slopwarp;
+package de.steamwar.bausystem.features.transwarp;
 
 import de.steamwar.bausystem.BauSystem;
 import de.steamwar.bausystem.features.tpslimit.TPSSystem;
@@ -54,14 +54,14 @@ import java.util.function.BiConsumer;
 import java.util.logging.Level;
 
 /**
- * /tick slopwarp: runs a region forward in the SlopStone service and loads the result on request
- * (BauSystem/SLOPWARP.md). The region keeps ticking normally while the service works.
+ * /tick transwarp: runs a region forward in the SlopStone service and loads the result on request
+ * (BauSystem/TRANSWARP.md). The region keeps ticking normally while the service works.
  */
 @Linked
 @AbstractSWCommand.PartOf(TPSSystem.TickBaseCommand.class)
-public class Slopwarp extends SWCommand implements Enable, Disable {
+public class Transwarp extends SWCommand implements Enable, Disable {
 
-    private static final String BOSSBAR = "Slopwarp";
+    private static final String BOSSBAR = "Transwarp";
 
     private enum State {
         SUBMITTING,
@@ -94,7 +94,7 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
     private final Map<UUID, Job> jobs = new HashMap<>();
     private BukkitTask pollTask;
 
-    public Slopwarp() {
+    public Transwarp() {
         super("");
     }
 
@@ -110,16 +110,16 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
         jobs.clear();
     }
 
-    @Register(value = "slopwarp", description = "TICK_SLOPWARP_HELP")
-    public void submit(@Validator Player player, @Mapper("slopwarpTicks") long ticks) {
+    @Register(value = "transwarp", description = "TICK_TRANSWARP_HELP")
+    public void submit(@Validator Player player, @Mapper("transwarpTicks") long ticks) {
         Region region = Region.getRegion(player.getLocation());
         if (region.getType().isGlobal() || region.getArea().isEmpty()) {
-            BauSystem.MESSAGE.send("SLOPWARP_GLOBAL_REGION", player);
+            BauSystem.MESSAGE.send("TRANSWARP_GLOBAL_REGION", player);
             return;
         }
         Job old = jobs.get(region.getID());
         if (old != null && old.state != State.DONE) {
-            BauSystem.MESSAGE.send("SLOPWARP_ALREADY_RUNNING", player);
+            BauSystem.MESSAGE.send("TRANSWARP_ALREADY_RUNNING", player);
             return;
         }
 
@@ -148,45 +148,45 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
                 return;
             }
             job.state = State.RUNNING;
-            send(job.owner, "SLOPWARP_SUBMITTED", ticks);
+            send(job.owner, "TRANSWARP_SUBMITTED", formatTicks(ticks));
         });
     }
 
-    @Register(value = {"slopwarp", "load"}, description = "TICK_SLOPWARP_LOAD_HELP")
+    @Register(value = {"transwarp", "load"}, description = "TICK_TRANSWARP_LOAD_HELP")
     public void load(@Validator Player player) {
         Job job = regionJob(player);
         if (job != null) load(player, job);
     }
 
     // Target of the [Load] button
-    @Register(value = {"slopwarp", "load"}, noTabComplete = true)
+    @Register(value = {"transwarp", "load"}, noTabComplete = true)
     public void load(@Validator Player player, String id) {
         Job job = jobById(id);
         if (job == null) {
-            BauSystem.MESSAGE.send("SLOPWARP_EXPIRED", player);
+            BauSystem.MESSAGE.send("TRANSWARP_EXPIRED", player);
             return;
         }
         load(player, job);
     }
 
-    @Register(value = {"slopwarp", "discard"}, description = "TICK_SLOPWARP_DISCARD_HELP")
+    @Register(value = {"transwarp", "discard"}, description = "TICK_TRANSWARP_DISCARD_HELP")
     public void discard(@Validator Player player) {
         Job job = regionJob(player);
         if (job != null) discard(player, job);
     }
 
     // Target of the [Discard] button
-    @Register(value = {"slopwarp", "discard"}, noTabComplete = true)
+    @Register(value = {"transwarp", "discard"}, noTabComplete = true)
     public void discard(@Validator Player player, String id) {
         Job job = jobById(id);
         if (job == null) {
-            BauSystem.MESSAGE.send("SLOPWARP_EXPIRED", player);
+            BauSystem.MESSAGE.send("TRANSWARP_EXPIRED", player);
             return;
         }
         discard(player, job);
     }
 
-    @Register(value = {"slopwarp", "cancel"}, description = "TICK_SLOPWARP_CANCEL_HELP")
+    @Register(value = {"transwarp", "cancel"}, description = "TICK_TRANSWARP_CANCEL_HELP")
     public void cancel(@Validator Player player) {
         Job job = regionJob(player);
         if (job == null) return;
@@ -201,18 +201,18 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
                 cancelInService(job);
             }
             case DONE -> {
-                BauSystem.MESSAGE.send("SLOPWARP_NOT_RUNNING", player);
+                BauSystem.MESSAGE.send("TRANSWARP_NOT_RUNNING", player);
                 return;
             }
             case LOADING -> {
-                BauSystem.MESSAGE.send("SLOPWARP_LOADING", player);
+                BauSystem.MESSAGE.send("TRANSWARP_LOADING", player);
                 return;
             }
         }
-        BauSystem.MESSAGE.send("SLOPWARP_CANCELLED", player);
+        BauSystem.MESSAGE.send("TRANSWARP_CANCELLED", player);
     }
 
-    @Mapper(value = "slopwarpTicks", local = true)
+    @Mapper(value = "transwarpTicks", local = true)
     public TypeMapper<Long> ticksMapper() {
         return new TypeMapper<>() {
             @Override
@@ -227,26 +227,56 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
         };
     }
 
-    /** Plain numbers or with a k (thousand) or M (million) suffix, null if invalid */
+    /**
+     * Plain numbers, or with a k (thousand) or M (million) suffix and digits after a dot as long as they give whole
+     * ticks (2.55M, 12.345k), null if invalid
+     */
     static Long parseTicks(String s) {
         long factor = 1;
-        String digits = s;
+        int maxDecimals = 0;
+        String number = s;
         if (s.endsWith("k") || s.endsWith("K")) {
             factor = 1_000;
-            digits = s.substring(0, s.length() - 1);
+            maxDecimals = 3;
+            number = s.substring(0, s.length() - 1);
         } else if (s.endsWith("M") || s.endsWith("m")) {
             factor = 1_000_000;
-            digits = s.substring(0, s.length() - 1);
+            maxDecimals = 6;
+            number = s.substring(0, s.length() - 1);
         }
-        if (digits.isEmpty() || digits.length() > 12 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) return null;
-        long ticks = Long.parseLong(digits) * factor;
+        String whole = number;
+        String decimals = "";
+        int dot = number.indexOf('.');
+        if (dot >= 0) {
+            whole = number.substring(0, dot);
+            decimals = number.substring(dot + 1);
+            if (decimals.isEmpty() || decimals.length() > maxDecimals || !isDigits(decimals)) return null;
+            if (whole.isEmpty()) whole = "0";
+        }
+        if (!isDigits(whole) || whole.length() > 12) return null;
+        long ticks = Long.parseLong(whole) * factor;
+        if (!decimals.isEmpty()) {
+            ticks += Long.parseLong(decimals) * (factor / (long) Math.pow(10, decimals.length()));
+        }
         return ticks > 0 ? ticks : null;
+    }
+
+    private static boolean isDigits(String s) {
+        return !s.isEmpty() && s.chars().allMatch(c -> c >= '0' && c <= '9');
+    }
+
+    /** 950, 12.5k, 2M, 2.5M: one digit after the dot at most, cut off rather than rounded so progress never shows more than is done */
+    static String formatTicks(long ticks) {
+        if (ticks < 1_000) return Long.toString(ticks);
+        long unit = ticks < 1_000_000 ? 1_000 : 1_000_000;
+        long tenths = ticks / (unit / 10);
+        return (tenths / 10) + (tenths % 10 == 0 ? "" : "." + tenths % 10) + (unit == 1_000 ? "k" : "M");
     }
 
     private void load(Player player, Job job) {
         switch (job.state) {
-            case SUBMITTING, RUNNING -> BauSystem.MESSAGE.send("SLOPWARP_STILL_RUNNING", player);
-            case LOADING -> BauSystem.MESSAGE.send("SLOPWARP_LOADING", player);
+            case SUBMITTING, RUNNING -> BauSystem.MESSAGE.send("TRANSWARP_STILL_RUNNING", player);
+            case LOADING -> BauSystem.MESSAGE.send("TRANSWARP_LOADING", player);
             case DONE -> {
                 job.state = State.LOADING;
                 UUID loader = player.getUniqueId();
@@ -258,17 +288,17 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
                     }
                     jobs.remove(job.region.getID(), job);
                     if (result.isEmpty()) {
-                        send(loader, "SLOPWARP_EXPIRED");
+                        send(loader, "TRANSWARP_EXPIRED");
                         return;
                     }
                     try {
                         SnapshotLoader.load(job.level, box(job.region), result.get().snapshot());
                     } catch (RuntimeException e) {
-                        Bukkit.getLogger().log(Level.WARNING, "Could not load a slopwarp result", e);
-                        send(loader, "SLOPWARP_LOAD_FAILED", e.getMessage());
+                        Bukkit.getLogger().log(Level.WARNING, "Could not load a transwarp result", e);
+                        send(loader, "TRANSWARP_LOAD_FAILED", e.getMessage());
                         return;
                     }
-                    send(loader, "SLOPWARP_LOADED", result.get().ticksRun());
+                    send(loader, "TRANSWARP_LOADED", formatTicks(result.get().ticksRun()));
                 });
             }
         }
@@ -276,11 +306,11 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
 
     private void discard(Player player, Job job) {
         switch (job.state) {
-            case SUBMITTING, RUNNING -> BauSystem.MESSAGE.send("SLOPWARP_STILL_RUNNING", player);
-            case LOADING -> BauSystem.MESSAGE.send("SLOPWARP_LOADING", player);
+            case SUBMITTING, RUNNING -> BauSystem.MESSAGE.send("TRANSWARP_STILL_RUNNING", player);
+            case LOADING -> BauSystem.MESSAGE.send("TRANSWARP_LOADING", player);
             case DONE -> {
                 discard(job);
-                BauSystem.MESSAGE.send("SLOPWARP_DISCARDED", player);
+                BauSystem.MESSAGE.send("TRANSWARP_DISCARDED", player);
             }
         }
     }
@@ -293,7 +323,7 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
     /** Removes the job and its result from the service, failures only matter to the log: the service drops it anyway */
     private void cancelInService(Job job) {
         request(() -> SlopstoneClient.cancel(job.id), (found, error) -> {
-            if (error != null) Bukkit.getLogger().log(Level.INFO, "Could not cancel slopwarp job " + job.id + ": " + error.getMessage());
+            if (error != null) Bukkit.getLogger().log(Level.INFO, "Could not cancel transwarp job " + job.id + ": " + error.getMessage());
         });
     }
 
@@ -309,10 +339,10 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
                     sendError(job.owner, error);
                 } else if (status.isEmpty()) {
                     end(job);
-                    send(job.owner, "SLOPWARP_LOST");
+                    send(job.owner, "TRANSWARP_LOST");
                 } else if (status.get().state() == SlopstoneClient.STATE_FAILED) {
                     end(job);
-                    send(job.owner, "SLOPWARP_FAILED", status.get().error());
+                    send(job.owner, "TRANSWARP_FAILED", status.get().error());
                 } else if (status.get().state() == SlopstoneClient.STATE_DONE) {
                     job.state = State.DONE;
                     removeBossbar(job);
@@ -329,28 +359,31 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
         removeBossbar(job);
     }
 
+    // Every player gets the bar of the region, it shows while they are in it. Players joining later get it on the next poll.
     private void updateBossbar(Job job, SlopstoneClient.Status status) {
-        Player player = Bukkit.getPlayer(job.owner);
-        if (player == null) return;
-        BauSystemBossbar bossbar = BossBarService.instance.get(player, job.region, BOSSBAR);
-        bossbar.setColor(BarColor.YELLOW);
-        bossbar.setTitle(BauSystem.MESSAGE.parse("SLOPWARP_BOSSBAR", player, status.ticksDone(), status.ticksTotal()));
-        bossbar.setProgress(status.ticksTotal() <= 0 ? 0 : Math.clamp(status.ticksDone() / (double) status.ticksTotal(), 0, 1));
+        double progress = status.ticksTotal() <= 0 ? 0 : Math.clamp(status.ticksDone() / (double) status.ticksTotal(), 0, 1);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            BauSystemBossbar bossbar = BossBarService.instance.get(player, job.region, BOSSBAR);
+            bossbar.setColor(BarColor.YELLOW);
+            bossbar.setTitle(BauSystem.MESSAGE.parse("TRANSWARP_BOSSBAR", player, formatTicks(status.ticksDone()), formatTicks(status.ticksTotal())));
+            bossbar.setProgress(progress);
+        }
     }
 
     private void removeBossbar(Job job) {
-        Player player = Bukkit.getPlayer(job.owner);
-        if (player != null) BossBarService.instance.remove(player, job.region, BOSSBAR);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            BossBarService.instance.remove(player, job.region, BOSSBAR);
+        }
     }
 
     private void sendDone(Job job) {
         Player player = Bukkit.getPlayer(job.owner);
         if (player == null) return;
-        TextComponent message = BauSystem.MESSAGE.parseToComponent("SLOPWARP_DONE", true, player, job.ticks);
+        TextComponent message = BauSystem.MESSAGE.parseToComponent("TRANSWARP_DONE", true, player, formatTicks(job.ticks));
         message.addExtra(" ");
-        message.addExtra(button(player, "SLOPWARP_LOAD", "SLOPWARP_LOAD_HOVER", "/tick slopwarp load " + job.id));
+        message.addExtra(button(player, "TRANSWARP_LOAD", "TRANSWARP_LOAD_HOVER", "/tick transwarp load " + job.id));
         message.addExtra(" ");
-        message.addExtra(button(player, "SLOPWARP_DISCARD", "SLOPWARP_DISCARD_HOVER", "/tick slopwarp discard " + job.id));
+        message.addExtra(button(player, "TRANSWARP_DISCARD", "TRANSWARP_DISCARD_HOVER", "/tick transwarp discard " + job.id));
         player.spigot().sendMessage(message);
     }
 
@@ -364,11 +397,11 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
     private Job regionJob(Player player) {
         Region region = Region.getRegion(player.getLocation());
         if (region.getType().isGlobal()) {
-            BauSystem.MESSAGE.send("SLOPWARP_GLOBAL_REGION", player);
+            BauSystem.MESSAGE.send("TRANSWARP_GLOBAL_REGION", player);
             return null;
         }
         Job job = jobs.get(region.getID());
-        if (job == null) BauSystem.MESSAGE.send("SLOPWARP_NO_JOB", player);
+        if (job == null) BauSystem.MESSAGE.send("TRANSWARP_NO_JOB", player);
         return job;
     }
 
@@ -392,10 +425,10 @@ public class Slopwarp extends SWCommand implements Enable, Disable {
 
     private static void sendError(UUID playerId, IOException error) {
         if (error instanceof SlopstoneClient.ServiceException) {
-            send(playerId, "SLOPWARP_SERVICE_ERROR", error.getMessage());
+            send(playerId, "TRANSWARP_SERVICE_ERROR", error.getMessage());
         } else {
             Bukkit.getLogger().log(Level.INFO, "SlopStone service not reachable: " + error);
-            send(playerId, "SLOPWARP_UNREACHABLE");
+            send(playerId, "TRANSWARP_UNREACHABLE");
         }
     }
 
