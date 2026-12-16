@@ -1,0 +1,21 @@
+# World config of the plugin tests: one tower region on the flat test world (surface at y = -61)
+minX: -50
+minZ: -50
+maxX: 50
+maxZ: 50
+winconditions:
+  - LAST_REMAINING
+tower:
+  regions:
+    main:
+      minX: -10
+      minZ: -10
+      maxX: 10
+      maxZ: 10
+  spawn:
+    x: 0.5
+    y: -40
+    z: 0.5
+  escapeHeight: -60
+  lavaY: -50
+  laveSpace: 3

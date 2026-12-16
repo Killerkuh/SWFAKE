@@ -18,8 +18,9 @@
  */
 
 plugins {
-    steamwar.java
+    steamwar.paper
     deploy
+    steamwar.assayer
 }
 
 deploy {
@@ -27,5 +28,4 @@ deploy {
 }
 
 dependencies {
-    compileOnly(libs.paperapi)
 }

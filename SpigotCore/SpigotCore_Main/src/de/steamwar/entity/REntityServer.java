@@ -21,6 +21,7 @@ package de.steamwar.entity;
 
 import com.comphenix.tinyprotocol.TinyProtocol;
 import de.steamwar.core.Core;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -47,14 +48,16 @@ public class REntityServer implements Listener {
 
     private final Set<Player> playersThatClicked = Collections.synchronizedSet(new HashSet<>());
 
-    private final BiFunction<Player, ServerboundInteractPacket, Object> filter = (player, packet) -> {
-        REntity entity = entityMap.get(packet.getEntityId());
+    private final BiFunction<Player, ServerboundInteractPacket, Object> interactFilter = (player, packet) -> onAction(player, packet, packet.entityId(), REntityAction.INTERACT);
+    private final BiFunction<Player, ServerboundAttackPacket, Object> attackFilter = (player, packet) -> onAction(player, packet, packet.entityId(), REntityAction.ATTACK);
+
+    private Object onAction(Player player, Object packet, int entityId, REntityAction action) {
+        REntity entity = entityMap.get(entityId);
         if (entity == null) return packet;
 
         if (playersThatClicked.contains(player)) return null;
 
         playersThatClicked.add(player);
-        REntityAction action = packet.isAttack() ? REntityAction.ATTACK : REntityAction.INTERACT;
         Bukkit.getScheduler().runTask(Core.getInstance(), () -> {
             playersThatClicked.remove(player);
             if (entity instanceof RInteractableEntity interactable && interactable.getCallback() != null) {
@@ -62,11 +65,12 @@ public class REntityServer implements Listener {
             }
         });
         return null;
-    };
+    }
 
     public REntityServer() {
         Core.getInstance().getServer().getPluginManager().registerEvents(this, Core.getInstance());
-        TinyProtocol.instance.addFilter(ServerboundInteractPacket.class, filter);
+        TinyProtocol.instance.addFilter(ServerboundInteractPacket.class, interactFilter);
+        TinyProtocol.instance.addFilter(ServerboundAttackPacket.class, attackFilter);
     }
 
     public void addPlayer(Player player) {
@@ -91,7 +95,8 @@ public class REntityServer implements Listener {
     }
 
     public void close() {
-        TinyProtocol.instance.removeFilter(ServerboundInteractPacket.class, filter);
+        TinyProtocol.instance.removeFilter(ServerboundInteractPacket.class, interactFilter);
+        TinyProtocol.instance.removeFilter(ServerboundAttackPacket.class, attackFilter);
         for (Player player : lastLocation.keySet().toArray(new Player[0])) {
             removePlayer(player);
         }
@@ -100,9 +105,8 @@ public class REntityServer implements Listener {
 
     void addEntity(REntity entity) {
         entityMap.put(entity.entityId, entity);
+        // Lists and spawns the entity for the players in view
         updateViewers(entity);
-        entity.list(packet -> updateEntity(entity, packet));
-        entity.spawn(packet -> updateEntity(entity, packet));
     }
 
     void preEntityMove(REntity entity, double toX, double toZ) {

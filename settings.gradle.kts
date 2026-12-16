@@ -22,16 +22,20 @@ import java.net.URI
 import java.util.*
 
 pluginManagement {
+    repositories {
+        gradlePluginPortal()
+    }
     plugins {
-        kotlin("plugin.lombok") version "2.3.20"
+        kotlin("plugin.lombok") version "2.4.20"
     }
 }
 
 rootProject.name = "SteamWar"
 
-private val isInCi by lazy { Os.isFamily(Os.FAMILY_UNIX) && ProcessBuilder("hostname").start().inputStream.bufferedReader().readText().startsWith("steamwar.de") }
-
 dependencyResolutionManagement {
+    // paperweight declares its repositories in the projects, they would replace these
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+
     repositories {
         maven {
             url = URI("https://m2.dv8tion.net/releases")
@@ -49,19 +53,7 @@ dependencyResolutionManagement {
         }
 
         maven {
-            if (isInCi) {
-                url = URI("file:///var/www/maven/")
-            } else {
-                url = URI("https://maven.steamwar.de/")
-                credentials {
-                    val swProps = Properties()
-                    swProps.load(rootDir.resolve("steamwar.properties").inputStream())
-
-                    username = swProps.getProperty("maven.username")
-                    password = swProps.getProperty("maven.password")
-                }
-            }
-
+                maven("https://maven.pkg.github.com/Killerkuh/SWFAKE")
             content {
                 includeGroup("de.steamwar")
             }
@@ -93,19 +85,35 @@ dependencyResolutionManagement {
             content {
                 includeGroup("org.bukkit")
                 includeGroup("org.spigotmc")
-                includeGroup("io.papermc.paper")
+                includeGroupAndSubgroups("io.papermc")
                 includeGroup("com.velocitypowered")
                 includeGroup("net.md-5")
             }
         }
+        // FastAsyncWorldEdit for the plugin tests, see steamwar.assayer
+        maven {
+            url = URI("https://api.modrinth.com/maven")
+            content {
+                includeGroup("maven.modrinth")
+            }
+        }
+
         mavenCentral()
+
+        // Libraries of the paperweight dev bundle that are not on Maven Central
+        maven {
+            url = URI("https://repo.papermc.io/repository/maven-public/")
+        }
     }
 
     versionCatalogs {
         create("libs") {
-            plugin("shadow", "com.github.johnrengelman.shadow").version("8.1.1")
+            plugin("shadow", "com.gradleup.shadow").version("9.6.1")
 
-            library("lombok", "org.projectlombok:lombok:1.18.42")
+            // Paper build of the servers, also the dev bundle paperweight compiles the server internals (NMS) against
+            version("paper", "26.3.build.273-stable")
+
+            library("lombok", "org.projectlombok:lombok:1.18.48")
             library("luaj", "org.luaj:luaj-jse:3.0.1")
             library("sqlite", "org.xerial:sqlite-jdbc:3.46.0.0")
             library("mysql", "mysql:mysql-connector-java:8.0.33")
@@ -117,13 +125,11 @@ dependencyResolutionManagement {
             library("hamcrest", "org.hamcrest:hamcrest:2.2")
             library("classindex", "org.atteo.classindex:classindex:3.13")
 
-            library("paperapi", "io.papermc.paper:paper-api:1.21.6-R0.1-SNAPSHOT")
+            library("paperapi", "io.papermc.paper", "paper-api").versionRef("paper")
             library("authlib", "com.mojang:authlib:6.0.58")
             library("datafixer", "com.mojang:datafixerupper:4.0.26")
             library("brigadier", "com.mojang:brigadier:1.0.18")
             library("anvilgui", "net.wesjd:anvilgui:1.10.6-SNAPSHOT")
-
-            library("nms", "de.steamwar:paper:1.21.6")
 
             library("axiom", "de.steamwar:axiompaper:RELEASE")
             library("fawe", "de.steamwar:fastasyncworldedit:1.21")
@@ -213,14 +219,13 @@ include("SchematicSystem")
 include(
     "SpigotCore",
     "SpigotCore:CRIUDummy",
-    "SpigotCore:SpigotCore_Main"
+    "SpigotCore:SpigotCore_Main",
+    "SpigotCore:SpigotCore_TestDatabase"
 )
 
 include("Builder")
 
 include("TowerRun")
-
-include("TutorialSystem")
 
 include(
     "VelocityCore",

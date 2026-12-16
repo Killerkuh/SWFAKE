@@ -20,7 +20,7 @@
 package de.steamwar.core;
 
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -34,7 +34,7 @@ public class WorldIdentifier {
     }
 
     public static void set(String name) {
-        ServerPlayer.steamwar$worldKey = new ResourceKey<>(new ResourceLocation("minecraft", "dimension"), new ResourceLocation("steamwar", name));
+        ServerPlayer.steamwar$worldKey = new ResourceKey<>(new Identifier("minecraft", "dimension"), new Identifier("steamwar", name));
     }
 
     public static void setArena(String map) {

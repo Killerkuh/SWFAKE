@@ -17,31 +17,21 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.techhider.mixin;
+package de.steamwar.core.mixin;
 
 import de.steamwar.mixin.Accessible;
-import de.steamwar.mixin.CopyConstructor;
 import de.steamwar.mixin.Mixin;
-import de.steamwar.mixin.Mutable;
 import de.steamwar.mixin.Shadow;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.resources.Identifier;
 
 /**
- * ChunkHider copies the packet and replaces the chunk data.
+ * ResourceKey creates locations directly.
  */
-@Mixin(ClientboundLevelChunkWithLightPacket.class)
-public abstract class ClientboundLevelChunkWithLightPacketMixin {
+@Mixin(Identifier.class)
+public abstract class IdentifierMixin {
     @Shadow
     @Accessible
-    @Mutable
-    private ClientboundLevelChunkPacketData chunkData;
-
-    /**
-     * Shallow copy, generated from the actual fields.
-     */
-    @CopyConstructor
-    public ClientboundLevelChunkWithLightPacketMixin(ClientboundLevelChunkWithLightPacket original) {
+    private IdentifierMixin(String namespace, String path) {
         super();
     }
 }

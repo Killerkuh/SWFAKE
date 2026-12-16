@@ -115,7 +115,7 @@ public class Config {
         }
         GameModeConfig = new GameModeConfig<>(new File(FightSystem.getPlugin().getDataFolder(), configFile), GameModeConfigUtils.ToMaterial, Winconditions::valueOf, de.steamwar.sql.GameModeConfig.ToStaticWarGear, false);
 
-        File worldConfigFile = new File(world.getWorldFolder(), "config.yml");
+        File worldConfigFile = new File(Bukkit.getServer().getLevelDirectory().toFile(), "config.yml");
         if (!worldConfigFile.exists()) {
             Bukkit.getLogger().log(Level.SEVERE, "Weltconfig fehlt!");
             Bukkit.shutdown();

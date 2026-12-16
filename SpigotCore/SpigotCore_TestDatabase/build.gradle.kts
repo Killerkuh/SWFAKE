@@ -17,21 +17,25 @@
  *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.steamwar.core.mixin;
+plugins {
+    steamwar.kotlin
+}
 
-import de.steamwar.mixin.Accessible;
-import de.steamwar.mixin.Mixin;
-import de.steamwar.mixin.Shadow;
-import net.minecraft.resources.ResourceLocation;
+// Test-only plugin: simulates the MySQL database with SQLite for the Assayer specs, see steamwar.assayer
+kotlin {
+    jvmToolchain(25)
+}
 
-/**
- * ResourceKey creates locations directly.
- */
-@Mixin(ResourceLocation.class)
-public abstract class ResourceLocationMixin {
-    @Shadow
-    @Accessible
-    private ResourceLocationMixin(String namespace, String path) {
-        super();
-    }
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+dependencies {
+    compileOnly(libs.paperapi)
+    compileOnly(project(":CommonCore:SQL"))
+    compileOnly(libs.exposedCore)
+    compileOnly(libs.exposedJdbc)
+    // Paper ships sqlite-jdbc
+    compileOnly(libs.sqlite)
 }

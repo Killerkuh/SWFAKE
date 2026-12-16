@@ -44,8 +44,9 @@ val targetedBlocks: Int
 object TNTLeagueWorldConfig {
     private val config: YamlConfiguration by lazy {
         YamlConfiguration.loadConfiguration(
+            // Since 26.1 the world folder is the dimension folder inside the world, the config is in the world itself
             File(
-                plugin.server.worlds.first().worldFolder,
+                plugin.server.levelDirectory.toFile(),
                 "tntleague.yml"
             )
         )

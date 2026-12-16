@@ -37,9 +37,6 @@ tasks.shadowJar {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 // Velocity is compiled for Java 25, so the proxy plugins are too
 kotlin {

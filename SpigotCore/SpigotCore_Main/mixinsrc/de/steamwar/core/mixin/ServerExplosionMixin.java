@@ -40,11 +40,11 @@ import org.bukkit.util.Vector;
 @Mixin(ServerExplosion.class)
 public abstract class ServerExplosionMixin {
 
-    @Redirect.Call(method = "hurtEntities", owner = Entity.class, name = "push", since = "2931d817")
+    @Redirect.Call(method = "hurtEntities", owner = Entity.class, name = "pushFromExplosion", since = "f7702dfc")
     private static void steamwar$push(Entity entity, Vec3 knockback, @Self ServerExplosion explosion) {
         // Paper already called the event for living entities, explosions push lots of TNT: skip it if nobody listens
         if (entity instanceof LivingEntity || EntityKnockbackEvent.getHandlerList().getRegisteredListeners().length == 0) {
-            entity.push(knockback);
+            entity.pushFromExplosion(knockback);
             return;
         }
 
@@ -53,6 +53,6 @@ public abstract class ServerExplosionMixin {
         EntityKnockbackEvent event = source == null
                 ? new EntityKnockbackEvent(entity.getBukkitEntity(), EntityKnockbackEvent.Cause.EXPLOSION, vector)
                 : new EntityPushedByEntityAttackEvent(entity.getBukkitEntity(), EntityKnockbackEvent.Cause.EXPLOSION, source.getBukkitEntity(), vector);
-        if (event.callEvent()) entity.push(CraftVector.toVec3(event.getKnockback()));
+        if (event.callEvent()) entity.pushFromExplosion(CraftVector.toVec3(event.getKnockback()));
     }
 }

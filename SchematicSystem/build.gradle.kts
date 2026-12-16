@@ -19,24 +19,22 @@
 
 plugins {
     `java-library`
-    steamwar.java
+    steamwar.paper
     alias(libs.plugins.shadow)
     deploy
+    steamwar.assayer
 }
 
 deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 dependencies {
     compileOnly(libs.classindex)
     annotationProcessor(libs.classindex)
     compileOnly(project(":SpigotCore", "default"))
 
-    compileOnly(libs.paperapi)
     compileOnly(libs.fawe)
+    testCompileOnly(libs.fawe)
 }

@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.piston.PistonStructureResolver;
 public abstract class PistonStructureResolverMixin {
 
     /** Most blocks this resolver pushes, vanilla for every resolver except the one PistonCalculator raises */
-    @ModifyConstant.Int(method = "addBlockLine", value = PistonStructureResolver.MAX_PUSH_DEPTH, since = "7bc86697")
+    @ModifyConstant.Int(method = "addBlockLine", value = PistonStructureResolver.MAX_PUSH_DEPTH, since = "9969697e")
     public int steamwar$maxPushDepth;
 
     @Initializer

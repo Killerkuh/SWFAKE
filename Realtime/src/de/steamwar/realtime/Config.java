@@ -30,6 +30,6 @@ class Config {
     static final boolean RealTime;
 
     static {
-        RealTime = !new File(Bukkit.getWorlds().get(0).getWorldFolder(), "noRealTime").exists();
+        RealTime = !new File(Bukkit.getServer().getLevelDirectory().toFile(), "noRealTime").exists();
     }
 }

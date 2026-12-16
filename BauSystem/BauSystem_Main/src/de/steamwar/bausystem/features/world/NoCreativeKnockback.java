@@ -34,9 +34,13 @@ public class NoCreativeKnockback {
             if (player.getGameMode() != GameMode.CREATIVE) return o;
             return new ClientboundExplodePacket(
                     o.center(),
+                    o.radius(),
+                    o.blockCount(),
                     Optional.empty(),
                     o.explosionParticle(),
-                    o.explosionSound()
+                    o.explosionSound(),
+                    o.blockParticles(),
+                    o.playSound()
             );
         });
     }

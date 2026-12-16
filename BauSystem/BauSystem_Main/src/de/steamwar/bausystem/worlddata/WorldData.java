@@ -50,8 +50,8 @@ public class WorldData implements VersionedConfig {
     public static final ConfigStore<WorldData> STORE = new ConfigStore<>(WorldData.class, VERSION, WorldData::new)
             .gson(new GsonBuilder().setPrettyPrinting().create())
             .converter(new WorldDataV1ToV2Converter())
-            .file(new File(Bukkit.getWorlds().get(0).getWorldFolder(), "options.json"))
-            .legacyFile(new File(Bukkit.getWorlds().get(0).getWorldFolder(), "options.yapion"), WorldDataV1::parse);
+            .file(new File(Bukkit.getServer().getLevelDirectory().toFile(), "options.json"))
+            .legacyFile(new File(Bukkit.getServer().getLevelDirectory().toFile(), "options.yapion"), WorldDataV1::parse);
 
     @Setter(AccessLevel.NONE)
     protected int version = VERSION;

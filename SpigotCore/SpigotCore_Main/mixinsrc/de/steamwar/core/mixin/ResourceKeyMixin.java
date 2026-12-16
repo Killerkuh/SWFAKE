@@ -23,7 +23,7 @@ import de.steamwar.mixin.Accessible;
 import de.steamwar.mixin.Mixin;
 import de.steamwar.mixin.Shadow;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * ResourceKey creates keys directly.
@@ -32,7 +32,7 @@ import net.minecraft.resources.ResourceLocation;
 public abstract class ResourceKeyMixin {
     @Shadow
     @Accessible
-    private ResourceKeyMixin(ResourceLocation registryName, ResourceLocation location) {
+    private ResourceKeyMixin(Identifier registryName, Identifier location) {
         super();
     }
 }

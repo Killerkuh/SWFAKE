@@ -50,8 +50,7 @@ object InviteCommand : SWCommand("invite") {
         message.send("INVITED_PLAYER", sender, target.name)
     }
 
-    @Validator("isLeader", local = false)
-    fun isLeader(): TypeValidator<Player> {
-        return TypeValidator<Player> { _, player, _ -> TNTLeagueGame.getTeam(player)?.leader == player }
-    }
+    // The commands read their validators when they first run, so the validator of every command is registered on enable
+    fun isLeader(): TypeValidator<Player> =
+        TypeValidator<Player> { _, player, _ -> TNTLeagueGame.getTeam(player)?.leader == player }
 }

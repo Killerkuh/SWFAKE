@@ -215,15 +215,15 @@ public class BauCommand extends SWCommand {
         String targetDat = user.getUUID().toString().toLowerCase() + ".dat";
         String targetDatOld = user.getUUID().toString().toLowerCase() + ".dat_old";
         for (ServerVersion version : ServerVersion.values()) {
-            File playerData = new File(new File(version.getWorldFolder(ServerStarter.WORLDS_BASE_PATH), worldName), "playerdata");
-            if (playerData.exists()) {
-                new File(playerData, targetDat).delete();
-                new File(playerData, targetDatOld).delete();
-            }
-            File playerDataStorage = new File(new File(version.getWorldFolder(ServerStarter.WORLDS_STORAGE_BASE_PATH), worldName), "playerdata");
-            if (playerDataStorage.exists()) {
-                new File(playerDataStorage, targetDat).delete();
-                new File(playerDataStorage, targetDatOld).delete();
+            for (String base : new String[]{ServerStarter.WORLDS_BASE_PATH, ServerStarter.WORLDS_STORAGE_BASE_PATH}) {
+                File world = new File(version.getWorldFolder(base), worldName);
+                // Minecraft 26.1 moved the player data from playerdata/ to players/data/
+                for (File playerData : new File[]{new File(world, "playerdata"), new File(world, "players/data")}) {
+                    if (playerData.exists()) {
+                        new File(playerData, targetDat).delete();
+                        new File(playerData, targetDatOld).delete();
+                    }
+                }
             }
         }
     }

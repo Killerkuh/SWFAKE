@@ -1,0 +1,30 @@
+# World config of the plugin tests: a small arena on the flat test world (surface at y = -61)
+WaitingTime: 600
+ItemTime: 60
+ShieldFlyTime: 100
+PlatformTime: 30
+EndTime: 40
+MissileChance: 0
+
+Arena:
+  MinX: -20
+  MaxX: 20
+  MinY: -64
+  MinZ: -70
+  MaxZ: 70
+
+Red:
+  PortalZ: -60
+  SpawnX: 0.5
+  SpawnY: -60
+  SpawnZ: -50.5
+  SpawnYaw: 0
+  SpawnPitch: 0
+
+Blue:
+  PortalZ: 60
+  SpawnX: 0.5
+  SpawnY: -60
+  SpawnZ: 50.5
+  SpawnYaw: 180
+  SpawnPitch: 0

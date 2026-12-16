@@ -19,17 +19,22 @@
 
 plugins {
     `java-library`
+    // The specs use the server classes
+    steamwar.paper
     alias(libs.plugins.shadow)
     deploy
+    steamwar.assayer
 }
 
 deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
+assayer {
+    // A Bauwelt is named after the user id of its owner, user 1 is the first test player
+    worldName = "1"
 }
+
 
 dependencies {
     implementation(project(":BauSystem:BauSystem_RegionFixed"))

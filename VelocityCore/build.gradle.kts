@@ -27,9 +27,6 @@ deploy {
     artifact(tasks.shadowJar)
 }
 
-tasks.build {
-    finalizedBy(tasks.shadowJar)
-}
 
 // Velocity is compiled for Java 25, so the proxy plugins are too
 java {

@@ -54,8 +54,10 @@ public class Core extends JavaPlugin {
     private static final int version;
 
     static {
+        // 1.21.x is 21, from 26.1 on the Minecraft version starts with the year: 26.x is 26
         String[] versionStrings = Bukkit.getServer().getBukkitVersion().split("-")[0].split("\\.");
-        version = Integer.parseInt(versionStrings[1]);
+        int major = Integer.parseInt(versionStrings[0]);
+        version = major == 1 ? Integer.parseInt(versionStrings[1]) : major;
     }
 
     @Getter

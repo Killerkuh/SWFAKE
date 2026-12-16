@@ -1,0 +1,16 @@
+# World config of the plugin tests: two teams on the flat test world (surface at y = -61)
+blueTeam:
+  spawn: { x: 0.5, y: -60, z: -30.5 }
+  dealerSpawn: { x: 3.5, y: -60, z: -30.5 }
+  itemSpawn: { x: -3.5, y: -60, z: -30.5 }
+  targetMin: { x: -5, y: -61, z: -40 }
+  targetMax: { x: 5, y: -55, z: -38 }
+redTeam:
+  spawn: { x: 0.5, y: -60, z: 30.5, yaw: 180 }
+  dealerSpawn: { x: 3.5, y: -60, z: 30.5 }
+  itemSpawn: { x: -3.5, y: -60, z: 30.5 }
+  targetMin: { x: -5, y: -61, z: 38 }
+  targetMax: { x: 5, y: -55, z: 40 }
+lobby: { x: 0.5, y: -60, z: 0.5 }
+target: 10
+minHeight: -64
