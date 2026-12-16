@@ -52,12 +52,12 @@ dependencyResolutionManagement {
             }
         }
 
-        maven {
-                maven("https://maven.pkg.github.com/Killerkuh/SWFAKE")
-            content {
-                includeGroup("de.steamwar")
-            }
-        }
+maven {
+    url = URI("https://maven.pkg.github.com/Killerkuh/SWFAKE")
+    content {
+        includeGroup("de.steamwar")
+    }
+}
 
         maven {
             url = URI("https://repo.codemc.io/repository/maven-snapshots/")
