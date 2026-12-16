@@ -174,7 +174,7 @@ public class TPSSystem implements Listener {
         }
     }
 
-    private class TickBaseCommand extends SWCommand {
+    public class TickBaseCommand extends SWCommand {
 
         public TickBaseCommand() {
             super("tick");

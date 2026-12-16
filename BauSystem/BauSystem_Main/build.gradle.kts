@@ -43,6 +43,7 @@ dependencies {
 
     compileOnly(libs.paperapi)
     compileOnly(libs.nms)
+    compileOnly(libs.datafixer)
 
     compileOnly(libs.fawe)
     compileOnly(libs.netty)
