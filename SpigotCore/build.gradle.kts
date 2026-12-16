@@ -23,6 +23,7 @@ plugins {
     steamwar.paper
     alias(libs.plugins.shadow)
     deploy
+    steamwar.assayer
 }
 
 deploy {
