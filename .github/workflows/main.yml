@@ -36,8 +36,8 @@ jobs:
       - name: Build
         run: ./gradlew build -x test --no-daemon --stacktrace --info
         env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ secrets.ACOUNT }}
+          GITHUB_TOKEN: ${{ secrets.KEY }}
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
