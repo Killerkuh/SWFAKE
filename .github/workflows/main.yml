@@ -16,6 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     environment: KEY
 
+    permissions:
+      contents: read
+      packages: read
+
+    env:
+      GITHUB_ACTOR: ${{ secrets.ACOUNT }}
+      GITHUB_TOKEN: ${{ secrets.KEY }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,7 +44,6 @@ jobs:
 
       - name: Build
         run: ./gradlew build -x test --no-daemon
-
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
