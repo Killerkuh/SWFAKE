@@ -31,6 +31,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -81,88 +82,153 @@ public final class MixinLoader {
     }
 
     /**
+     * What the agent needs from the plugin jars
+     *
+     * @param mixins        the applier for all mixins, or null if there are none
+     * @param serverTypes   internal name -> class file of all server types
+     * @param pluginClasses classes required by mixins (see {@link de.steamwar.mixin.Mixin#requires()}) that are in a
+     *                      plugin jar
+     */
+    public record Contents(MixinApplier mixins, Map<String, byte[]> serverTypes, Set<String> pluginClasses) {
+    }
+
+    /** Mixins, server types and required plugin classes, opening and scanning each jar only once */
+    public static Contents loadAll(List<Path> jars) {
+        List<ZipFile> zips = open(jars);
+        try {
+            Indexed indexed = read(jars, zips);
+            MixinApplier mixins = parse(indexed);
+            Set<String> pluginClasses = new HashSet<>();
+            if (mixins != null) {
+                for (List<String> required : mixins.requirements().values()) {
+                    for (String name : required) {
+                        if (zips.stream().anyMatch(zip -> zip != null && zip.getEntry(name + ".class") != null)) pluginClasses.add(name);
+                    }
+                }
+            }
+            return new Contents(mixins, indexed.serverTypes, pluginClasses);
+        } finally {
+            close(zips);
+        }
+    }
+
+    /**
      * @return the applier for all mixins, or null if there are none
      */
     public static MixinApplier load(List<Path> jars) {
-        Map<String, Integer> levels = new HashMap<>();
-        Map<String, byte[]> mixins = read(jars, MIXIN_INDEX, "mixin", levels);
-        if (mixins.isEmpty()) return null;
-
-        List<ClassNode> nodes = new ArrayList<>();
-        for (byte[] bytes : mixins.values()) {
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
-            nodes.add(node);
+        List<ZipFile> zips = open(jars);
+        try {
+            return parse(read(jars, zips));
+        } finally {
+            close(zips);
         }
-        return new MixinApplier(nodes, false, MixinApplier.Fingerprints.ENFORCE, levels);
     }
 
     /**
      * @return internal name -> class file of all server types
      */
     public static Map<String, byte[]> loadServerTypes(List<Path> jars) {
-        return read(jars, SERVER_TYPE_INDEX, "server type", new HashMap<>());
+        List<ZipFile> zips = open(jars);
+        try {
+            return read(jars, zips).serverTypes;
+        } finally {
+            close(zips);
+        }
     }
 
-    /**
-     * @param names internal class names
-     * @return the names that are in one of the jars
-     */
-    public static Set<String> classesIn(List<Path> jars, Collection<String> names) {
-        Set<String> found = new HashSet<>();
-        if (names.isEmpty()) return found;
+    private static MixinApplier parse(Indexed indexed) {
+        if (indexed.mixins.isEmpty()) return null;
+        List<ClassNode> nodes = new ArrayList<>();
+        for (byte[] bytes : indexed.mixins.values()) {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);
+            nodes.add(node);
+        }
+        return new MixinApplier(nodes, false, MixinApplier.Fingerprints.ENFORCE, indexed.levels);
+    }
+
+    /** Same order as the jars, null for jars that cannot be opened */
+    private static List<ZipFile> open(List<Path> jars) {
+        List<ZipFile> zips = new ArrayList<>();
         for (Path jar : jars) {
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
-                for (String name : names) {
-                    if (zip.getEntry(name + ".class") != null) found.add(name);
-                }
+            try {
+                zips.add(new ZipFile(jar.toFile()));
             } catch (IOException e) {
                 LOG.warning("[Mixin] Failed to read " + jar.toAbsolutePath() + ": " + e.getMessage());
+                zips.add(null);
             }
         }
-        return found;
+        return zips;
     }
 
-    /** @param levels filled with class -> level of its module */
-    private static Map<String, byte[]> read(List<Path> jars, String indexSuffix, String kind, Map<String, Integer> levels) {
-        Map<String, byte[]> classes = new TreeMap<>();
-        Map<String, Path> origins = new HashMap<>();
+    private static void close(List<ZipFile> zips) {
+        for (ZipFile zip : zips) {
+            if (zip == null) continue;
+            try {
+                zip.close();
+            } catch (IOException e) {
+                LOG.warning("[Mixin] Failed to close " + zip.getName() + ": " + e.getMessage());
+            }
+        }
+    }
 
-        for (Path jar : jars) {
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
+    /** The indexed classes of all jars, mixins with the level of their module */
+    private record Indexed(Map<String, byte[]> mixins, Map<String, Integer> levels, Map<String, byte[]> serverTypes) {
+    }
+
+    /** Reads the mixin and server type indexes in one scan over the entries of each jar */
+    private static Indexed read(List<Path> jars, List<ZipFile> zips) {
+        Indexed indexed = new Indexed(new TreeMap<>(), new HashMap<>(), new TreeMap<>());
+        Map<String, Path> mixinOrigins = new HashMap<>();
+        Map<String, Path> typeOrigins = new HashMap<>();
+
+        for (int i = 0; i < jars.size(); i++) {
+            Path jar = jars.get(i);
+            ZipFile zip = zips.get(i);
+            if (zip == null) continue;
+            try {
                 Enumeration<? extends ZipEntry> entries = zip.entries();
                 while (entries.hasMoreElements()) {
                     ZipEntry entry = entries.nextElement();
-                    if (entry.isDirectory() || !entry.getName().startsWith(INDEX_DIRECTORY) || !entry.getName().endsWith(indexSuffix)) continue;
+                    String name = entry.getName();
+                    if (entry.isDirectory() || !name.startsWith(INDEX_DIRECTORY)) continue;
 
-                    String levelEntryName = entry.getName().substring(0, entry.getName().length() - indexSuffix.length()) + LEVEL_INDEX;
-                    ZipEntry levelEntry = zip.getEntry(levelEntryName);
-                    int level = levelEntry == null ? 0 : parseLevel(String.join("\n", readLines(zip, levelEntry)));
-
-                    for (String name : readLines(zip, entry)) {
-                        levels.put(name, level);
-                        ZipEntry classEntry = zip.getEntry(name + ".class");
-                        if (classEntry == null) {
-                            throw new MixinException(jar.getFileName() + ": " + entry.getName() + " lists " + name + ", which is not in the jar");
-                        }
-                        byte[] bytes;
-                        try (InputStream in = zip.getInputStream(classEntry)) {
-                            bytes = in.readAllBytes();
-                        }
-
-                        // A module shaded into several plugins brings the same classes several times
-                        byte[] existing = classes.putIfAbsent(name, bytes);
-                        if (existing != null && !Arrays.equals(existing, bytes)) {
-                            throw new MixinException("Different versions of " + kind + " " + name.replace('/', '.') + " in " + origins.get(name).getFileName() + " and " + jar.getFileName());
-                        }
-                        origins.putIfAbsent(name, jar);
+                    if (name.endsWith(MIXIN_INDEX)) {
+                        ZipEntry levelEntry = zip.getEntry(name.substring(0, name.length() - MIXIN_INDEX.length()) + LEVEL_INDEX);
+                        int level = levelEntry == null ? 0 : parseLevel(String.join("\n", readLines(zip, levelEntry)));
+                        readIndex(jar, zip, entry, "mixin", indexed.mixins, mixinOrigins, mixin -> indexed.levels.put(mixin, level));
+                    } else if (name.endsWith(SERVER_TYPE_INDEX)) {
+                        readIndex(jar, zip, entry, "server type", indexed.serverTypes, typeOrigins, type -> {
+                        });
                     }
                 }
             } catch (IOException e) {
-                LOG.warning("[Mixin] Failed to read " + kind + "s from " + jar.toAbsolutePath() + ": " + e.getMessage());
+                LOG.warning("[Mixin] Failed to read mixins or server types from " + jar.toAbsolutePath() + ": " + e.getMessage());
             }
         }
-        return classes;
+        return indexed;
+    }
+
+    /** Reads the classes listed in the index into classes, failing on different versions of the same class */
+    private static void readIndex(Path jar, ZipFile zip, ZipEntry index, String kind, Map<String, byte[]> classes, Map<String, Path> origins, Consumer<String> listed) throws IOException {
+        for (String name : readLines(zip, index)) {
+            listed.accept(name);
+            ZipEntry classEntry = zip.getEntry(name + ".class");
+            if (classEntry == null) {
+                throw new MixinException(jar.getFileName() + ": " + index.getName() + " lists " + name + ", which is not in the jar");
+            }
+            byte[] bytes;
+            try (InputStream in = zip.getInputStream(classEntry)) {
+                bytes = in.readAllBytes();
+            }
+
+            // A module shaded into several plugins brings the same classes several times
+            byte[] existing = classes.putIfAbsent(name, bytes);
+            if (existing != null && !Arrays.equals(existing, bytes)) {
+                throw new MixinException("Different versions of " + kind + " " + name.replace('/', '.') + " in " + origins.get(name).getFileName() + " and " + jar.getFileName());
+            }
+            origins.putIfAbsent(name, jar);
+        }
     }
 
     private static List<String> readLines(ZipFile zip, ZipEntry entry) throws IOException {

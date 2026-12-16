@@ -34,8 +34,10 @@ import org.objectweb.asm.tree.*;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import static de.steamwar.mixin.Fixtures.*;
 import static org.junit.Assert.*;
@@ -446,6 +448,22 @@ public class MixinApplierTest {
     public void fingerprintsAreCollectedForAllChanges() {
         // ServerMixin: overwrite tickRate, surround the constructor, greet and compute; ServerMultiplyMixin: compute
         assertEquals(5, fingerprintProblems(Server.class, ServerMixin.class, ServerMultiplyMixin.class).size());
+    }
+
+    @Test
+    public void onlyCheckedMethodsAreFingerprinted() {
+        // three and other come from a repeated @Redirect.Call, so from the container annotation. <init> is a superset
+        // from the mixin's default constructor.
+        MixinApplier applier = new MixinApplier(nodes(CallsMixin.class), false, MixinApplier.Fingerprints.COLLECT);
+        Set<String> fingerprinted = new MixinTarget(applier, node(Calls.class)).fingerprints.keySet().stream()
+                .map(method -> method.substring(0, method.indexOf('('))).collect(Collectors.toSet());
+        assertEquals(Set.of("run", "three", "other", "readWrite", "<init>"), fingerprinted);
+    }
+
+    @Test
+    public void codeChangesAreFingerprinted() {
+        assertEquals(6, fingerprintProblems(Calls.class, CallsMixin.class).size());
+        assertFalse(fingerprintProblems(Constants.class, ConstantsMixin.class).isEmpty());
     }
 
     @Test

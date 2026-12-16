@@ -20,16 +20,18 @@
 package de.steamwar;
 
 import de.steamwar.mixin.applier.MixinApplier;
+
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.Path;
+import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Java agent entry point: applies the mixins of all plugins (see {@link de.steamwar.mixin the package docs}).
@@ -37,9 +39,11 @@ import java.util.logging.Logger;
  * At JVM startup:  java -javaagent:Mixins.jar -jar server.jar
  * <ol>
  *     <li>Find all .jar files inside the plugins folder</li>
- *     <li>Read their mixins (steamwar-mixins/*.list) and server types (steamwar-mixins/*.types)</li>
- *     <li>Apply the mixins to their target classes while those load, and add the server types to the class loader
- *     of the first server class</li>
+ *     <li>Read their mixins (steamwar-mixins/*.list) and server types (steamwar-mixins/*.types) on a background
+ *     thread, so it overlaps with the startup of the server (Paperclip) instead of delaying it</li>
+ *     <li>Once the server class loader exists, patch all targets ahead on a few background threads, and hand out the
+ *     patched classes when they load (see {@link MixinTransformer}). Add the server types to the class loader of the
+ *     first server class.</li>
  * </ol>
  * The class name must not clash with other agents: all agent jars share the system classpath, so another
  * {@code de.steamwar.Agent} (the old AccessWidener agent) would make the JVM start this agent twice.
@@ -50,6 +54,9 @@ public class MixinAgent {
     }
 
     private static final Logger LOG = Logger.getLogger("MixinAgent");
+
+    /** Packages of the agent jar the first mixin application loads classes of, see {@link #preloadClasses()} */
+    private static final List<String> PRELOADED_PACKAGES = List.of("org/objectweb/asm/", "de/steamwar/mixin/applier/");
 
     private static boolean started = false;
 
@@ -69,29 +76,62 @@ public class MixinAgent {
             if (jarFile.isFile() && jarFile.getName().endsWith(".jar")) pluginJars.add(jarFile.toPath());
         }
 
-        MixinApplier mixins = MixinLoader.load(pluginJars);
-        Map<String, byte[]> types = MixinLoader.loadServerTypes(pluginJars);
-        if (mixins == null && types.isEmpty()) {
-            LOG.info("[Mixin] No mixins found, nothing to transform.");
-            return;
-        }
-        if (mixins != null) LOG.info("[Mixin] Loaded " + mixins.mixinNames().size() + " mixins for " + mixins.targets().size() + " classes.");
-
-        ServerTypes serverTypes = null;
-        if (!types.isEmpty()) {
-            try {
-                serverTypes = ServerTypes.create(types, inst);
-            } catch (IOException e) {
-                throw new UncheckedIOException("[Mixin] Failed to write the server types", e);
-            }
-            LOG.info("[Mixin] Loaded " + types.size() + " server types.");
-        }
-
         String export = System.getProperty(MixinTransformer.EXPORT_PROPERTY);
         if (export != null) LOG.info("[Mixin] Exporting changed classes to " + Path.of(export).toAbsolutePath());
 
-        // Required classes of plugins, server classes are looked up through the class loader once it exists
-        Set<String> pluginClasses = mixins == null ? Set.of() : MixinLoader.classesIn(pluginJars, mixins.requirements().values().stream().flatMap(List::stream).toList());
-        inst.addTransformer(new MixinTransformer(mixins, serverTypes, pluginClasses), false);
+        // Registered before main runs, so no target loads untransformed, it waits for the loader thread
+        MixinTransformer transformer = new MixinTransformer(true);
+        inst.addTransformer(transformer, false);
+        Thread loader = new Thread(() -> load(inst, pluginJars, transformer), "Mixin loader");
+        loader.setDaemon(true);
+        loader.start();
+    }
+
+    private static void load(Instrumentation inst, List<Path> pluginJars, MixinTransformer transformer) {
+        try {
+            long start = System.nanoTime();
+            MixinLoader.Contents contents = MixinLoader.loadAll(pluginJars);
+            MixinApplier mixins = contents.mixins();
+            ServerTypes serverTypes = contents.serverTypes().isEmpty() ? null : ServerTypes.create(contents.serverTypes(), inst);
+            if (mixins == null && serverTypes == null) {
+                LOG.info("[Mixin] No mixins found, nothing to transform.");
+                transformer.ready(null, null, Set.of());
+                inst.removeTransformer(transformer);
+                return;
+            }
+
+            transformer.ready(mixins, serverTypes, contents.pluginClasses());
+            String millis = " in " + (System.nanoTime() - start) / 1_000_000 + " ms.";
+            if (mixins != null) LOG.info("[Mixin] Loaded " + mixins.mixinNames().size() + " mixins for " + mixins.targets().size() + " classes" + millis);
+            if (serverTypes != null) LOG.info("[Mixin] Loaded " + contents.serverTypes().size() + " server types" + millis);
+            if (mixins != null) preloadClasses();
+        } catch (Throwable t) {
+            // An exception here no longer stops the JVM like one in premain did, and waiting targets would never load
+            LOG.log(Level.SEVERE, "[Mixin] Failed to load the mixins, halting.", t);
+            Runtime.getRuntime().halt(1);
+        }
+    }
+
+    /**
+     * Loads the ASM and applier classes while the server still starts, instead of when the first target loads. On a
+     * cold JVM that is most of the time the first mixin application takes.
+     */
+    private static void preloadClasses() {
+        CodeSource source = MixinAgent.class.getProtectionDomain().getCodeSource();
+        if (source == null) return;
+        ClassLoader loader = MixinAgent.class.getClassLoader();
+        try (ZipFile jar = new ZipFile(new File(source.getLocation().toURI()))) {
+            jar.stream().map(ZipEntry::getName)
+                    .filter(name -> name.endsWith(".class") && PRELOADED_PACKAGES.stream().anyMatch(name::startsWith))
+                    .forEach(name -> {
+                        try {
+                            Class.forName(name.substring(0, name.length() - ".class".length()).replace('/', '.'), false, loader);
+                        } catch (ClassNotFoundException | LinkageError e) {
+                            // Only an optimization: a class that cannot load here fails again where it is used
+                        }
+                    });
+        } catch (Exception e) {
+            LOG.fine("[Mixin] Failed to preload the agent classes: " + e);
+        }
     }
 }

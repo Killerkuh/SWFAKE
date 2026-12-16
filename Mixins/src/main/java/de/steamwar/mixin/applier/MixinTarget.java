@@ -34,7 +34,10 @@ import static de.steamwar.mixin.applier.Bytecode.fingerprint;
 final class MixinTarget {
     final MixinApplier applier;
     final ClassNode node;
-    /** name + desc -> fingerprint of the methods before any mixin changed them */
+    /**
+     * name + desc -> fingerprint of the methods before any mixin changed them, only of the methods the mixins may
+     * check ({@link MixinApplier#checkedMethods})
+     */
     final Map<String, String> fingerprints = new HashMap<>();
     /** name + desc of the methods whose body an @Overwrite replaced */
     final Set<String> overwritten = new HashSet<>();
@@ -46,8 +49,9 @@ final class MixinTarget {
         this.applier = applier;
         this.node = node;
         if (applier.fingerprintCheck != MixinApplier.Fingerprints.IGNORE) {
+            Set<String> checked = applier.checkedMethods(node.name);
             for (MethodNode method : node.methods) {
-                fingerprints.put(method.name + method.desc, fingerprint(method));
+                if (checked.contains(method.name)) fingerprints.put(method.name + method.desc, fingerprint(method));
             }
         }
     }

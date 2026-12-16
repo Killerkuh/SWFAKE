@@ -25,6 +25,7 @@ import de.steamwar.mixin.fixture.servertype.PushListener;
 import de.steamwar.mixin.fixture.target.Server;
 import de.steamwar.mixin.fixture.upstream.DownstreamMixin;
 import de.steamwar.mixin.fixture.upstream.UpstreamMixin;
+import de.steamwar.mixin.fixture.valid.MissingRequirementMixin;
 import de.steamwar.mixin.fixture.valid.PacketMixin;
 import de.steamwar.mixin.fixture.valid.ServerMixin;
 import org.junit.Rule;
@@ -51,6 +52,8 @@ public class MixinLoaderTest {
     private static final String PUSH_LISTENER = PushListener.class.getName().replace('.', '/');
     private static final String UPSTREAM = UpstreamMixin.class.getName().replace('.', '/');
     private static final String DOWNSTREAM = DownstreamMixin.class.getName().replace('.', '/');
+    private static final String REQUIRING_MIXIN = MissingRequirementMixin.class.getName().replace('.', '/');
+    private static final String REQUIRED_CLASS = "de/steamwar/mixin/fixture/missing/Plugin";
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
@@ -96,6 +99,26 @@ public class MixinLoaderTest {
         List<Path> jars = List.of(jar("a.jar", MixinLoader.SERVER_TYPE_INDEX, PUSH_LISTENER, bytes(PushListener.class)), jar("b.jar", MixinLoader.SERVER_TYPE_INDEX, PUSH_LISTENER, bytes(PacketMixin.class)));
         MixinException e = assertThrows(MixinException.class, () -> MixinLoader.loadServerTypes(jars));
         assertTrue(e.getMessage(), e.getMessage().contains("Different versions of server type"));
+    }
+
+    @Test
+    public void loadAllReadsEverythingAtOnce() throws IOException {
+        byte[] type = bytes(PushListener.class);
+        MixinLoader.Contents contents = MixinLoader.loadAll(List.of(
+                jar("mixins.jar", REQUIRING_MIXIN, bytes(MissingRequirementMixin.class)),
+                jar("types.jar", MixinLoader.SERVER_TYPE_INDEX, PUSH_LISTENER, type),
+                jar("plugin.jar", MixinLoader.SERVER_TYPE_INDEX, REQUIRED_CLASS, new byte[]{1})));
+        assertEquals(Set.of(REQUIRING_MIXIN), contents.mixins().mixinNames());
+        assertEquals(Set.of(PUSH_LISTENER, REQUIRED_CLASS), contents.serverTypes().keySet());
+        assertEquals(Set.of(REQUIRED_CLASS), contents.pluginClasses());
+    }
+
+    @Test
+    public void loadAllWithoutIndexesIsEmpty() throws IOException {
+        MixinLoader.Contents contents = MixinLoader.loadAll(List.of(jar("plain.jar", null, null)));
+        assertNull(contents.mixins());
+        assertEquals(Map.of(), contents.serverTypes());
+        assertEquals(Set.of(), contents.pluginClasses());
     }
 
     @Test

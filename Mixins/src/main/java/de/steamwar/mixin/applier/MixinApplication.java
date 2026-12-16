@@ -74,7 +74,10 @@ final class MixinApplication {
         for (AnnotationApplier annotationApplier : applier.appliers) annotationApplier.remap(this, mapping);
 
         ClassNode node = new ClassNode();
-        mixin.accept(new ClassRemapper(node, new SimpleRemapper(mapping)));
+        // accept resets and reassigns the labels of the shared mixin node, targets are patched on several threads
+        synchronized (mixin) {
+            mixin.accept(new ClassRemapper(node, new SimpleRemapper(mapping)));
+        }
         return node;
     }
 
@@ -227,6 +230,8 @@ final class MixinApplication {
         MixinApplier.Fingerprints check = applier.fingerprintCheck;
         if (check == MixinApplier.Fingerprints.IGNORE) return;
         String actual = mixinTarget.fingerprints.get(method.name + method.desc);
+        // A gap in MixinApplier.collectCheckedMethods, the method would otherwise be reported with fingerprint "null"
+        if (actual == null) throw new IllegalStateException(describe(method) + " of " + target.name + " was not fingerprinted before the mixins changed it");
         Object since = value(annotation, "since");
         String prefix = mixinName() + " -> " + target.name.replace('/', '.') + ": " + where + ": ";
         // Mixins with several targets list one fingerprint per target

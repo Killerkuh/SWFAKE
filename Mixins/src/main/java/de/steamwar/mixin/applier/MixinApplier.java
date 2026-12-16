@@ -26,7 +26,9 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InnerClassNode;
+import org.objectweb.asm.tree.MethodNode;
 
 import java.util.*;
 
@@ -84,6 +86,11 @@ public final class MixinApplier {
     private final Map<String, List<ClassNode>> byTarget = new HashMap<>();
     /** All classes to transform: mixin targets and e.g. the outer classes of accessible nested classes */
     private final Set<String> targets = new HashSet<>();
+    /**
+     * target -> names of the target methods whose since fingerprints its mixins may check, only these get
+     * fingerprinted (hashing every method of large targets like MinecraftServer is a large part of the startup time)
+     */
+    private final Map<String, Set<String>> checkedMethods = new HashMap<>();
     /** Put {@link de.steamwar.mixin.Patched} on everything that changes, for the mixed jars of the build */
     final boolean markChanges;
     final Fingerprints fingerprintCheck;
@@ -123,10 +130,57 @@ public final class MixinApplier {
             for (String target : targetsOf.get(node.name)) {
                 byTarget.computeIfAbsent(target, t -> new ArrayList<>()).add(node);
                 targets.add(target);
+                if (fingerprintCheck != Fingerprints.IGNORE) collectCheckedMethods(node, checkedMethods.computeIfAbsent(target, t -> new HashSet<>()));
             }
             for (AnnotationApplier applier : appliers) applier.register(this, node, targetsOf.get(node.name));
         }
         for (List<ClassNode> classMixins : byTarget.values()) PriorityApplier.sort(classMixins, levels);
+    }
+
+    /** Names of the target methods the mixin may check the fingerprints of, see {@link MixinTarget#fingerprints} */
+    Set<String> checkedMethods(String target) {
+        return checkedMethods.getOrDefault(target, Set.of());
+    }
+
+    /**
+     * A superset of the methods the mixin checks: its own method names (@Overwrite, @Surround) and the method of
+     * every annotation that changes code in a target method (@Redirect, @ModifyConstant, also repeated ones)
+     */
+    private static void collectCheckedMethods(ClassNode mixin, Set<String> names) {
+        collectAnnotatedMethods(mixin.visibleAnnotations, names);
+        collectAnnotatedMethods(mixin.invisibleAnnotations, names);
+        for (MethodNode method : mixin.methods) {
+            names.add(method.name);
+            collectAnnotatedMethods(method.visibleAnnotations, names);
+            collectAnnotatedMethods(method.invisibleAnnotations, names);
+        }
+        for (FieldNode field : mixin.fields) {
+            collectAnnotatedMethods(field.visibleAnnotations, names);
+            collectAnnotatedMethods(field.invisibleAnnotations, names);
+        }
+    }
+
+    private static void collectAnnotatedMethods(List<AnnotationNode> annotations, Set<String> names) {
+        if (annotations == null) return;
+        for (AnnotationNode annotation : annotations) collectAnnotatedMethods(annotation, names);
+    }
+
+    /** "method" values of the annotation and of the annotations nested in it, without descriptor */
+    private static void collectAnnotatedMethods(AnnotationNode annotation, Set<String> names) {
+        if (annotation.values == null) return;
+        for (int i = 0; i + 1 < annotation.values.size(); i += 2) {
+            Object value = annotation.values.get(i + 1);
+            if ("method".equals(annotation.values.get(i)) && value instanceof String spec) {
+                int descStart = spec.indexOf('(');
+                names.add(descStart < 0 ? spec : spec.substring(0, descStart));
+            } else if (value instanceof AnnotationNode nested) {
+                collectAnnotatedMethods(nested, names);
+            } else if (value instanceof List<?> list) {
+                for (Object element : list) {
+                    if (element instanceof AnnotationNode nested) collectAnnotatedMethods(nested, names);
+                }
+            }
+        }
     }
 
     public static boolean isMixin(ClassNode node) {
